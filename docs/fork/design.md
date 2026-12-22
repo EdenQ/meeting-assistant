@@ -74,7 +74,7 @@
   - 只給檔名時，寫進去的是「旁邊沒有接點」和「旁邊的接點就是這個功能」的刪除。旁邊是**別的功能**的接點時不寫，印出來要求明寫範圍（其他段照寫，exit 1）：這正是最容易誤刪、也最容易記錯功能的地方。
   - `write_manifest` 算 `upstreamFiles` 時，除了有接點的檔，也要算進 `removed.lines` 的檔，不然只有刪除、沒有接點的檔會被 `--write` 清掉。
 - **輸出**：每個上游檔的表多一欄「登記拿掉」。最後分兩種寫，數量是 0 的不印：
-  - 真的拿掉功能的（有 `files` 或 `absent`）各自一段：例如「F27 拿掉上游：程式檔 1 個、其他檔 13 個、11 個檔裡的 96 行；零殘留：13 個字樣都是 0 筆」，下面列出刪掉的檔和每個檔拿掉幾行。
+  - 真的拿掉功能的（有 `files` 或 `absent`）各自一段：例如「F27 拿掉上游：程式檔 1 個、其他檔 13 個、11 個檔裡的 97 行；零殘留：13 個字樣都是 0 筆」，下面列出刪掉的檔和每個檔拿掉幾行。
   - 只是把上游的行換成接點的，合起來一行，例如「換成接點的上游行：F2 18、F4 69……」。
 - **比對用 `git diff -U1`，不用 `-U0`**，再用中間沒改的行把同一個 hunk 分成一處一處。另外固定加 `--no-ext-diff --diff-algorithm=myers`，不受本機 `gitconfig`（例如 `diff.algorithm`）影響，本機和 CI 的結果才會一樣。
   - 原因：刪掉的區塊前後有相同的行（例如都是 `}`）時，git 可以把範圍往上或往下移一行。`-U0` 時 git 會先略過檔尾相同的部分（一次 1024 位元組），切點剛好落在那個 `}` 前面時就報偏一行（`isolation-check-test.py` 的 `same-braces` 照這個條件做，`-U0` 會失敗）：`GuideView.swift` 刪的是 146～149（從註解到 `if` 的結尾），`-U0` 卻報 145～148，把上一個區塊的 `}` 算進來。
@@ -160,6 +160,7 @@ exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒�
 | 26 | F23 短句再確認的最低相似度 | `scripts/fork/f23-recheck-floor-check.py --control`（§F23.4）：不開 app。從 `SpeakerRecheck.swift` 取出上游決定要不要改的那個 `guard`（含 fork 的接點），跟 `ForkRecheckFloor.swift` 一起用 swiftc 編成小程式，用固定的聲紋算：最像的人夠像（0.49 比 0.32）照改、最像的人不夠像（會議 44 的 0.226，差距夠）不改、差距不足不改、剛好在下限上照改；`ForkRecheckFloor.disabled`、上游原本的 `guard`（main 的那一行）做失效對照：低相似度那一句會被改，測試要判成不符 |
 | 27 | F24 只有輸出變了時麥克風的重開 | `scripts/fork/f24-output-restart-check.py --control`（§F24.4）：先離線用 swiftc 把 `ForkOutputRestartPolicy.swift` 跟模擬時間的小程式編在一起（一個、偶爾、一陣、一直變、停 60 秒後、等的時候來了算次數的；`disabled` 做失效對照）；再另外開一次 DEBUG 版，`record-sim` 只錄麥克風，`maoutput fire` 在背景執行緒模擬「只有輸出變了」：1 個照舊馬上重開、每 0.5 秒 30 個時重開 ≤ 10 次、錄音不停、資料回來、沒有提示；`maoutput off`（上游的行為）重開 ≥ 25 次，判成不符。不開麥克風；另外從上游原始碼核對 §F24.3 依賴的先後（讀 UID → 註冊通知、先設 `onInterruption` 再 `start()`），改錯順序的副本要判成不符；等待中停止錄音之後不交給上游（離線用真的 `ForkOutputRestart.swift`、app 內 `record stop`），`stopguard off` 做失效對照 |
 | 28 | F25 開始錄音時先暫停麥克風 | `scripts/fork/f25-start-mic-paused-check.py --control`（§F25.5）：離線用真的 `ForkStartMicPaused.swift` 編成小程式（條件成立時擋成 0、放開後原樣、條件不成立不擋、`debugEarlySamples` 擋成 0；`holdDisabled` 做失效對照）；從上游原始碼核對 `Recorder.begin` 的先後（改錯順序的副本判成不符）；另外開一次 DEBUG 版，`mastartmic setting on|off` 在記憶體蓋過設定、`mastartmic early on` 在 `onStarted` 之前固定先送 0.1 秒，`record-sim` 雙聲道開著：擋住攔到那段（`zeroed` ≥ 1600）、麥克風聲道從 0 秒到 `mic_pauses` 結束前 0.1 秒是 0（判斷本身另用合成 PCM 做對照）、`mic_pauses` 從 0 開始、繼續後有聲音；關著、只錄麥克風照舊；`mastartmic hold off`（開頭漏出、仍從 0 秒暫停）、`mastartmic off` 兩個失效對照 |
+| 29 | F27 使用統計拿掉了 | `scripts/fork/f27-no-usage-stats-check.py`（§F27.6）：`build` 看 release、DEBUG 版的 `Info.plist`、三個語言的字串表、執行檔都沒有統計的東西；`seed` 先放一份昨天有數字的 `usage.json`，DEBUG 版帶 `-usageStats NO` 開著 90 秒後內容、修改時間都不變（`wait`）；換一個新的家目錄，`record-sim` 錄一段、存檔後沒有產生 `usage.json`（`record`）。約 2 分鐘 |
 | S | 截圖 | 繁中、英文各開一次 DEBUG 版：示範會議的紀錄、逐字稿分頁（`windowshot`）、設定「錄音」頁（`preview settings recording` 加 `mawindowshot`），加上 #8、#10 的圖，放在輸出資料夾的 `shots/`；狀態一律「需人工」（看條數、色條、「加到提醒事項」、靜音開關、提示列；還沒有基準圖，不做像素比對） |
 | 11 | DF5 | Q：`scripts/fork/tsan-lockedvalue/run.sh`：取出 `Fork/DF5/LockedValue.swift`，用 `-sanitize=thread -O -wmo` 編成小程式（泛型要特化，TSan 才看得到 `LockedValue` 裡的讀寫），15 段 × 2,000 輪、每段有起跑屏障、`TSAN_OPTIONS=history_size=7`。三種各跑 3 次：`locked`（照 AudioSources 用 `@ForkLocked`，裡面是 `LockedValue`）任何一次有競態報告就 FAIL；`plain`（普通屬性）和 `nolock`（同一份 `LockedValue` 把 `lock.withLock` 拿掉）任何一次沒報告就 FAIL（對照無效）（DF5FLAKY，2026-12-10） |
 | 12 | 設定殘留 | Q：開始、結束各 `defaults export com.weiwei.shiyin`（正式 app 的網域），要逐位元組相同；不同時列出哪幾個鍵、FAIL，**保留現值、不改寫也不刪**（分不出是檢查還是使用者同時改的，例如使用者自己移動了主視窗）。DEBUG 版用測試專用的 bundle id（見安全規則），本來就不寫正式網域，所以這一項不靠任何還原。有選 DEBUG 版的項目（5～10、S）時另外核對 `shiyin://` 和 `.shiyin`（`com.weiwei.shiyin.meeting`）的預設處理程式在檢查前後相同：這時處理程式的快照是**必要的**，開始時沒拿到、結束時讀不到都算 FAIL，不會因為缺檔就跳過 |
@@ -2724,7 +2725,7 @@ requirements F25（tasks MS1）。上游 v6.0.0 有類似的設定，上游 5.5.
 
 ## F27. 移除匿名使用統計（F27，DF36）
 
-requirements F27（tasks ST1）。上游的設計在 §30（R40）。檔案和行數以 main `3fbcaaa2` 為準；行號是基準 v5.5.0 的，跟 manifest 登記的一致。
+requirements F27（2026-12-22 實作，tasks ST1）。上游的設計在 §30（R40）。檔案和行數以 main `3fbcaaa2` 為準；行號是基準 v5.5.0 的，跟 manifest 登記的一致。
 
 ### F27.1 現況
 
@@ -2740,7 +2741,7 @@ requirements F27（tasks ST1）。上游的設計在 §30（R40）。檔案和�
 - `scripts/dev/fake-usage-server.py`
 - `workers/usage/` 的 12 個檔：`.gitignore`、`worker.js`、`schema.sql`、`wrangler.toml`、8 支 `migrate-*.sql`（antigravity、enterprise、languages、qwen、review、shares、summarize-errors、summarize-other）
 
-**從上游檔拿掉的行**（11 個檔、22 處、94 行；加上下面換成接點的 2 行，`removed.lines` 一共登記 24 處、96 行）：
+**從上游檔拿掉的行**（11 個檔、22 處、95 行；加上下面換成接點的 2 行，`removed.lines` 一共登記 24 處、97 行）：
 
 | 檔 | 基準的行 | 內容 |
 |---|---|---|
@@ -2752,7 +2753,7 @@ requirements F27（tasks ST1）。上游的設計在 §30（R40）。檔案和�
 | `Store/Shares.swift` | 111、202、336 | 分享、停止分享、匯入分享 |
 | `Transcribe/Diarizer.swift` | 127 | 用了 Nemotron-3 |
 | `Views/GuideView.swift` | 146-149 | 「資料與隱私」的那一條，從註解到 `if` 的結尾（第 145 行的 `}` 是上面企業伺服器說明的，要留） |
-| `Views/SettingsView.swift` | 1456、1485-1492、1536-1538、1547-1576 | 狀態變數、「一般」最下面的區塊、`.sheet`、`UsageStatsSheet` |
+| `Views/SettingsView.swift` | 1456、1485-1492、1536-1538、1546-1576 | 狀態變數、「一般」最下面的區塊、`.sheet`、`UsageStatsSheet`（連前面的空行 1546，不然檔尾會多一個空行） |
 | `scripts/build-app.sh` | 40-43 | 把網址寫進 `Info.plist` |
 | `scripts/make-dmg.sh` | 5 | 用法的註解 |
 
@@ -2799,7 +2800,7 @@ requirements F27（tasks ST1）。上游的設計在 §30（R40）。檔案和�
 `UsageStats`、`usageStats`、`countUsage`、`ShiyinUsageURL`、`SHIYIN_USAGE_URL`、`usage.weibuilds.com`、`usage.json`、`workers/usage`、`fake-usage-server`、`匿名使用統計`、`匿名統計`、`匿名使用统计`、`匿名 ID`。
 
 - 範圍照 §F0.3。`docs/`、`windows/` 不在範圍；上游凍結的文件會一直提到這些字。
-- `absentAllow` 只有 `scripts/fork/f27-no-usage-stats-check.py`：它要找 `UsageStats`、`usage.json`、`ShiyinUsageURL`、`usageStats`。
+- `absentAllow` 只有 `scripts/fork/f27-no-usage-stats-check.py`：它要找 `UsageStats`、`usage.json`、`ShiyinUsageURL`、`usageStats`。`check.sh` 自己不寫這些字：啟動參數由這支的 `launch-args` 印出來。
 - 兩份 README 用「使用統計」「Usage statistics」，不在清單裡。
 - `isolation-check-test.py` 的測例用虛構字樣（§F0.3），不加例外。
 
@@ -2809,7 +2810,7 @@ requirements F27（tasks ST1）。上游的設計在 §30（R40）。檔案和�
 
 | 案例 | 看什麼 | 怎麼跑 | 誰 |
 |---|---|---|---|
-| AC-1 | 登記和零殘留都符合；輸出列出 F27 拿掉 14 個檔、11 個檔裡的 96 行，13 個字樣都是 0 筆 | I1、I2（quick，CI 也跑） | 自動 |
+| AC-1 | 登記和零殘留都符合；輸出列出 F27 拿掉 14 個檔、11 個檔裡的 97 行，13 個字樣都是 0 筆 | I1、I2（quick，CI 也跑） | 自動 |
 | AC-2 | 接點旁邊的刪除沒登記時新版失敗、舊版放行（刪 1 行和刪多行都試） | I2；`ISOLATION_CHECK` 指到舊版再跑一次 | 自動；舊版那次由 Claude 跑、結果寫在 commit 訊息 |
 | AC-3 | 沒登記、又加回來、`first` 不符、搬家都失敗；`--write` 不登記；`--register-removal` 給錯時不改 manifest | I2 | 自動 |
 | AC-4 | release 和 DEBUG 版的建置結果沒有殘留；`JobRunner.swift` 沒有新的編譯警告 | #1、L、#29 的第 1 步 | 自動 |
@@ -2821,7 +2822,7 @@ requirements F27（tasks ST1）。上游的設計在 §30（R40）。檔案和�
 
 **#29 `f27-no-usage-stats-check.py`**（新，完整模式）：
 
-1. 建置結果：#1 建的 release、DEBUG 版，`Info.plist` 沒有 `ShiyinUsageURL`；`en`、`zh-Hant`、`zh-Hans` 的 `Localizable.strings` 沒有那 7 個鍵；執行檔的位元組裡沒有 `UsageStats`、`usage.json`。
+1. 建置結果：#1 建的 release、DEBUG 版，`Info.plist` 沒有 `ShiyinUsageURL`；`en`、`zh-Hant`、`zh-Hans` 的 `Localizable.strings` 沒有那 7 個鍵（認法：有「匿名」兩個字的 6 條，和「詳細…」；別的字串都沒用到這兩個字）；執行檔的位元組裡沒有 `UsageStats`、`usage.json`。release 版真正抓得到的是 `UsageStats`：`usage.json` 這種短字串在最佳化後編進指令裡，拿掉之前的 release 版也搜不到（DEBUG 版搜得到）。
 2. 執行中，各用新的暫存 `SHIYIN_HOME`：
    - 先放一份 `usage.json`，DEBUG 版帶 `-usageStats NO` 啟動，等 90 秒，檔案的 SHA-256 和修改時間都不變。
      - 內容要是舊版 `UsageStats.Store` 讀得懂的：`installId`（UUID）、`days`（昨天，次數不是 0）、`sent`（空陣列），三個鍵都要有。
@@ -2935,7 +2936,7 @@ requirements F27（tasks ST1）。上游的設計在 §30（R40）。檔案和�
 | 上游 5.5 的紀錄卡片（R127、R128、§101、§102） | 條列頁照 F4，帶入正在播放的底色、時間點的顏色規則（§F4.4 的 5.5.1 段） |
 | 上游 5.5 的聲紋可以不學（R130、§104） | 改名防呆照使用者在改名視窗的選擇（§F12 的 5.5.1 段）；人物頁 fork 的「聲音特徵」在上游的會議列表後面，跟上游每場的聲音圖示並存 |
 | 上游 5.1 的 migration `v16`（`documents.at`） | 放在 `ForkMigrations.register` 前（§F-DB.1）；已跑過 fork migration 的資料庫之後補跑 `v16`，兩者無關 |
-| §30（R40）匿名使用統計，和其他節提到統計的地方：§31.3（R41.7）、§34.5（R47.1）、§36（R52.2）、§61.1（R86）、R63.7、R87.4、§99.4（R125.10） | fork 整個拿掉（F27、§F27，tasks ST1 實作後生效）：這些節裡「記統計」的部分不適用，同一節的其他行為照上游。§61.1 的失敗種類（`FailureCause`）留著，log 還在用 |
+| §30（R40）匿名使用統計，和其他節提到統計的地方：§31.3（R41.7）、§34.5（R47.1）、§36（R52.2）、§61.1（R86）、R63.7、R87.4、§99.4（R125.10） | fork 整個拿掉（F27、§F27）：這些節裡「記統計」的部分不適用，同一節的其他行為照上游。§61.1 的失敗種類（`FailureCause`）留著，log 還在用 |
 
 ## DF. fork 的決策紀錄
 

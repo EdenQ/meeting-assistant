@@ -85,7 +85,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .glossary: [String(localized: "新增詞彙")]
         case .general:
             [String(localized: "會議內容的文字大小"), String(localized: "分享畫面時藏起拾音的視窗"), String(localized: "重新顯示首次使用引導"),
-             String(localized: "重建搜尋索引"), String(localized: "匿名使用統計")]
+             String(localized: "重建搜尋索引")]   // MA-FORK(F27)
         case .ai: [String(localized: "讓 AI 工具讀取會議"), "MCP", "Claude Code", "Claude Desktop", "Codex"]
         case .enterprise: [String(localized: "網址"), String(localized: "登入"), String(localized: "企業伺服器"), String(localized: "拾音雲端"), String(localized: "方案"), String(localized: "登出")]
         case .status: [String(localized: "更新"), String(localized: "檢查更新"), String(localized: "目前版本"), String(localized: "環境檢查")]
@@ -1446,7 +1446,7 @@ struct ModelRow: View {
 // MARK: 進階：環境檢查
 
 struct AdvancedSettings: View {
-    /// 一般一頁（顯示、引導、搜尋索引、匿名統計）、檢查與更新一頁（更新、環境檢查），同一份狀態（R108）
+    /// 一般一頁（顯示、引導、搜尋索引）、檢查與更新一頁（更新、環境檢查），同一份狀態（R108）   // MA-FORK(F27)
     enum Part { case general, status }
     let part: Part
     @Environment(AppModel.self) private var model
@@ -1454,7 +1454,6 @@ struct AdvancedSettings: View {
     @AppStorage(AppSettings.hideFromScreenSharingKey) private var hideFromScreenSharing = false
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
     @AppStorage(Updater.urlKey) private var updateURL = ""
-    @State private var showingUsageStats = false
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -1484,14 +1483,6 @@ struct AdvancedSettings: View {
                     }
                 }
                 ForkBackupSettingsSection()   // MA-FORK(F10)：資料庫備份（fork design §F10.6）
-                // 匿名使用統計（design §30.5、R40.4）：有統計網址的版本才有。放在最下面、只留一行，開關收在「詳細…」裡
-                if UsageStats.isOffered {
-                    Section {
-                        LabeledContent("匿名使用統計") {
-                            Button("詳細…") { showingUsageStats = true }
-                        }
-                    }
-                }
             case .status:
                 // app 內更新（R10.6）
                 Section("更新") {
@@ -1535,44 +1526,10 @@ struct AdvancedSettings: View {
         }
         .formStyle(.grouped)
         .onAppear { model.refreshEnvironment() }
-        .sheet(isPresented: $showingUsageStats) {
-            UsageStatsSheet { showingUsageStats = false }
-        }
     }
 
     private var isFailure: Bool {
         if case .failed = model.updater.state { return true }
         return false
-    }
-}
-
-/// 「匿名使用統計」的「詳細…」（design §30.5、R40.4）：開關、說明、重設匿名 ID。不顯示送出的 JSON（使用者決定）
-private struct UsageStatsSheet: View {
-    let done: () -> Void
-    @AppStorage(UsageStats.enabledKey) private var usageStats = true
-    @State private var didReset = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("匿名使用統計").font(.headline)
-            Toggle("分享匿名使用統計", isOn: $usageStats)
-                .onChange(of: usageStats) { _, on in
-                    // 關掉時清掉還沒送的資料（R40.4），打開時建立今天的匯總
-                    if on { UsageStats.shared.touch() } else { UsageStats.shared.clearPending() }
-                }
-            Text("每天送一份匿名的使用統計給拾音的開發者：版本、系統、錄音和轉錄了幾分鐘、用了哪些功能、失敗幾次和哪一種失敗。不會送會議標題、逐字稿、會議紀錄、人名、聲紋或任何檔案。")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            HStack {
-                Button("重設匿名 ID") {
-                    UsageStats.shared.resetInstallId()
-                    didReset = true
-                }
-                if didReset { Text("已重設匿名 ID").font(.callout).foregroundStyle(.secondary) }
-                Spacer()
-                Button("完成", action: done).keyboardShortcut(.defaultAction)
-            }
-        }
-        .padding(20)
-        .frame(width: 460)
     }
 }

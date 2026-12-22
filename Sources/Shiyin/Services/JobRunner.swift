@@ -383,7 +383,6 @@ final class JobRunner {
                     log.info("job \(jobId) done")
                     if job.kind == .summarize || job.kind == .revise { SummarizerPause.clear() }
                 }
-                countUsage(job, failure: failure)
             } catch {
                 log.error("finish failed: \(error.localizedDescription)")
             }
@@ -394,22 +393,6 @@ final class JobRunner {
     }
 
     private func isStillRunning(_ job: Job) -> Bool { (try? db.jobStatus(job.id!)) == .running }
-
-    /// 匿名使用統計（design §30.1）：只算真的跑完的工作（取消的不算）；轉錄成功在 transcribe 裡算（要用到長度）
-    private func countUsage(_ job: Job, failure: Error?) {
-        switch (job.kind, failure) {
-        case (.transcribe, .some): UsageStats.shared.failed(.transcribe)
-        case (.rediarize, .none): UsageStats.shared.rediarized()
-        case (.rediarize, .some): UsageStats.shared.failed(.diarize)
-        case (.summarize, .none), (.revise, .none): UsageStats.shared.summarized(with: AppSettings.provider)
-        case (.summarize, .some(let error)), (.revise, .some(let error)):
-            // 種類、整理工具、是不是草稿另外記（R47、design §34.5）
-            let draft = job.kind == .summarize
-                && ((try? JSONDecoder().decode(SummarizePayload.self, from: Data((job.payload ?? "{}").utf8)))?.draft ?? false)
-            UsageStats.shared.summarizeFailed(error, provider: AppSettings.provider, draft: draft)
-        default: break
-        }
-    }
 
     /// 呼叫整理工具，按「取消」時 CLI 結束子程序、API 取消請求（design §21.14、R20.5）
     private func callLLM<T>(_ lane: JobLane, _ work: @escaping @MainActor (_ onStart: @escaping (Subprocess) -> Void) async throws -> T) async throws -> T {
@@ -439,7 +422,6 @@ final class JobRunner {
 
     private func transcribe(_ job: Job, lane: JobLane) async throws {
         guard let meeting = try db.meeting(job.meetingId) else { return }
-        let startedAt = Date()
         let payload = (try? JSONDecoder().decode(TranscribePayload.self, from: Data((job.payload ?? "{}").utf8))) ?? TranscribePayload()
         let glossary = try await transcriptionGlossary(job.meetingId)
         func makePipeline(local: Bool) throws -> TranscriptionPipeline {
@@ -502,10 +484,6 @@ final class JobRunner {
         try db.saveTranscript(job.meetingId, segments: segments, duration: Int(savedDuration.rounded()),
                               speakerCount: speakers.compactMap { $0 }.max() ?? 0, voices: result.voices,
                               transcribedWith: transcribedWith)
-        // 匿名使用統計（design §30.1）：語音長度、實際花的時間、引擎；說話者辨識跟 pipeline 的條件一樣
-        UsageStats.shared.transcribed(seconds: duration, wallSeconds: Date().timeIntervalSince(startedAt),
-                                      engine: pipeline.options.engine == .server ? "server" : transcribedWith, language: meeting.meetingLanguage,
-                                      imported: meeting.source == "import", diarized: pipeline.options.diarize && duration > 5)
         // 說話者辨識的碰撞率（design §24.3）：可能把人併在一起時，逐字稿分頁會提示
         try db.setSpeakerCheck(job.meetingId, result.diarizationQuality?.mergeRisk)
         ForkSpeakerTags.afterTranscription(db, job.meetingId, job: job)   // MA-FORK(F2)：錄音中的標記，在聲紋比對之前套用（F2.3）；帶這次工作的回執（F16）

@@ -143,10 +143,6 @@ struct GuideView: View {
                 } else if EnterpriseServer.shared.hasAccount {
                     GuideBullet(String(localized: "登入公司的企業伺服器時：錄音會上傳到公司自己的伺服器轉錄，不經過其他雲端服務，轉完就刪；選「公司」整理時，逐字稿送到公司的伺服器，由公司選的模型整理（公司機房裡的模型，或公司接的 AI 服務）。說話者在這台 Mac 辨識，聲紋不會上傳。公司的後台只看得到用量的數字（幾分鐘、幾次），看不到會議內容。你分享的會議存在公司的伺服器，直到你停止分享或到期。"))
                 }
-                // 匿名使用統計（design §30.5）：有統計網址的版本才寫
-                if UsageStats.isOffered {
-                    GuideBullet(String(localized: "每天送一份匿名的使用統計（版本、系統、錄音和轉錄的分鐘數、用了哪些功能、失敗的次數和種類），不含任何會議內容。在設定 → 一般可以關掉。"))
-                }
             }
 
             GuideSection(title: String(localized: "系統需求")) {

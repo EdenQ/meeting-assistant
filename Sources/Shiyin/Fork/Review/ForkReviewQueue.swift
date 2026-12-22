@@ -121,7 +121,6 @@ enum ForkReviewQueue {
         }
         model.runner.wake()
         model.reviewFinished.insert(id)
-        UsageStats.shared.reviewed(answered: answered.count, confirmed: confirmed.count, skipped: dismissed.count)
         if !answered.isEmpty { model.noticeMessage = String(localized: "已排在目前的修正之後，完成後接著處理") }
         #if DEBUG
         history.append(["meetingId": id, "answered": answered.map(\.question), "confirmed": resolvedConfirmed,

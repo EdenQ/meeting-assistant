@@ -1,5 +1,5 @@
 {
-  "_comment": "給機器讀的 fork 清單（fork design §F0）：每個 fork 功能的檔、接點、符號、設定鍵、DEBUG 指令、migration、資料表。markers 是上游檔裡的 MA-FORK 接點（file、line、hook＝那一行去掉接點註解），由 scripts/fork/isolation-check.py --write 照程式產生；接點隔離檢查和回歸檢查讀這份。新增、搬動接點後跑 --write，再跑一次不加參數的檢查。",
+  "_comment": "給機器讀的 fork 清單（fork design §F0）：每個 fork 功能的檔、接點、符號、設定鍵、DEBUG 指令、migration、資料表。markers 是上游檔裡的 MA-FORK 接點（file、line、hook＝那一行去掉接點註解），由 scripts/fork/isolation-check.py --write 照程式產生；removed 是拿掉、換掉的上游程式（files、lines 用基準的行號、absent 不能再出現的字樣），用 --register-removal 登記，--write 不會動；接點隔離檢查和回歸檢查讀這份。新增、搬動接點後跑 --write，再跑一次不加參數的檢查。",
   "version": 1,
   "upstream": {
     "remote": "https://github.com/juinwei7/Shiyin.git",
@@ -216,17 +216,17 @@
         },
         {
           "file": "Sources/Shiyin/Services/JobRunner.swift",
-          "line": 511,
+          "line": 489,
           "hook": "ForkSpeakerTags.afterTranscription(db, job.meetingId, job: job)"
         },
         {
           "file": "Sources/Shiyin/Services/JobRunner.swift",
-          "line": 584,
+          "line": 562,
           "hook": "if let speaker = old.first(where: { $0.idx == o }), speaker.nameSource != \"default\", speaker.nameSource != \"tag\", ForkVoiceRebuild.noteInherit(speaker, new: next) {"
         },
         {
           "file": "Sources/Shiyin/Services/JobRunner.swift",
-          "line": 626,
+          "line": 604,
           "hook": "let named = ForkVoiceRebuild.inheritCandidates(old)"
         },
         {
@@ -251,17 +251,17 @@
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 780,
+          "line": 778,
           "hook": "loaded.speakerTags = (try? db.speakerTags(id)) ?? []"
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 1470,
+          "line": 1466,
           "hook": "func speakerEditProblem(_ id: Int64, transcript: Bool = false) -> String? {"
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 2313,
+          "line": 2306,
           "hook": "screens: try db.screens(meetingId), folderName: folderName(meeting.folderId)).forkWithSpeakerTags(db: db, meetingId: meetingId)"
         },
         {
@@ -624,22 +624,22 @@
         },
         {
           "file": "scripts/build-app.sh",
-          "line": 86,
+          "line": 82,
           "hook": "/usr/bin/python3 scripts/fork/brand.py apply \"$APP\""
         },
         {
           "file": "scripts/build-app.sh",
-          "line": 136,
+          "line": 132,
           "hook": "rm -rf \"$HOME/Applications/Meeting Assistant.app\""
         },
         {
           "file": "scripts/build-app.sh",
-          "line": 137,
+          "line": 133,
           "hook": "cp -R \"$APP\" \"$HOME/Applications/Meeting Assistant.app\""
         },
         {
           "file": "scripts/build-app.sh",
-          "line": 138,
+          "line": 134,
           "hook": "echo \"已安裝：$HOME/Applications/Meeting Assistant.app\""
         },
         {
@@ -654,32 +654,32 @@
         },
         {
           "file": "scripts/make-dmg.sh",
-          "line": 19,
+          "line": 18,
           "hook": "ditto \"$SCRATCH/app/Meeting Assistant.app\" \"$STAGE/Meeting Assistant.app\""
         },
         {
           "file": "scripts/make-dmg.sh",
-          "line": 23,
+          "line": 22,
           "hook": "/usr/bin/python3 scripts/fork/brand.py guides \"$SCRATCH/brand-guides\" scripts/install-guide.html scripts/install-guide.en.html"
         },
         {
           "file": "scripts/make-dmg.sh",
-          "line": 24,
+          "line": 23,
           "hook": "swift scripts/html-to-pdf.swift \"$SCRATCH/brand-guides/install-guide.html\" \"$STAGE/安裝說明.pdf\""
         },
         {
           "file": "scripts/make-dmg.sh",
-          "line": 25,
+          "line": 24,
           "hook": "swift scripts/html-to-pdf.swift \"$SCRATCH/brand-guides/install-guide.en.html\" \"$STAGE/Install Guide.pdf\""
         },
         {
           "file": "scripts/make-dmg.sh",
-          "line": 26,
+          "line": 25,
           "hook": "cp \"$SCRATCH/app/Meeting Assistant.app/Contents/Resources/ThirdPartyLicenses.txt\" \"$STAGE/Third-Party Licenses.txt\"   # 第三方授權（design §12.1、R13.1）；"
         },
         {
           "file": "scripts/make-dmg.sh",
-          "line": 31,
+          "line": 30,
           "hook": "hdiutil create -volname \"Meeting Assistant ${VERSION}\" -srcfolder \"$STAGE\" -fs HFS+ -format UDZO -ov \"$DMG\" >/dev/null && break"
         }
       ],
@@ -863,7 +863,7 @@
         },
         {
           "file": "Sources/Shiyin/Debug/DebugControl.swift",
-          "line": 1714,
+          "line": 1707,
           "hook": "ForkDebug.augmentState(&out, model: model)"
         },
         {
@@ -937,7 +937,7 @@
       "markers": [
         {
           "file": "Sources/Shiyin/Views/SettingsView.swift",
-          "line": 1486,
+          "line": 1485,
           "hook": "ForkBackupSettingsSection()"
         }
       ],
@@ -1073,7 +1073,7 @@
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 1870,
+          "line": 1863,
           "hook": "if ForkVoiceGuard.holds(self, meetingId: id, idx: idx, name: name, source: source, learnVoice: learnVoice) { return }"
         },
         {
@@ -1165,7 +1165,7 @@
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 2662,
+          "line": 2655,
           "hook": "guard !ForkCloud.hidden else { return }"
         },
         {
@@ -1238,17 +1238,17 @@
       "markers": [
         {
           "file": "Sources/Shiyin/Services/JobRunner.swift",
-          "line": 550,
+          "line": 528,
           "hook": "let task = Task { try await ForkVoiceDebug.diarize(meetingId: job.meetingId, samples: samples, minSpeakers: minSpeakers, onProgress: report) }"
         },
         {
           "file": "Sources/Shiyin/Services/JobRunner.swift",
-          "line": 568,
+          "line": 546,
           "hook": "let old = try ForkVoiceRebuild.openInherit(db, job.meetingId)"
         },
         {
           "file": "Sources/Shiyin/Services/JobRunner.swift",
-          "line": 597,
+          "line": 575,
           "hook": "try ForkVoiceRebuild.afterRediarize(db, job.meetingId, job: job, inherited: inherited)"
         },
         {
@@ -1263,17 +1263,17 @@
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 1516,
+          "line": 1512,
           "hook": "try ForkVoiceLearn.learnAfterMerge(db, id, into: into, name: intoName, source: source)"
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 1881,
+          "line": 1874,
           "hook": "try ForkVoiceLearn.renamed(db, id, idx: idx, name: name, source: source)"
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 1932,
+          "line": 1925,
           "hook": "ForkVoiceLearn.asReviewAnswer(self, idx) { renameSpeaker(idx, to: name, learnVoice: true) }"
         },
         {
@@ -1482,12 +1482,12 @@
         },
         {
           "file": "Sources/Shiyin/Services/Importer.swift",
-          "line": 120,
+          "line": 118,
           "hook": "ForkImportGuard.removeImportedAudio(meeting)"
         },
         {
           "file": "Sources/Shiyin/Services/JobRunner.swift",
-          "line": 760,
+          "line": 738,
           "hook": "let output = ForkImportGuard.compressOutput(job.meetingId)"
         }
       ],
@@ -1691,7 +1691,7 @@
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 1714,
+          "line": 1710,
           "hook": "if let queued = ForkReviewQueue.submit(self, answers: answers, dismissed: dismissed) { return queued }"
         }
       ],
@@ -1886,6 +1886,230 @@
         "python3 scripts/fork/f25-start-mic-paused-check.py <SHIYIN_HOME> <shiyinctl> --out <資料夾> --control",
         "scripts/fork/check.sh --only 1,7,27,28,I1,L,12"
       ]
+    },
+    "F27": {
+      "title": "移除匿名使用統計（拿掉上游 R40 的程式、設定、使用說明、建置參數和後台程式；拿掉的檔、行、不能再出現的字樣見 removed）",
+      "requirements": "docs/fork/requirements.md F27",
+      "design": "docs/fork/design.md §F27、DF36",
+      "forkFiles": [
+        "scripts/fork/f27-no-usage-stats-check.py"
+      ],
+      "upstreamFiles": [
+        "Sources/Shiyin/Debug/DebugControl.swift",
+        "Sources/Shiyin/Services/Importer.swift",
+        "Sources/Shiyin/Services/JobRunner.swift",
+        "Sources/Shiyin/Store/AppModel.swift",
+        "Sources/Shiyin/Store/Asking.swift",
+        "Sources/Shiyin/Store/Shares.swift",
+        "Sources/Shiyin/Transcribe/Diarizer.swift",
+        "Sources/Shiyin/Views/GuideView.swift",
+        "Sources/Shiyin/Views/SettingsView.swift",
+        "scripts/build-app.sh",
+        "scripts/make-dmg.sh",
+        "Resources/Info.plist",
+        ".github/workflows/release.yml",
+        "README.md",
+        ".github/README.md"
+      ],
+      "symbols": [],
+      "keywords": [],
+      "settingsKeys": [],
+      "debugCommands": [],
+      "migrations": [],
+      "tables": [],
+      "markers": [
+        {
+          "file": "Sources/Shiyin/Views/SettingsView.swift",
+          "line": 88,
+          "hook": "String(localized: \"重建搜尋索引\")]"
+        },
+        {
+          "file": "Sources/Shiyin/Views/SettingsView.swift",
+          "line": 1449,
+          "hook": "/// 一般一頁（顯示、引導、搜尋索引）、檢查與更新一頁（更新、環境檢查），同一份狀態（R108）"
+        }
+      ],
+      "checks": [
+        "python3 scripts/fork/isolation-check.py",
+        "scripts/fork/check.sh --only 1,29,I1,I2,L"
+      ],
+      "removed": {
+        "absent": [
+          "UsageStats",
+          "usageStats",
+          "countUsage",
+          "ShiyinUsageURL",
+          "SHIYIN_USAGE_URL",
+          "usage.weibuilds.com",
+          "usage.json",
+          "workers/usage",
+          "fake-usage-server",
+          "匿名使用統計",
+          "匿名統計",
+          "匿名使用统计",
+          "匿名 ID"
+        ],
+        "absentAllow": [
+          {
+            "file": "scripts/fork/f27-no-usage-stats-check.py",
+            "text": "UsageStats",
+            "why": "確認執行檔裡沒有這個型別"
+          },
+          {
+            "file": "scripts/fork/f27-no-usage-stats-check.py",
+            "text": "usageStats",
+            "why": "開 DEBUG 版時把舊版的統計關掉"
+          },
+          {
+            "file": "scripts/fork/f27-no-usage-stats-check.py",
+            "text": "ShiyinUsageURL",
+            "why": "確認 Info.plist 沒有這個鍵"
+          },
+          {
+            "file": "scripts/fork/f27-no-usage-stats-check.py",
+            "text": "usage.json",
+            "why": "確認舊的檔案不動、不會產生"
+          }
+        ],
+        "files": [
+          "Sources/Shiyin/Services/UsageStats.swift",
+          "scripts/dev/fake-usage-server.py",
+          "workers/usage/.gitignore",
+          "workers/usage/migrate-antigravity.sql",
+          "workers/usage/migrate-enterprise.sql",
+          "workers/usage/migrate-languages.sql",
+          "workers/usage/migrate-qwen.sql",
+          "workers/usage/migrate-review.sql",
+          "workers/usage/migrate-shares.sql",
+          "workers/usage/migrate-summarize-errors.sql",
+          "workers/usage/migrate-summarize-other.sql",
+          "workers/usage/schema.sql",
+          "workers/usage/worker.js",
+          "workers/usage/wrangler.toml"
+        ],
+        "lines": [
+          {
+            "file": "Sources/Shiyin/Debug/DebugControl.swift",
+            "base": "1307-1313",
+            "first": "// 匿名使用統計（design §30.7）：DEBUG 版只在這裡設了網址才累計、送出"
+          },
+          {
+            "file": "Sources/Shiyin/Services/Importer.swift",
+            "base": "112-113",
+            "first": "// 匿名使用統計（design §30.1）：復原當掉的錄音（move）不算匯入"
+          },
+          {
+            "file": "Sources/Shiyin/Services/JobRunner.swift",
+            "base": "386-386",
+            "first": "countUsage(job, failure: failure)"
+          },
+          {
+            "file": "Sources/Shiyin/Services/JobRunner.swift",
+            "base": "398-413",
+            "first": "/// 匿名使用統計（design §30.1）：只算真的跑完的工作（取消的不算）；轉錄成功在 transcribe 裡算（要用到長度）"
+          },
+          {
+            "file": "Sources/Shiyin/Services/JobRunner.swift",
+            "base": "442-442",
+            "first": "let startedAt = Date()"
+          },
+          {
+            "file": "Sources/Shiyin/Services/JobRunner.swift",
+            "base": "505-508",
+            "first": "// 匿名使用統計（design §30.1）：語音長度、實際花的時間、引擎；說話者辨識跟 pipeline 的條件一樣"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "602-603",
+            "first": "UsageStats.shared.touch()"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "1103-1103",
+            "first": "UsageStats.shared.failed(.recording)"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "1129-1129",
+            "first": "UsageStats.shared.recorded(seconds: result.duration)"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "1749-1751",
+            "first": "// 匿名統計（R41.7）：只記題數"
+          },
+          {
+            "file": "Sources/Shiyin/Store/Asking.swift",
+            "base": "255-255",
+            "first": "UsageStats.shared.asked()"
+          },
+          {
+            "file": "Sources/Shiyin/Store/Shares.swift",
+            "base": "111-111",
+            "first": "UsageStats.shared.shareEvent(\"shared\")"
+          },
+          {
+            "file": "Sources/Shiyin/Store/Shares.swift",
+            "base": "202-202",
+            "first": "UsageStats.shared.shareEvent(\"stopped\")"
+          },
+          {
+            "file": "Sources/Shiyin/Store/Shares.swift",
+            "base": "336-336",
+            "first": "UsageStats.shared.shareEvent(viaLink ? \"linkImported\" : \"imported\")"
+          },
+          {
+            "file": "Sources/Shiyin/Transcribe/Diarizer.swift",
+            "base": "127-127",
+            "first": "if requested == nil { UsageStats.shared.diarizedWithNemotron() }"
+          },
+          {
+            "file": "Sources/Shiyin/Views/GuideView.swift",
+            "base": "146-149",
+            "first": "// 匿名使用統計（design §30.5）：有統計網址的版本才寫"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "88-88",
+            "first": "String(localized: \"重建搜尋索引\"), String(localized: \"匿名使用統計\")]"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "1448-1448",
+            "first": "/// 一般一頁（顯示、引導、搜尋索引、匿名統計）、檢查與更新一頁（更新、環境檢查），同一份狀態（R108）"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "1456-1456",
+            "first": "@State private var showingUsageStats = false"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "1485-1492",
+            "first": "// 匿名使用統計（design §30.5、R40.4）：有統計網址的版本才有。放在最下面、只留一行，開關收在「詳細…」裡"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "1536-1538",
+            "first": ".sheet(isPresented: $showingUsageStats) {"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "1546-1576",
+            "first": ""
+          },
+          {
+            "file": "scripts/build-app.sh",
+            "base": "40-43",
+            "first": "# 匿名使用統計的網址（design §30.6、R40）：SHIYIN_USAGE_URL=https://… 帶入；沒帶就是不送統計的版本"
+          },
+          {
+            "file": "scripts/make-dmg.sh",
+            "base": "5-5",
+            "first": "#   SHIYIN_USAGE_URL=https://…                      寫進 app 的匿名使用統計網址（design §30.6）；沒帶就不送統計"
+          }
+        ]
+      }
     }
   },
   "brand": {

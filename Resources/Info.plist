@@ -106,8 +106,6 @@
 	<string>https://github.com/EdenQ/Shiyin/issues</string>
 	<key>ShiyinUpdateURL</key>
 	<string></string>
-	<key>ShiyinUsageURL</key>
-	<string></string>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>

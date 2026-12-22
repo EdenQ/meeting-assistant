@@ -7,7 +7,7 @@
 ## 重整：移除用不到的上游功能（F26 之後的方案 B2，design DF35；2026-12-22 使用者決定）
 
 - [ ] **AR1 移除使用者挑定的三項上游功能**（2026-12-22 使用者看過盤點 DEL1 後決定）。依序做，每一項各自規格、實作、審查，前一項合併後才開始下一項：
-  1. **匿名使用統計**：F27，任務是下面的 ST1。
+  1. **匿名使用統計**：F27，已經實作，剩下的驗證是下面的 ST1。
   2. **企業伺服器整組和底層的雲端程式**：還沒寫規格（預定 F28）。保留本機的「用檔案分享」和「用 email 寄出」。
      - 規格要先列出哪些上游檔改很多、需要由 fork 接管（`ownedFiles`，design §F0.3 的條件和門檻），審過之後在 F28 的第一個 commit 實作接管的檢查和測試。F27 不做。
      - 以前從公司伺服器匯入的會議，不再顯示「來自某某的分享」；資料庫的欄位留著、不刪，上游的 migration 不動。
@@ -21,9 +21,7 @@
     - 標準答案有變的，更新 `GoldenDump` 和 `shared/golden/expected/`，保留 check.sh #18；Windows 的測試因此對不上先不管（使用者沒有回覆這一題，統一入口採用建議）。F27 不影響標準答案。
     - Windows 的程式不動；`Fork/` 寫回上游的檔（方案 C）不做。
   - 驗證：每一項都跑 check.sh 完整模式，改到畫面的請使用者實測，並在規格寫明舊的設定鍵和檔案怎麼處理。
-- [ ] **ST1 移除匿名使用統計**（requirements F27、design §F27、DF36）。規格在 `feat/remove-usage-stats`，先由 Antigravity 審，審完才實作。
-  - 做法：照 design §F27.7 分兩個 commit。先改 `isolation-check.py`（每一行拿掉的上游程式都要登記、零殘留、改用 `-U1` 比對）並補登記既有 52 處，再移除統計、加 check.sh #29。`ownedFiles` 不在這次做。
-  - 驗證：照 design §F27.6 的 AC-1～AC-9。Claude 跑 quick、#29、兩個負對照和畫面（AC-1～AC-5、AC-8），Codex 跑完整的 check.sh（AC-6、AC-7），使用者看正式版的設定「一般」和使用說明（AC-9；fork 的正式版本來就沒顯示統計，應該跟之前一樣）。
+- [~] **ST1 移除匿名使用統計**（requirements F27、design §F27、DF36，2026-12-22 實作）：程式完成，Claude 的驗證（AC-1～AC-5、AC-8）寫在 commit 訊息。還差：Codex 跑完整的 check.sh（AC-6、AC-7，#3 會是「需人工」）；使用者更新後看一眼正式版的設定「一般」和使用說明（AC-9；fork 的正式版本來就沒顯示統計，應該跟之前一樣）。
 - [~] **AR2 CI 上的接點基準**（ARCH2 發現、FIX-ARCH2 修，2026-12-22；design §F0.6）：fork-check 改成不連上游，從 checkout 的歷史建 `refs/upstream-tags/v5.5.0`（核對是 HEAD 的祖先），`isolation-check.py` 核對它等於 manifest 的 `upstream.base.sha`；本機的 check-test、isolation-check-test 驗過正確、缺少、不是祖先、SHA 不同。還差：合併推送後看一次 CI 的 I1 是 PASS、行數跟本機一樣（上游程式 99、腳本 14）。
 
 ## 上游 5.5.1～5.7.1 修過、fork 也有的問題（UPFIX，2026-12-08）
