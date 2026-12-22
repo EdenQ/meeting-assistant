@@ -201,7 +201,7 @@ i_iso() {
   run python3 "$ROOT/scripts/fork/isolation-check.py"; local c=$?
   run python3 "$ROOT/scripts/fork/hotkey-id-check.py" || c=1   # fork 的快捷鍵 ID 不跟上游撞號（fork design §F14.1、DF17）
   NOTE="$(grep -o "上游程式裡 fork 的行數：[0-9]*（不設上限）" "$LOG" | head -1)"
-  [ $c = 0 ] || NOTE="$(grep -E '^  - ' "$LOG" | head -2 | sed 's/^  - //' | cut -c1-90 | tr '\n' '；')${NOTE}"
+  [ $c = 0 ] || NOTE="$(grep -E '^  - |^FAIL：' "$LOG" | head -2 | sed 's/^  - //' | cut -c1-90 | tr '\n' '；')${NOTE}"
   return $c
 }
 i_selftest() { run python3 "$ROOT/scripts/fork/check-test.py"; }

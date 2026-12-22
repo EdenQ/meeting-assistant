@@ -3,7 +3,7 @@
 # 上游的 scripts/make-icon.swift 畫的是舊的波形圖示，fork 不用它。
 # 用法：scripts/make-icon-from-png.sh [來源.png] [輸出.icns]
 #   預設 Resources/AppIcon-1024.png → Resources/AppIcon.icns
-# 換圖示時也要更新 docs/images/icon.png（256）和 site/public 的 favicon、apple-touch-icon（site/make-images.sh 的做法）。
+# 換圖示時也要更新 README 用的 docs/images/icon.png（256，sips -z 256 256）。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 src="${1:-Resources/AppIcon-1024.png}"

@@ -549,6 +549,19 @@ def check_voice_writes(files=None, root=None):
     return problems
 
 
+def verify_base(base, want):
+    """預設的基準（refs/upstream-tags/<tag>）一定要存在、解出來等於 manifest 的完整 sha（fork design §F0.6、DF35）：
+    上游的同名 tag 已經改指到別的 commit，被重抓、蓋掉時不能默默拿錯的基準比"""
+    if not isinstance(want, str) or not re.fullmatch(r'[0-9a-f]{40}', want):
+        sys.exit(f'FAIL：manifest 的 upstream.base.sha 不是完整的 SHA（40 位小寫十六進位）：{want!r}')
+    r = subprocess.run(['git', 'rev-parse', '--verify', '-q', f'{base}^{{commit}}'], cwd=ROOT, capture_output=True, text=True)
+    got = r.stdout.strip()
+    if r.returncode != 0 or not got:
+        sys.exit(f'FAIL：基準 {base} 不存在（本機：git update-ref {base} {want}；CI 由 fork-check 從 checkout 的歷史建）')
+    if got != want:
+        sys.exit(f'FAIL：基準 {base} 指到 {got}，跟 manifest 的 upstream.base.sha {want} 不同')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--base')
@@ -561,6 +574,8 @@ def main():
         MANIFEST = os.path.join(ROOT, 'docs', 'fork', 'manifest.json')
     manifest = json.load(open(MANIFEST, encoding='utf-8'))
     base = args.base or f"refs/upstream-tags/{manifest['upstream']['base']['tag']}"
+    if not args.base:
+        verify_base(base, manifest['upstream']['base'].get('sha'))
     report, problems, markers = analyze(base)
     if args.write:
         write_manifest(manifest, markers)

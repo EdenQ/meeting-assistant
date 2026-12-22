@@ -263,6 +263,45 @@ def voice_cases(root):
     return failures
 
 
+def set_base_sha(repo, sha):
+    path = os.path.join(repo, 'docs/fork/manifest.json')
+    m = json.load(open(path, encoding='utf-8'))
+    m['upstream']['base']['sha'] = sha
+    write(repo, 'docs/fork/manifest.json', json.dumps(m, indent=2) + '\n')
+
+
+def base_ok(repo):
+    sha = git(repo, 'rev-parse', 'base^{commit}').strip()
+    git(repo, 'update-ref', 'refs/upstream-tags/base', sha)
+    set_base_sha(repo, sha)
+
+
+def base_missing(repo):
+    set_base_sha(repo, git(repo, 'rev-parse', 'base^{commit}').strip())
+
+
+def base_other_commit(repo):
+    sha = git(repo, 'rev-parse', 'base^{commit}').strip()
+    set_base_sha(repo, sha)
+    git(repo, 'commit', '-q', '--allow-empty', '-m', 'other')
+    git(repo, 'update-ref', 'refs/upstream-tags/base', git(repo, 'rev-parse', 'HEAD').strip())
+
+
+def base_short_sha(repo):
+    sha = git(repo, 'rev-parse', 'base^{commit}').strip()
+    git(repo, 'update-ref', 'refs/upstream-tags/base', sha)
+    set_base_sha(repo, sha[:8])
+
+
+# 不加 --base（預設的 refs/upstream-tags/<tag>）時，基準要存在、等於 manifest 的完整 sha（fork design §F0.6，FIX-ARCH2）
+BASE_CASES = [
+    ('base-ok', base_ok, 0),
+    ('base-missing', base_missing, 1),
+    ('base-other-commit', base_other_commit, 1),
+    ('base-short-sha', base_short_sha, 1),
+]
+
+
 def main():
     failures = 0
     with tempfile.TemporaryDirectory(prefix='isolation-check-test-') as root:
@@ -290,8 +329,19 @@ def main():
                 problems = [l for l in out.splitlines() if l.startswith('  - ')]
                 for line in problems or out.splitlines()[-3:]:
                     print('       ' + line)
+        for name, setup, expected in BASE_CASES:
+            repo = os.path.join(root, name)
+            shutil.copytree(base, repo, symlinks=True)
+            setup(repo)
+            r = subprocess.run([sys.executable, CHECK, '--root', repo], capture_output=True, text=True)
+            ok = r.returncode == expected
+            failures += not ok
+            print(f'{"ok  " if ok else "FAIL"} {name:<22} exit {r.returncode}（預期 {expected}）')
+            if VERBOSE or not ok:
+                for line in (r.stdout + r.stderr).splitlines()[-3:]:
+                    print('       ' + line)
         failures += voice_cases(root)
-    total = len(CASES) + len(DEBUG_CASES) + len(VOICE_CASES)
+    total = len(CASES) + len(DEBUG_CASES) + len(BASE_CASES) + len(VOICE_CASES)
     print(f'\n{total - failures}/{total} 通過')
     sys.exit(1 if failures else 0)
 

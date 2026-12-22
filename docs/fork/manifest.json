@@ -5,8 +5,8 @@
     "remote": "https://github.com/juinwei7/Shiyin.git",
     "base": {
       "tag": "v5.5.0",
-      "sha": "c7b8874d",
-      "note": "fork 的程式停在上游 v5.5.0（MIT 的最後一版；5.5.1 合併的）。2026-12-22 起不再合併上游（fork design DF35），isolation-check 固定跟這個 tag 比。"
+      "sha": "c7b8874dca85b059469521b73a4b00461a676ae5",
+      "note": "fork 的程式停在上游 v5.5.0（MIT 的最後一版；5.5.1 合併的）。2026-12-22 起不再合併上游（fork design DF35），isolation-check 固定跟這個 tag 比，並核對它解出來等於這裡的 sha（完整 40 位）；fork-check CI 從 fork 自己的歷史建這個 ref，不連上游。"
     }
   },
   "markerPattern": "MA-FORK\\((F[0-9]+|DF[0-9]+)\\)",
