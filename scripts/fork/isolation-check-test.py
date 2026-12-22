@@ -45,7 +45,7 @@ def make_base(root):
     write(repo, 'Sources/Probe.swift', 'func probe() {\n    print("keep")\n}\n' + ''.join(f'// line {i}\n' for i in range(20)))
     write(repo, 'Sources/Keep.swift', 'func keep() {}\n')
     write(repo, 'scripts/tool.sh', '#!/bin/sh\necho tool\n')
-    manifest = {'upstream': {'base': {'tag': 'base'}}, 'rules': {'upstreamLineBudget': 100},
+    manifest = {'upstream': {'base': {'tag': 'base'}}, 'rules': {},
                 'features': {'F2': {'forkFiles': [], 'symbols': [], 'upstreamFiles': [], 'markers': []}}}
     write(repo, 'docs/fork/manifest.json', json.dumps(manifest, indent=2) + '\n')
     git(repo, 'add', '-A')
@@ -74,6 +74,14 @@ def scenario_marked_hook(repo):
     text = open(path, encoding='utf-8').read().replace('    print("keep")\n', '    print("keep")\n    forkHook()   // MA-FORK(F2)\n')
     write(repo, 'Sources/Probe.swift', text)
     run(repo, '--write')   # manifest 的 markers 照程式寫，下一次不加參數的才是檢查
+
+
+def scenario_many_hooks(repo):
+    """2026-12-22 起不設行數上限（DF35）：120 行標了接點的改動照樣通過"""
+    path = os.path.join(repo, 'Sources/Probe.swift')
+    hooks = ''.join(f'    forkHook{i}()   // MA-FORK(F2)\n' for i in range(120))
+    write(repo, 'Sources/Probe.swift', open(path, encoding='utf-8').read().replace('    print("keep")\n', '    print("keep")\n' + hooks))
+    run(repo, '--write')
 
 
 def scenario_unmarked_edit(repo):
@@ -149,7 +157,7 @@ def debug_repo(root, name, upstream, handler='        case "micmute": break', co
     os.makedirs(repo)
     git(repo, 'init', '-q', '-b', 'main')
     write(repo, 'Sources/Shiyin/Debug/DebugControl.swift', UPSTREAM_DEBUG % upstream)
-    manifest = {'upstream': {'base': {'tag': 'base'}}, 'rules': {'upstreamLineBudget': 100},
+    manifest = {'upstream': {'base': {'tag': 'base'}}, 'rules': {},
                 'features': {'F0': {'forkFiles': [], 'symbols': [], 'upstreamFiles': [], 'markers': [],
                                     'debugCommands': list(commands)}}}
     write(repo, 'docs/fork/manifest.json', json.dumps(manifest, indent=2) + '\n')
@@ -204,6 +212,7 @@ CASES = [
     ('clean', scenario_clean, 0),
     ('new-fork-file', scenario_new_fork_file, 0),
     ('marked-hook', scenario_marked_hook, 0),
+    ('many-hooks', scenario_many_hooks, 0),
     ('unmarked-edit', scenario_unmarked_edit, 1),
     ('staged-rename', scenario_staged_rename, 1),
     ('committed-rename', scenario_committed_rename, 1),

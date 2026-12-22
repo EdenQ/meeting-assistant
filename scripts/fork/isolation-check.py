@@ -4,7 +4,7 @@
 上游檔（上游 tag 裡就有的檔）裡 fork 改動的每一行都要是接點：
   - 加的每一行同一行要有 `MA-FORK(F#)`（Swift `// MA-FORK(F#)`、腳本 `# MA-FORK(F#)`）；接點的範圍就是那一行。
   - 拿掉或改掉上游的行，同一個 hunk 裡一定要有加上的接點行（換成接點）；只刪不加的 hunk 不行。
-  - 上游的程式（Sources/**/*.swift、Package.swift）加的行數合計不超過 manifest 的 rules.upstreamLineBudget。
+  - 行數不設上限（2026-12-22 起，fork design DF35）：輸出照樣列出上游程式、腳本裡 fork 的行數給審查參考。
 manifest.json 列的 fork 檔要存在、符號要找得到宣告、markers 要跟程式裡實際的接點一致（多的、少的都算錯）。
 
 用法：
@@ -561,7 +561,6 @@ def main():
         MANIFEST = os.path.join(ROOT, 'docs', 'fork', 'manifest.json')
     manifest = json.load(open(MANIFEST, encoding='utf-8'))
     base = args.base or f"refs/upstream-tags/{manifest['upstream']['base']['tag']}"
-    budget = manifest['rules'].get('upstreamLineBudget', 100)
     report, problems, markers = analyze(base)
     if args.write:
         write_manifest(manifest, markers)
@@ -580,10 +579,8 @@ def main():
         if r['kind'] == 'code':
             code_total += r['added']
     script_total = sum(r['added'] for r in report if r['kind'] == 'script')
-    print(f'上游程式裡 fork 的行數：{code_total}（上限 {budget}）；上游腳本：{script_total}')
+    print(f'上游程式裡 fork 的行數：{code_total}（不設上限）；上游腳本：{script_total}')
     print(f'接點：{len(markers)} 個；{SKIP_NOTE}')
-    if code_total > budget:
-        problems.append(f'上游程式裡 fork 的行數 {code_total} 超過上限 {budget}')
     for w in warnings:
         print('注意：' + w)
     if problems:

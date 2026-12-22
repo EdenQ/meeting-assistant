@@ -3,7 +3,7 @@
 
 - 原始碼掃描：只認包住字串的那個查表呼叫（REVIEW-0b-brand P2-1 的 ReviewBrandProbe），真正跨行的查表呼叫要放過
 - 整句特例：授權開場白、安裝說明的整句對不到時要失敗（P2-2 的標點漂移），對換過的產物重跑不變（冪等）
-- F13：Credits 的贊助拿掉、上游贊助句漂移或換成別的贊助、作者介紹要失敗（REV-F13 P2-1）；LICENSE 空的、截斷要失敗（P2-2）；舊品牌鍵 compare 對得上（P2-3）；Credits 和授權檔有上游的 MIT 聲明，少了要失敗；更新說明拿掉「基於上游」
+- F13：Credits 的贊助拿掉、上游贊助句漂移或換成別的贊助、作者介紹要失敗（REV-F13 P2-1）；LICENSE 空的、截斷要失敗（P2-2）；舊品牌鍵 compare 對得上（P2-3）；Credits 和授權檔有上游的 MIT 聲明，少了要失敗
 - 漏換、格式碼不同要失敗
 
 只用標準函式庫；所有檔案放在暫存資料夾，不碰 repo 和使用者的 app。
@@ -754,27 +754,6 @@ class Guides(unittest.TestCase):
         code, out, _, _ = self.guides(("install-guide.en.html", "/Applications/Shiyin.app", "/Applications/Shiyin*.app"))
         self.assertEqual(code, 1, out)
         self.assertIn("guide:install-guide.en.html：缺少必要的整句", out)
-
-
-
-class ReleaseNotesForApp(unittest.TestCase):
-    """F13.3：shiyin-update.json 的 notes 拿掉「基於上游」，其他行不變"""
-
-    def run_notes(self, notes):
-        p = subprocess.run([sys.executable, str(ROOT / "scripts/fork/release-notes.py"), "app"], input=notes,
-                           capture_output=True, text=True)
-        self.assertEqual(p.returncode, 0, p.stderr)
-        return p.stdout
-
-    def test_drops_only_upstream_lines(self):
-        notes = ("會議助手 5.0.4：副標\n- 基於上游 拾音 5.0.0\n- 第一項\n- 基於上游的設計（不是那一行）\n\n"
-                 "Meeting Assistant 5.0.4: Sub\n- Based on upstream Shiyin 5.0.0\n- First\n")
-        self.assertEqual(self.run_notes(notes),
-                         "會議助手 5.0.4：副標\n- 第一項\n- 基於上游的設計（不是那一行）\n\nMeeting Assistant 5.0.4: Sub\n- First\n")
-
-    def test_empty_and_crlf(self):
-        self.assertEqual(self.run_notes(""), "")
-        self.assertEqual(self.run_notes("會議助手 5.0.5\r\n- 基於上游 拾音 5.0.0\r\n- 改了\r\n"), "會議助手 5.0.5\n- 改了\n")
 
 
 if __name__ == "__main__":

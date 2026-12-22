@@ -61,8 +61,6 @@
   "_licenseList": "F13.1（REV2-F13 P2-5）：套件清單（第一個「- 」到第一條 ==== 分隔線）每一行要是「- 名稱 (授權) 網址」或 continuations 列的接續行；網址不能是 forbiddenUrls 的贊助網站。上游新增別種接續行時建置失敗，人工看過再加進 continuations",
   "licenseList": {"continuations": ["  and the third-party components it includes (FluidAudio ThirdPartyLicenses/)"],
                   "forbiddenUrls": ["github\\.com/sponsors/", "ko-fi\\.com", "patreon\\.com", "buymeacoffee\\.com", "opencollective\\.com", "liberapay\\.com", "paypal\\."]},
-  "_releaseNotes": "F13.3：shiyin-update.json 的 notes（app 內更新說明）拿掉的行；GitHub Release 保留（scripts/fork/release-notes.py app）",
-  "releaseNotes": {"appDrop": ["^- 基於上游 ", "^- Based on upstream "]},
   "infoPlistBrandKeys": ["CFBundleTypeName", "UTTypeDescription", "NSMicrophoneUsageDescription",
                          "NSAudioCaptureUsageDescription", "NSSpeechRecognitionUsageDescription",
                          "NSRemindersFullAccessUsageDescription"],

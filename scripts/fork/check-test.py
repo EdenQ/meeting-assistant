@@ -510,7 +510,7 @@ class CheckScript(unittest.TestCase):
         return p.returncode, p.stdout + p.stderr
 
     def test_unknown_only_exits_2(self):
-        for value in ('999', '', '3,999'):
+        for value in ('999', '', '3,999', 'W'):   # W（上游監看）2026-12-22 拿掉（DF35）
             code, msg = self.run_check('--quick', '--only', value)
             self.assertEqual(code, 2, f'--only {value!r}：{msg}')
             self.assertNotIn('回歸檢查（', msg, '參數錯時不能開始跑')
