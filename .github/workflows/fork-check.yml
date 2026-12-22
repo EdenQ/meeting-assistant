@@ -37,12 +37,18 @@ jobs:
           err="$(defaults read com.weiwei.shiyin 2>&1 >/dev/null)"; code=$?
           echo "defaults read com.weiwei.shiyin：exit ${code}，stderr：${err}"
 
-      - name: 上游的基準 tag（I1 用；放 refs/upstream-tags/，不碰 refs/tags）
+      - name: 上游的基準（I1 用；從 checkout 的歷史建 refs/upstream-tags/，不連上游、不碰 refs/tags）
         run: |
+          # 上游的同名 tag 已經改指到別的 commit，不再從上游抓（fork design §F0.6、DF35）：基準是 manifest 的完整 SHA，
+          # 一定要已經在 checkout（fetch-depth 0）的歷史裡、是受測 HEAD 的祖先，才在 runner 本機建這個 ref；isolation-check 會再核對一次
           set -euo pipefail
           tag="$(python3 -c "import json; print(json.load(open('docs/fork/manifest.json'))['upstream']['base']['tag'])")"
+          sha="$(python3 -c "import json; print(json.load(open('docs/fork/manifest.json'))['upstream']['base']['sha'])")"
           [[ "$tag" =~ ^v[0-9]+(\.[0-9]+)*$ ]] || { echo "::error::manifest 的 upstream.base.tag 不是版本 tag：$tag"; exit 1; }
-          git fetch --no-tags https://github.com/juinwei7/Shiyin.git "+refs/tags/${tag}:refs/upstream-tags/${tag}"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::manifest 的 upstream.base.sha 不是完整的 SHA：$sha"; exit 1; }
+          git cat-file -e "${sha}^{commit}" || { echo "::error::checkout 的歷史裡沒有基準 ${sha}"; exit 1; }
+          git merge-base --is-ancestor "$sha" HEAD || { echo "::error::基準 ${sha} 不是受測 HEAD 的祖先"; exit 1; }
+          git update-ref "refs/upstream-tags/${tag}" "$sha"
           git rev-parse --verify "refs/upstream-tags/${tag}^{commit}"
 
       - name: check.sh --quick

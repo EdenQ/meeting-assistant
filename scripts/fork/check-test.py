@@ -510,7 +510,7 @@ class CheckScript(unittest.TestCase):
         return p.returncode, p.stdout + p.stderr
 
     def test_unknown_only_exits_2(self):
-        for value in ('999', '', '3,999'):
+        for value in ('999', '', '3,999', 'W'):   # W（上游監看）2026-12-22 拿掉（DF35）
             code, msg = self.run_check('--quick', '--only', value)
             self.assertEqual(code, 2, f'--only {value!r}：{msg}')
             self.assertNotIn('回歸檢查（', msg, '參數錯時不能開始跑')
@@ -726,16 +726,23 @@ class ForkCheckWorkflow(unittest.TestCase):
         self.assertNotIn('--only', run, '全部的 quick 項目在 runner 上都跑得了（fork design §F0.6）')
         self.assertNotIn('if:', run)
 
-    def test_upstream_tag_namespace(self):
-        step = self.steps['上游的基準 tag（I1 用；放 refs/upstream-tags/，不碰 refs/tags）']
-        self.assertIn('+refs/tags/${tag}:refs/upstream-tags/${tag}', step)
-        self.assertIn("['upstream']['base']['tag']", step, 'tag 從 manifest 讀')
-        self.assertIn('--no-tags', step)
+    TAG_STEP = '上游的基準（I1 用；從 checkout 的歷史建 refs/upstream-tags/，不連上游、不碰 refs/tags）'
+    GOOD_SHA = 'c7b8874dca85b059469521b73a4b00461a676ae5'
 
-    TAG_STEP = '上游的基準 tag（I1 用；放 refs/upstream-tags/，不碰 refs/tags）'
+    def test_upstream_tag_namespace(self):
+        step = self.steps[self.TAG_STEP]
+        self.assertIn("['upstream']['base']['tag']", step, 'tag 從 manifest 讀')
+        self.assertIn("['upstream']['base']['sha']", step, 'SHA 從 manifest 讀')
+        self.assertIn('git update-ref "refs/upstream-tags/${tag}" "$sha"', step)
+        self.assertIn('git merge-base --is-ancestor "$sha" HEAD', step)
+
+    def test_no_upstream_network(self):
+        """FIX-ARCH2（REV-ARCH2 P2-1）：上游的同名 tag 改指到別的 commit，workflow 不能再連上游"""
+        for bad in (r'juinwei7', r'git\s+fetch', r'git\s+ls-remote', r'git\s+clone', r'git\s+remote', r'https?://(?!github\.com/EdenQ)'):
+            self.assertIsNone(self.re.search(bad, self.body), bad)
 
     def tag_script(self):
-        """workflow 裡 tag 那一步實際的 shell（`run: |` 底下的每一行，去掉縮排）"""
+        """workflow 裡基準那一步實際的 shell（`run: |` 底下的每一行，去掉縮排）"""
         lines = self.steps[self.TAG_STEP].split('\n')
         start = next(i for i, l in enumerate(lines) if l.strip() == 'run: |') + 1
         body = []
@@ -745,23 +752,30 @@ class ForkCheckWorkflow(unittest.TestCase):
             body.append(l[10:])
         return '\n'.join(body).strip() + '\n'
 
-    def run_tag_step(self, tag, has_tag=True):
-        """在暫存資料夾放只有 upstream.base.tag 的 manifest，用假的 git（只記下參數）跑那一步；回傳 (exit, git 的呼叫, 輸出, 暫存資料夾裡多出的檔)"""
+    def run_tag_step(self, tag, sha=GOOD_SHA, has_tag=True, work=None, fake_git=True):
+        """manifest 只有 upstream.base 的 tag、sha，跑那一步；fake_git 時用假的 git（只記下參數、一律成功），
+        否則在 work（真的 git repo）裡用真的 git。回傳 (exit, 假 git 的呼叫, 輸出, 多出的檔)"""
         with tempfile.TemporaryDirectory() as tmp:
-            work = Path(tmp) / 'repo'; (work / 'docs/fork').mkdir(parents=True)
-            base = {'tag': tag} if has_tag else {}
+            if work is None:
+                work = Path(tmp) / 'repo'; work.mkdir()
+            (work / 'docs/fork').mkdir(parents=True, exist_ok=True)
+            base = {'tag': tag, 'sha': sha} if has_tag else {}
             (work / 'docs/fork/manifest.json').write_text(json.dumps({'upstream': {'base': base}}))
             script = Path(tmp) / 'step.sh'; script.write_text(self.tag_script())
             bindir = Path(tmp) / 'bin'; bindir.mkdir()
             log = Path(tmp) / 'git-calls.jsonl'
-            git = bindir / 'git'
-            git.write_text('#!/usr/bin/python3\nimport json, os, sys\n'
-                           'open(os.environ["FAKE_GIT_LOG"], "a").write(json.dumps(sys.argv[1:]) + "\\n")\n')
-            git.chmod(0o755)
+            path = '/usr/bin:/bin'
+            if fake_git:
+                git = bindir / 'git'
+                git.write_text('#!/usr/bin/python3\nimport json, os, sys\n'
+                               'open(os.environ["FAKE_GIT_LOG"], "a").write(json.dumps(sys.argv[1:]) + "\\n")\n')
+                git.chmod(0o755)
+                path = f'{bindir}:{path}'
             before = set(os.listdir(work))
             # GitHub 的 run 用 bash --noprofile --norc -eo pipefail {0}
             p = subprocess.run(['/bin/bash', '--noprofile', '--norc', '-eo', 'pipefail', str(script)], cwd=work,
-                               env={'PATH': f'{bindir}:/usr/bin:/bin', 'HOME': tmp, 'FAKE_GIT_LOG': str(log)},
+                               env={'PATH': path, 'HOME': tmp, 'FAKE_GIT_LOG': str(log),
+                                    'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': '/dev/null'},
                                capture_output=True, text=True, timeout=30)
             calls = [json.loads(l) for l in log.read_text().splitlines()] if log.exists() else []
             extra = set(os.listdir(work)) - before
@@ -770,26 +784,61 @@ class ForkCheckWorkflow(unittest.TestCase):
     def test_tag_step_accepts_version_tag(self):
         code, calls, out, _ = self.run_tag_step('v5.0.0')
         self.assertEqual(code, 0, out)
-        fetch = calls[0]
-        self.assertEqual(fetch[0], 'fetch')
-        self.assertIn('--no-tags', fetch)
-        self.assertEqual(fetch[-1], '+refs/tags/v5.0.0:refs/upstream-tags/v5.0.0')
-        self.assertEqual(calls[1], ['rev-parse', '--verify', 'refs/upstream-tags/v5.0.0^{commit}'])
+        self.assertEqual(calls, [['cat-file', '-e', f'{self.GOOD_SHA}^{{commit}}'],
+                                 ['merge-base', '--is-ancestor', self.GOOD_SHA, 'HEAD'],
+                                 ['update-ref', 'refs/upstream-tags/v5.0.0', self.GOOD_SHA],
+                                 ['rev-parse', '--verify', 'refs/upstream-tags/v5.0.0^{commit}']])
 
     def test_tag_step_rejects_bad_manifest(self):
-        """REVIEW-CA P3-4：惡意或型別不對的 tag 要在呼叫 git 之前被拒絕"""
+        """REVIEW-CA P3-4：惡意或型別不對的 tag、不是完整 SHA 的 sha 要在呼叫 git 之前被拒絕"""
         bad = ['v5.0.0:refs/heads/main', '../tags/main', 'v5.0.0/../../heads/main',
                'v5.0.0\n+refs/tags/*:refs/tags/*', 'v5.0.0; touch sentinel', '$(touch sentinel)', '`touch sentinel`',
                'v5.0.0 --upload-pack=touch', '', None, 5, ['v5.0.0'], {'v': 1}]
-        for tag in bad:
-            with self.subTest(tag=tag):
-                code, calls, out, extra = self.run_tag_step(tag)
+        bad_sha = ['c7b8874d', self.GOOD_SHA.upper(), self.GOOD_SHA + '^{}', self.GOOD_SHA + '\nHEAD', '', None,
+                   '$(touch sentinel)', 'HEAD', 'refs/heads/main', 5]
+        cases = [(t, self.GOOD_SHA) for t in bad] + [('v5.0.0', s) for s in bad_sha]
+        for tag, sha in cases:
+            with self.subTest(tag=tag, sha=sha):
+                code, calls, out, extra = self.run_tag_step(tag, sha)
                 self.assertNotEqual(code, 0, out)
                 self.assertEqual(calls, [], f'git 不能被呼叫：{calls}')
                 self.assertEqual(extra, set(), f'不能多出檔案：{extra}')
         code, calls, out, _ = self.run_tag_step(None, has_tag=False)   # 沒有這個鍵
         self.assertNotEqual(code, 0, out)
         self.assertEqual(calls, [])
+
+    def real_repo(self, tmp):
+        """真的 git repo：base（基準）→ head；另一條分支 side 不是 head 的祖先；有一個 fork 自己的 tag"""
+        work = Path(tmp) / 'work'; work.mkdir()
+        env = {**os.environ, 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': '/dev/null',
+               'GIT_AUTHOR_NAME': 't', 'GIT_AUTHOR_EMAIL': 't@example.invalid',
+               'GIT_COMMITTER_NAME': 't', 'GIT_COMMITTER_EMAIL': 't@example.invalid'}
+        def g(*a):
+            return subprocess.run(['git', *a], cwd=work, env=env, check=True, capture_output=True, text=True).stdout.strip()
+        g('init', '-q', '-b', 'main')
+        g('commit', '-q', '--allow-empty', '-m', 'base'); base = g('rev-parse', 'HEAD')
+        g('checkout', '-q', '-b', 'side'); g('commit', '-q', '--allow-empty', '-m', 'side'); side = g('rev-parse', 'HEAD')
+        g('checkout', '-q', 'main'); g('commit', '-q', '--allow-empty', '-m', 'head')
+        g('tag', 'v5.5.4')
+        return work, g, base, side
+
+    def test_tag_step_real_git(self):
+        """FIX-ARCH2：真的 git 跑那一步。基準是 HEAD 的祖先才建 ref；缺少、不是祖先都要失敗、不建 ref；refs/tags 不變"""
+        for kind in ('ok', 'missing', 'not-ancestor'):
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as tmp:
+                work, g, base, side = self.real_repo(tmp)
+                sha = {'ok': base, 'missing': '0' * 40, 'not-ancestor': side}[kind]
+                tags_before = g('for-each-ref', 'refs/tags')
+                code, _, out, _ = self.run_tag_step('v5.5.0', sha, work=work, fake_git=False)
+                refs = g('for-each-ref', '--format=%(objectname) %(refname)', 'refs/upstream-tags')
+                self.assertEqual(g('for-each-ref', 'refs/tags'), tags_before, 'refs/tags 不能動')
+                if kind == 'ok':
+                    self.assertEqual(code, 0, out)
+                    self.assertEqual(refs, f'{base} refs/upstream-tags/v5.5.0')
+                else:
+                    self.assertNotEqual(code, 0, out)
+                    self.assertIn('::error::', out)
+                    self.assertEqual(refs, '', '失敗時不能建 ref')
 
     def test_failure_diagnostics(self):
         """L 失敗時重編一次、印出錯誤（fork design §F0.6；2026-11-23 第一次推送 L 失敗但 log 沒有診斷）"""

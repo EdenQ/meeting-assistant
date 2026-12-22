@@ -1,43 +1,12 @@
 {
-  "_comment": "給機器讀的 fork 清單（fork design §F0）：每個 fork 功能的檔、接點、符號、設定鍵、DEBUG 指令、migration、資料表、高風險接點。markers 是上游檔裡的 MA-FORK 接點（file、line、hook＝那一行去掉接點註解），由 scripts/fork/isolation-check.py --write 照程式產生；上游監看（PLAN-fork-5.0 §8.2）和回歸檢查讀這份。新增、搬動接點後跑 --write，再跑一次不加參數的檢查。",
+  "_comment": "給機器讀的 fork 清單（fork design §F0）：每個 fork 功能的檔、接點、符號、設定鍵、DEBUG 指令、migration、資料表。markers 是上游檔裡的 MA-FORK 接點（file、line、hook＝那一行去掉接點註解），由 scripts/fork/isolation-check.py --write 照程式產生；接點隔離檢查和回歸檢查讀這份。新增、搬動接點後跑 --write，再跑一次不加參數的檢查。",
   "version": 1,
   "upstream": {
     "remote": "https://github.com/juinwei7/Shiyin.git",
     "base": {
       "tag": "v5.5.0",
-      "sha": "c7b8874d",
-      "note": "5.5.1 用 --merge-base=edbd063 合 v5.5.0（上游第二次重寫歷史，upstream-sync §2.3）；v5.5.1 起上游是 AGPL，只合到 v5.5.0。之前：5.1.2 一般 merge v5.1.1（舊 edbd063，ef3fbda）；5.0.1 接回上游歷史（dab295f 合 4.8.1、f1fe30b merge v5.0.0）"
-    },
-    "cherryPicked": [
-      {
-        "from": "v4.8.1",
-        "items": [
-          "R57",
-          "R73",
-          "R74",
-          "design §45",
-          "design §49",
-          "design §50",
-          "D151",
-          "D158",
-          "D159",
-          "D160"
-        ],
-        "label": "F6",
-        "note": "5.0.1 合併 4.8.1 時吸收，之後照上游"
-      },
-      {
-        "from": "54bc6f5",
-        "items": [
-          "design §38.1 CADefaultDeviceAggregate"
-        ],
-        "label": "F6"
-      }
-    ],
-    "forkBase476": {
-      "tag": "v4.7.1",
-      "legacySha": "9e0f9ef",
-      "sha": "78ceab8"
+      "sha": "c7b8874dca85b059469521b73a4b00461a676ae5",
+      "note": "fork 的程式停在上游 v5.5.0（MIT 的最後一版；5.5.1 合併的）。2026-12-22 起不再合併上游（fork design DF35），isolation-check 固定跟這個 tag 比，並核對它解出來等於這裡的 sha（完整 40 位）；fork-check CI 從 fork 自己的歷史建這個 ref，不連上游。"
     }
   },
   "markerPattern": "MA-FORK\\((F[0-9]+|DF[0-9]+)\\)",
@@ -66,8 +35,7 @@
         "topiccollapse"
       ]
     },
-    "upstreamLineBudget": 100,
-    "hookRule": "上游檔加的每一行同一行有 MA-FORK(F#)；改掉、拿掉上游的行要在同一處換成接點（fork design §F0.3）",
+    "hookRule": "上游檔加的每一行同一行有 MA-FORK(F#)；改掉、拿掉上游的行要在同一處換成接點（fork design §F0.3）；不設行數上限（DF35）",
     "forkSchemaObjects": {
       "_comment": "golden-compare.py 從 db/schema.sql 排除的 fork 物件（精確名稱，fork design §F16.7）；fork 的 migration 新增表、索引、觸發器時一起登記",
       "tables": [
@@ -719,9 +687,6 @@
         "scripts/fork/check-lib.sh",
         "scripts/fork/check-test.py",
         "scripts/fork/check-handlers.swift",
-        "scripts/fork/upstream-watch.py",
-        "scripts/fork/upstream-watch-test.py",
-        ".github/workflows/upstream-watch.yml",
         ".github/workflows/fork-check.yml",
         "scripts/fork/hotkey-id-check.py"
       ],
@@ -751,7 +716,6 @@
         "python3 scripts/fork/check-test.py",
         "scripts/fork/check.sh --quick",
         "scripts/fork/check.sh",
-        "python3 scripts/fork/upstream-watch-test.py",
         "python3 scripts/fork/hotkey-id-check.py"
       ],
       "markers": [
@@ -986,34 +950,21 @@
       "title": "拿掉原作者相關資訊",
       "requirements": "docs/fork/requirements.md F13",
       "design": "docs/fork/design.md §F13",
-      "forkFiles": [
-        "scripts/fork/release-notes.py"
-      ],
+      "forkFiles": [],
       "upstreamFiles": [
-        "scripts/make-dmg.sh",
-        ".github/workflows/site.yml",
         "README.md",
         ".github/README.md"
       ],
       "symbols": [],
       "keywords": [
         "upstreamLicense",
-        "creditsForbidden",
-        "releaseNotes",
-        "基於上游",
-        "Based on upstream"
+        "creditsForbidden"
       ],
       "settingsKeys": [],
       "debugCommands": [],
       "migrations": [],
       "tables": [],
-      "markers": [
-        {
-          "file": "scripts/make-dmg.sh",
-          "line": 40,
-          "hook": "SHIYIN_RELEASE_NOTES=\"$(printf '%s' \"${SHIYIN_RELEASE_NOTES:-}\" | /usr/bin/python3 scripts/fork/release-notes.py app)\""
-        }
-      ],
+      "markers": [],
       "checks": [
         "python3 scripts/fork/brand-test.py",
         "scripts/fork/check.sh --only 3"
@@ -1629,58 +1580,6 @@
       ]
     }
   },
-  "highRisk": [
-    {
-      "what": "F24 用屬性包裝的 _enclosingInstance 在麥克風音源讀 deviceUID 時換掉 onInterruption",
-      "where": "Sources/Shiyin/Fork/Capture/ForkOutputRestart.swift 的 ForkMicUID（上游 AudioSources 的 MicrophoneSource、FileSource 的 deviceUID）",
-      "why": "依賴上游「Recorder.begin 先設 onInterruption、第一次 start() 一開始就讀 deviceUID、之後才註冊設定改變的通知、restart() 先 stop()（拿掉通知）再 start()」的順序（fork design §F24.3）；check.sh #27 一開始就從上游原始碼核對這些先後，不符就 FAIL（REV-UF2 P2）；合併上游時跑 #27"
-    },
-    {
-      "what": "F20 的實作交換（method swizzling）",
-      "where": "Sources/Shiyin/Fork/Quiet/ForkQuietRecording.swift：NSSound 的 play、UNUserNotificationCenter 的 addNotificationRequest:withCompletionHandler:",
-      "why": "作用於本程序所有經過這兩個方法的聲音、通知（fork design §F20.2）；上游新增提示音、發通知的地方或改用別的 API 發通知時要確認還經過這兩個方法，跑 check.sh #22"
-    },
-    {
-      "what": "fork 的 migration 順序",
-      "where": "Sources/Shiyin/Store/AppDatabase.swift ForkMigrations.register",
-      "why": "ForkMigrations.register 在上游最後一個 migration 之後；上游新增 migration 時要確認還在最後（check-fork-migrations.py 會檢查）"
-    },
-    {
-      "what": "上游成員從 private 改成 internal",
-      "where": "MindMap.clean/shownTopics、AppModel.speakerEditProblem",
-      "why": "fork 的 extension 要用；上游改名或改簽章時 fork 跟著改"
-    },
-    {
-      "what": "「只改這句」的交易（F2.12，DF8）",
-      "where": "Sources/Shiyin/Fork/SpeakerTags/SpeakerTagStore.swift reassignSegments(…naming:…)；Sources/Shiyin/Store/SpeakerEdits.swift 的 forkSaveSpeakerUndo；新增說話者用 ForkSpeakerTags.addSpeaker（5.5.0 的複本，fork design §F0.7 第四次整併）",
-      "why": "重用上游 private 的 saveSpeakerUndo、addSpeaker、removeEmptySpeakers 在同一筆 pool.write 做完，改句子說話者的迴圈是上游 reassignSegments 的複本；上游改 reassignSegments、復原快照或新增說話者時要比對，跑 scripts/fork/f2-atomic-check.py"
-    },
-    {
-      "what": "NotesPage 的條列模式整頁換成 ForkNotesList（F4）",
-      "where": "Sources/Shiyin/Views/NotesTabs.swift",
-      "why": "上游的條列頁（NotesSection、ActionItemsTable 的用法）被接點取代；上游改條列頁時要把改動搬進 Fork/Notes/NotesListViews.swift"
-    },
-    {
-      "what": "fork 照上游元件做的複本",
-      "where": "ForkTaggedSpeakerName（AutoSpeakerName）、ForkSubduedTimeButton（TimeButton）、ForkNotesSection（NotesSection）、ForkActionItemsTable（ActionItemsTable）、ForkPlayingRowBackground（PlayingRowBackground，private）、LiveLineRow 裡用上游的 LiveLineText（5.5.1）",
-      "why": "上游改了原本的元件，fork 的複本不會跟著變；監看看到這幾個上游元件有改時要比對"
-    },
-    {
-      "what": "IslandView 的接點（F7）",
-      "where": "Sources/Shiyin/Views/IslandView.swift",
-      "why": "上游錄音島還在改，接點在它的版面中間"
-    },
-    {
-      "what": "上游 AutoSpeakerName 的複本、renameSpeaker／learnVoiceprint 的流程（F12）",
-      "where": "Sources/Shiyin/Fork/Voiceprints/VoiceViews.swift ForkAutoSpeakerName；AppModel.renameSpeaker 開頭、Voiceprints.learnVoiceprint 的 remembersVoice",
-      "why": "ForkAutoSpeakerName 是上游 AutoSpeakerName 的複本加依據；防呆「只改名」靠 learnVoiceprint 先刪舊聲紋、連到人、再問 remembersVoice 的順序；來源紀錄靠「存聲紋一定經過 remembersVoice」。上游改這三處時要比對，跑 scripts/fork/f12-voiceprint-check.py"
-    },
-    {
-      "what": "F25 在 F24 的 @ForkMicUID 第一次讀 deviceUID 時換掉麥克風音源的 onSamples，並包住 recorder.onStarted 呼叫上游的 setMicPaused(true)",
-      "where": "Sources/Shiyin/Fork/Capture/ForkStartMicPaused.swift 的 Slot、ForkStartMicPausedInstall.swift（上游 AudioSources 的 MicrophoneSource、FileSource；Recorder.begin）",
-      "why": "依賴上游「Recorder.begin 先設 onSamples 再 start()、start() 在開始收音之前讀 deviceUID、音源都開了之後才 isRecording = true 和 onStarted」的順序（fork design §F25.2）；check.sh #28 從上游原始碼核對這些先後，不符就 FAIL；合併上游時跑 #28"
-    }
-  ],
   "brand": {
     "config": "fork/brand.json",
     "allowlist": "fork/brand-allow.txt",
@@ -1701,8 +1600,7 @@
       "docs/requirements.md",
       "docs/design.md",
       "docs/tasks.md",
-      "docs/design-windows.md",
-      "docs/website.md"
+      "docs/design-windows.md"
     ]
   }
 }

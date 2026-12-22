@@ -1,8 +1,16 @@
 # 會議助手（fork）：任務
 
-> 只放 fork 還沒完成的任務；做完就刪掉（紀錄在 git 歷史）。上游的任務在 `docs/tasks.md`，照上游原樣、fork 不改；
+> 只放 fork 還沒完成的任務；做完就刪掉（紀錄在 git 歷史）。上游的任務在 `docs/tasks.md`，照上游原樣、fork 不改（2026-12-22 起凍結，描述 5.5.0，F26.6）；
 > 上游任務在 fork 這邊的實測狀態寫在這裡。需求在 `docs/fork/requirements.md`，設計在 `docs/fork/design.md`。
 > 規則同 CLAUDE.md：每項都有驗證方式；`[~]` 是程式完成、還差要使用者的驗證。要使用者在電腦前測的，照場次排在 `docs/fork/acceptance-mac.md`。「design §F#」指 fork design，「design §數字」「D#」「R#」指上游文件。
+
+## 重整：移除用不到的上游功能（F26 之後的方案 B2，design DF35；2026-12-22 使用者決定）
+
+- [ ] **AR1 等使用者從功能勾選表挑要拿掉的上游功能**：Antigravity 的功能勾選表（FEAT1）出來後，使用者勾選要移除的（例如企業伺服器、分享帳號、匿名使用統計；位置、大小、跟其他功能的牽連見 ARCH1 §4）。
+  - 挑完每一項當成一個新功能：先寫 requirements（F27 起）、design，審過再做；牽連多的（企業伺服器在 30 個檔有呼叫點，`GoldenDump` 和 `shared/golden/expected` 也有欄位）要重新產生標準答案。
+  - Windows 先留著（B1 只做了官網，F26.5）；`Fork/` 寫回上游的檔（C）不做，大改某個功能時順便收回那個功能的接點。
+  - 驗證：每一項都跑 check.sh 完整模式，改到畫面的請使用者實測；`defaults read com.weiwei.shiyin` 裡留著的舊設定鍵要決定怎麼處理。
+- [~] **AR2 CI 上的接點基準**（ARCH2 發現、FIX-ARCH2 修，2026-12-22；design §F0.6）：fork-check 改成不連上游，從 checkout 的歷史建 `refs/upstream-tags/v5.5.0`（核對是 HEAD 的祖先），`isolation-check.py` 核對它等於 manifest 的 `upstream.base.sha`；本機的 check-test、isolation-check-test 驗過正確、缺少、不是祖先、SHA 不同。還差：合併推送後看一次 CI 的 I1 是 PASS、行數跟本機一樣（上游程式 99、腳本 14）。
 
 ## 上游 5.5.1～5.7.1 修過、fork 也有的問題（UPFIX，2026-12-08）
 
@@ -85,7 +93,7 @@
     - `AppModel.recoverRecordings`（`Sources/Shiyin/Store/AppModel.swift:1187～1188`）：復原當掉的錄音時先刪 `audio/<id>.wav`，再把錄音中的暫存檔搬過去。
     - `MeetingEditing`（`Sources/Shiyin/Store/MeetingEditing.swift:122～123` 套用剪輯、`:169～170` 還原剪輯）：同樣先刪目的檔再 `moveItem`。
     - 搬檔失敗（磁碟滿、權限）時，原本的錄音已經被刪掉。
-  - 限制：上游 5.5.1 起是 AGPL，依問題描述自己寫，不看、不參考上游之後的修法。改上游檔要用接點；接點 99/100，需要時先整併，不用第 100 個。
+  - 限制：上游 5.5.1 起是 AGPL，依問題描述自己寫，不看、不參考上游之後的修法。改上游檔要用接點（同一行標 `MA-FORK`；2026-12-22 起不設行數上限，F26.2）。
   - 做法：改成先搬到同資料夾的暫存名，再用 `replaceItemAt`（或 rename 覆蓋）換上；失敗時原檔保留、暫存檔清掉。
   - 驗證：DEBUG 注入搬檔失敗（目的資料夾唯讀或假的失敗），三個地方原本的錄音都還在、會議仍能播放；失效對照（上游寫法）時原檔不見。正常復原、剪輯、還原的回歸照舊。
 

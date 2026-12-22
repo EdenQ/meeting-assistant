@@ -10,8 +10,8 @@
 
 1. 新功能先寫進 `docs/fork/requirements.md`（新功能從 F10 編號），再寫這份的 §F#（重要的取捨寫成 DF#），再加 `docs/fork/tasks.md` 的任務，最後寫程式。
 2. 程式放 `Sources/Shiyin/Fork/<功能>/`：邏輯、畫面、DEBUG 指令都放這裡。上游的檔只加「接點」，每個接點行尾標 `// MA-FORK(F#)`（shell 腳本用 `# MA-FORK(F#)`），規則見 §F0.3，並登記在 `docs/fork/manifest.json`（`python3 scripts/fork/isolation-check.py --write` 照程式產生）。
-3. 能用 extension 就用 extension（`extension AppModel`、`extension AppDatabase`、`extension Recorder`…寫在 Fork/ 的檔）。extension 看不到上游的 `private` 成員：真的要用時把那個成員改成 internal（參數用到 private 型別、不能改 internal 時，在同一個檔加 1 行 internal 的 `fork…` 轉呼叫），**這一行也算接點**、要標記，並列進 manifest 的 `highRisk`。
-4. 不改上游函式的簽章（不加參數、不改型別）。需要不同的行為時，fork 另寫一個函式呼叫上游的，或重用上游的 helper 自己組（例如 `reassignSegments(…naming:…)` 用上游的 `saveSpeakerUndo`、`addSpeaker`、`removeEmptySpeakers` 在同一筆交易裡做完，DF8），或在上游函式裡放 1 行接點問 fork（例如 `ForkSpeakerTags.remembersVoice`）。原本在同一筆資料庫交易裡的步驟，拆到 fork 後也要在同一筆交易裡（不能先呼叫上游的寫入、再另開一筆寫 fork 的），失敗時才會整筆回復。真的要改簽章時寫成 DF 決策，列進 manifest 的 `highRisk`。
+3. 能用 extension 就用 extension（`extension AppModel`、`extension AppDatabase`、`extension Recorder`…寫在 Fork/ 的檔）。extension 看不到上游的 `private` 成員：真的要用時把那個成員改成 internal（參數用到 private 型別、不能改 internal 時，在同一個檔加 1 行 internal 的 `fork…` 轉呼叫），**這一行也算接點**、要標記。
+4. 不改上游函式的簽章（不加參數、不改型別）。需要不同的行為時，fork 另寫一個函式呼叫上游的，或重用上游的 helper 自己組（例如 `reassignSegments(…naming:…)` 用上游的 `saveSpeakerUndo`、`addSpeaker`、`removeEmptySpeakers` 在同一筆交易裡做完，DF8），或在上游函式裡放 1 行接點問 fork（例如 `ForkSpeakerTags.remembersVoice`）。原本在同一筆資料庫交易裡的步驟，拆到 fork 後也要在同一筆交易裡（不能先呼叫上游的寫入、再另開一筆寫 fork 的），失敗時才會整筆回復。真的要改簽章時寫成 DF 決策。
 5. `@Observable` 的類別、struct 不能在 extension 加存起來的屬性：fork 的狀態放 fork 自己的物件，上游的型別只多一個屬性（`AppModel.fork`〔`ForkAppState`〕、`MeetingDetail.forkTags`、`Recorder.mute`〔`ForkMute.State`〕），fork 的 extension 用原本的名字讀寫（`model.currentTopicBranch`、`recorder.micMuted`），畫面照樣會跟著更新。
 6. 資料照 §F-DB：migration、新表 `ma_` 開頭，只新增、不改、不刪，`ForkMigrations.register` 在上游全部的 migration 之後。設定鍵（UserDefaults）一律 `ma` 開頭（例如 `maMuteHotKey`）；已經發布的 `muteHotKey` 不改名（使用者的設定會不見）。DEBUG 指令一律 `ma` 開頭（例如 `matagspeaker`），4.x 就有的（`tagspeaker`、`micmute`、`windowshot`…，manifest 的 `rules.legacyNames`）保留原名。fork 的 DEBUG 指令寫在 `ForkDebug`（`Fork/Debug/ForkDebug.swift` 加各功能的 `extension ForkDebug`），`state` 的欄位在 `ForkDebug.augmentState` 補上。
 7. 介面文字照樣寫中文、照上游寫「拾音」，鍵不要含「會議助手」，建置時由 `brand.py` 換（§F7）；不經過翻譯表的寫法（`ui(zh:`、`verbatim:`）不能有品牌字，`brand.py check-sources` 會擋。
@@ -29,14 +29,14 @@
 | F11 錄音島的螢幕 | `Island/`：`ForkIsland`（選螢幕、記下主視窗的螢幕、設定鍵）、`IslandScreenViews`（設定的「錄音島放在」）、`IslandDebug`（`maisland`） | RecordingIsland 的 `place`：`ForkIsland.screen() ?? NSScreen.main ?? NSScreen.screens.first`（§F11.1）；設定列走 F0 的 `ForkRecordingSettingsRows` |
 | DF5 | `DF5/LockedValue.swift` | AudioSources 的 `MicrophoneSource`、`FileSource`（`deviceUID`、`current` 用 `@ForkLocked`（`LockedValue` 的屬性包裝）存，4 行；第七次整併前是 7 行） |
 
-- 跟上游元件長得一樣的 fork 複本（上游改了原本的，複本不會跟著變；manifest 的 `highRisk` 有列，監看要比對）：`ForkTaggedSpeakerName`（上游 `AutoSpeakerName`，多了「標記」）、`ForkSubduedTimeButton`（`TimeButton`，平常淡色）、`ForkNotesSection`（`NotesSection`，條數、色條、複製鈕）、`ForkActionItemsTable`（`ActionItemsTable`，fork 的欄位順序）。上游的原元件不動，人物頁照用上游的 `NotesSection`。
+- 跟上游元件長得一樣的 fork 複本（fork 不再合併上游，DF35，上游的原元件固定在 5.5.0，複本不用再跟著比對）：`ForkTaggedSpeakerName`（上游 `AutoSpeakerName`，多了「標記」）、`ForkSubduedTimeButton`（`TimeButton`，平常淡色）、`ForkNotesSection`（`NotesSection`，條數、色條、複製鈕）、`ForkActionItemsTable`（`ActionItemsTable`，fork 的欄位順序）。上游的原元件不動，人物頁照用上游的 `NotesSection`。
 
 ### F0.3 接點的規則與檢查（`scripts/fork/isolation-check.py`）
 
 - **接點的範圍就是那一行**：上游檔加的每一行，同一行要有 `MA-FORK(F#)`（`F#` 是 manifest 的功能：F0、F1、F2、F3、F4、F7、DF5）。一個接點要多行時寫成多個標了記號的行，或把內容搬進 Fork/ 只留一行呼叫。
 - 改掉、拿掉上游的行：同一處（同一個 diff hunk）一定要有加上的接點行，等於「這幾行換成接點」；只刪不加的不行。例如 NotesPage 的條列模式整段換成 1 行 `ForkNotesList(…)`、RecordingView 即時逐字稿的一行換成 `LiveLineRow(…)`。
 - 上游的檔被搬走、改名、換類型（例如換成連結）都算拿掉上游的檔：比對時不偵測改名（`git diff --no-renames`，改名會變成刪掉舊的、加新的），舊路徑一定會被檢查到。
-- 檢查的範圍：上游 tag（manifest 的 `upstream.base.tag`，現在是 v5.0.0）裡就有的 `Sources/**/*.swift`、`Package.swift`（程式）和 `scripts/` 底下的 `.sh`、`.swift`（腳本）。程式加的行數合計不超過 `rules.upstreamLineBudget`（100）；腳本另外算。不檢查：文件、README、CLAUDE.md、翻譯表、Info.plist、圖示、`.github`（品牌由 `brand.py` 管，§F7.4；版本號照 DF6）。
+- 檢查的範圍：上游 tag（manifest 的 `upstream.base.tag`，固定在 v5.5.0，DF35）裡就有的 `Sources/**/*.swift`、`Package.swift`（程式）和 `scripts/` 底下的 `.sh`、`.swift`（腳本）。程式、腳本加的行數不設上限（2026-12-22 起，DF35；之前上限 100 行，見 DF10）：檢查的輸出照樣列出行數給審查參考。不檢查：文件、README、CLAUDE.md、翻譯表、Info.plist、圖示、`.github`（品牌由 `brand.py` 管，§F7.4；版本號照 DF6）。
 - manifest 要對得上：每個功能的 `forkFiles`、`upstreamFiles` 存在；`symbols` 找得到宣告；`markers`（`file`、`line`、`hook`＝那一行去掉接點註解）跟程式裡實際的接點一致，多的、少的都算錯，只有行號不同時提示用 `--write` 更新。
 - 跑法：`python3 scripts/fork/isolation-check.py`（exit 1 表示有問題，列出每一處）；新增、搬動接點後 `--write` 重寫 manifest 的 `markers`、`upstreamFiles`，再跑一次不加參數的。目前的檔數、行數看檢查的輸出（「上游程式 N 個檔、M 行」），這裡不寫固定的數字（會過期）。`python3 scripts/fork/isolation-check-test.py` 是檢查本身的回歸測試（未標記的修改、已 stage 和已 commit 的改名、刪檔、換類型、DEBUG 指令撞名（§F0.7）都要失敗）。兩支都串在 `scripts/fork/check.sh`（§F0.4）。
 
@@ -51,7 +51,7 @@ scripts/fork/check.sh                 # 完整：建置、DEBUG 版實際操作�
 scripts/fork/check.sh --quick         # 只跑靜態的（不建 app、不開 DEBUG 版，約 1～2 分鐘）
 scripts/fork/check.sh --base-app <舊版.app>   # 品牌逐鍵比對的基準（預設：HEAD 之前最近的 fork tag 的 release 建置，見下）
 scripts/fork/check.sh --base-ref v5.0.1        # 基準改用這個 tag 建
-scripts/fork/check.sh --only 3,5,7    # 只跑這幾項（1～16、I1、I2、L、T、W、S；要用到的建置、DEBUG 版自己會建、會開）
+scripts/fork/check.sh --only 3,5,7    # 只跑這幾項（1～16、I1、I2、L、T、S；要用到的建置、DEBUG 版自己會建、會開）
 scripts/fork/check.sh --out <資料夾>  # 摘要、log、截圖放這裡（預設 $TMPDIR/shiyin-check-<時間>）
 scripts/fork/check.sh --keep          # 留下這次的 app、暫存 SHIYIN_HOME（除錯用）
 scripts/fork/check.sh --clean-cache   # 結束時連建置快取、基準版也刪掉
@@ -59,7 +59,7 @@ scripts/fork/check.sh --clean-cache   # 結束時連建置快取、基準版也�
 
 exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒開始（使用者正在錄音、有別的 DEBUG 版在跑、拿不到開始時的設定快照、參數錯，含 `--only` 有不認得的項目或一項都沒選到）。
 
-`--only` 只收 `1`～`27`、`I1`、`I2`、`L`、`T`、`W`、`S`（逗號分隔），有一個不認得就 exit 2。跟 `--quick` 合用時：`--only` 決定跑哪幾項，`--quick` 只讓 3、4 停在靜態的部分（不建 app）；`--only` 選到的非 Q 項目（1、2、5～10、14～16、S）照常建置、開 DEBUG 版，所以 `--quick --only 5` 還是會建 app。摘要是輸出資料夾的 `summary.md`，最後也印在終端機。每一項一列：狀態（PASS／FAIL／SKIP／需人工）、耗時、證據路徑（log、JSON、截圖），細項寫在下面。
+`--only` 只收 `1`～`27`、`I1`、`I2`、`L`、`T`、`S`（逗號分隔），有一個不認得就 exit 2。跟 `--quick` 合用時：`--only` 決定跑哪幾項，`--quick` 只讓 3、4 停在靜態的部分（不建 app）；`--only` 選到的非 Q 項目（1、2、5～10、14～16、S）照常建置、開 DEBUG 版，所以 `--quick --only 5` 還是會建 app。摘要是輸出資料夾的 `summary.md`，最後也印在終端機。每一項一列：狀態（PASS／FAIL／SKIP／需人工）、耗時、證據路徑（log、JSON、截圖），細項寫在下面。
 
 **項目**（編號照 PLAN §8.1；`--quick` 只跑標 Q 的）
 
@@ -94,7 +94,7 @@ exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒�
 | 13 | 實機更新 | 不自動：列為「需人工」（4.7.6 → 新版的 app 內更新，開舊會議看標記、靜音、條列頁） |
 | C | 收尾 | 每次都跑（不能用 `--only` 選）：結束自己的 DEBUG 版、確認沒有留下測試版的程序、清掉測試網域（後置條件見下）、刪掉這次的暫存資料夾（`--keep` 時留著）。任何一步失敗就 FAIL，整體 exit 1 |
 
-另外五項也標 Q：`upstream-watch-test.py`（W，上游監看的測試，§F0.5）、`check-test.py`（T，check.sh 自己的負對照，見下）、`isolation-check.py`（I1）、`isolation-check-test.py`（I2，§F0.3）、`l10n.py check`（L；跑之前存一份翻譯表，跑完翻譯表有變就算 FAIL 並放回原本的內容：檢查不該改到 repo）。摘要列在 #3 之後。#4 的子項（例如 CI 的更新網址）讀不到時整項照樣 PASS，說明欄寫哪一個子項 SKIP。
+另外四項也標 Q：`check-test.py`（T，check.sh 自己的負對照，見下）、`isolation-check.py`（I1）、`isolation-check-test.py`（I2，§F0.3）、`l10n.py check`（L；跑之前存一份翻譯表，跑完翻譯表有變就算 FAIL 並放回原本的內容：檢查不該改到 repo）。摘要列在 #3 之後。#4 的子項（例如 CI 的更新網址）讀不到時整項照樣 PASS，說明欄寫哪一個子項 SKIP。
 
 **安全規則**（CLAUDE.md「驗證時要注意」）
 
@@ -157,43 +157,10 @@ exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒�
 
 **怎麼確定檢查會抓到問題**（PLAN 階段 3a 的驗收）：在暫存 worktree 故意弄壞、不 commit，跑對應的項目要 FAIL、整體 exit 1，例如拿掉一個 `MA-FORK` 接點（I1）、原始碼加一句不查表的品牌字（#3）、讓「只改這句」不在同一筆交易或標記不套用（#5）。結果寫在 commit 訊息。
 
-### F0.5 上游監看（`scripts/fork/upstream-watch.py`、`.github/workflows/upstream-watch.yml`，PLAN-fork-5.0 §8.2、階段 3b）
+### F0.5 上游監看（2026-12-22 退場，DF35）
 
-每天機械式比對上游有沒有新東西、會不會跟 fork 衝突或撞名、有沒有做了跟 fork 相似的功能。只篩選、不判斷：有 🔴 或新 tag 時由統一入口派 Claude 讀報告做語意判斷（upstream-sync §5）。
-
-**報告只放 GitHub Actions 的 artifact**（使用者決定，DECISIONS-fork-5.0 第 6 項）：不建立 Issue、不留言、不推送；job summary 只寫一行；報告內容只有兩個公開 repo 的程式碼和文件，不放使用者的路徑、帳號。workflow 的權限只有 `contents: read`，不用任何 secret。
-
-**範圍**：比對的三個點是
-- `fork`：fork 的 main（Actions 上是 checkout 的 commit；本機預設 `main`）；
-- `head`：上游要看的那一點（預設 `upstream/main`）；
-- `base`：上次看過的上游（狀態檔裡的 `upstreamMain`）；沒有狀態檔時用 `git merge-base fork head`（fork 已經合進來的上游）。`--base`、`--head`、`--fork`、`--merge-base` 可以指定，用來重播一段歷史（例如 `--fork v4.7.6 --merge-base 78ceab8 --base 78ceab8 --head refs/upstream-tags/v5.0.0`：當時上游重寫過歷史，merge-base 要自己給）。
-
-**比對方法**（只用 Python 標準函式庫和 git）：
-1. **新東西**：`refs/upstream-tags/*`（不看 `win-v*`，fork 只做 Mac）和 `head` 跟狀態檔比。列新 tag（附 tag 的說明文字）、`base..head` 的 commit 標題。上次看過的 `upstreamMain` 不再是 `head` 的祖先 → 🔴「上游改寫了歷史」；已經看過的 tag 指到別的 commit → 🔴。
-2. **試合併**：`git merge-tree --write-tree --name-only [--merge-base=…] fork head`。列衝突檔、每個檔的衝突處數（合併結果裡 `<<<<<<<` 的數量）；每一處看前後 20 行的 `MA-FORK(F#)` 標記歸到功能；附近沒有標記時，歸到 manifest 把這個檔列為接點或 `upstreamFiles` 的功能（標「依檔」）；都沒有才歸「品牌／其他」。
-3. **改到 fork 接點但沒衝突**：fork 的接點在上游檔裡是加上的行，所以先用 `git diff -U0 <merge-base> fork -- <檔>` 找出含 `MA-FORK` 的 hunk 在合併基準版上的位置（錨點），再看上游 `git diff -U0 <merge-base> head` 的 hunk 有沒有落在錨點前後 3 行內；有衝突的檔不重複列。檔案清單來自 manifest 的 `markers`。
-4. **名稱碰撞**（上游新增的行；名稱層級的保守篩選，列出來給人判斷）：UserDefaults 鍵（`forKey: "…"`、`…Key = "…"`、`@AppStorage("…")`）、DebugControl 的 `case "…"`、`registerMigration("…")`、`CREATE TABLE …`、Info.plist 的新鍵：精確比對 manifest 各功能的 `settingsKeys`、`debugCommands`（多字的如 `hotkey mute` 是上游指令的子指令，不算）、`migrations`、`tables`、`infoPlistKeys` 和 `rules.legacyNames`，另外 `ma[A-Z]` 開頭的設定鍵、`ma_` 開頭的 migration 和表、`MA` 開頭的 Info.plist 鍵也算。翻譯表的鍵：上游新增的鍵 ∩ fork 自己加的鍵（fork 的翻譯表減掉合併基準的）。改到 `Sources/Shiyin/Fork/` 底下的檔。型別／函式：不直接用 manifest 的 `symbols`（裡面混了上游的型別，例如 `MicrophoneSource`），而是解析 fork 在 `Sources/Shiyin/Fork/` 的 Swift 檔：宣告的型別（`class|struct|enum|actor|protocol|typealias`），以及加進上游型別的 `extension` 第一層的成員（`func`、`var`、`let`；只看大括號深度，不是完整的 Swift 解析）；上游新增行上宣告的型別和 `func` 名稱撞到這些就列出來，但合併基準的 `Sources` 裡已經有的名字不算（上游只是改到既有那一行）。只比名稱，不看宣告在哪個型別、哪個作用域：上游在別的型別加了同名方法也會列出來，由人判斷。
-5. **搬動會議資料的 SQL**：上游新增的行符合 `UPDATE (segments|bookmarks|speakers|meetings) SET … (start|end|time|meeting_id)`、`INSERT INTO … SELECT`，或新增名稱含 snapshot／restore 的函式 → 🟡，列成「fork 的表要不要跟著處理」（§F-DB）。
-6. **相似功能**：manifest 每個功能有 `watchKeywords`（`zh`、`en`），掃上游新增的行（程式、翻譯表、docs），每個功能列命中的關鍵字和幾行例子；上游 `docs/requirements.md` 新的章節（`## `、`### ` 開頭、標題在 base 沒有的）跟 `docs/fork/requirements.md` 每個 F 段落算相似度：中文用 CJK 字的雙字組、英文用小寫單字（3 個字母以上），兩組合起來算 Jaccard。分數 ≥ 門檻、或那一節命中同一個功能的關鍵字 ≥ 2 個 → 列為「可能相似」，附兩邊的標題、摘要、分數、命中的關鍵字。門檻 PLAN 先定 0.2，用 78ceab8..v5.0.0 校正成 **0.08**：上游 57 個新章節對 fork F 段落最高的五對（R81 錄音島／F3、R75 錄不到電腦聲音／F3、R92、R101／F4、R74／F3）都是 5.0 合併時真的要處理的，第六名起開始混進不相干的，0.2 一對都抓不到（理由寫在 `SIMILARITY_THRESHOLD` 旁）。關鍵字要具體：太常見的字（「標記」會撞到「標記重點」、「拾音」「名稱」「圖示」到處都是）不放進 `watchKeywords`，品牌由第 7 點管。
-7. **品牌**：上游新增或改過的 Swift 檔，用 `brand.py` 同一個掃描器切出字串常值；字串常值的**整個來源範圍**（從開頭的引號到結尾，三引號的多行字串也算整段）只要有一行是上游新增的，就檢查它含不含「拾音」「Shiyin」（只改多行字串內文、開頭那行沒變也抓得到）。不經過翻譯表又不在白名單的（建置時換不到）→ ⚪ 列出來（報告的格式表把品牌放在 ⚪，但這一類在摘要裡標 🔴 計數）；經過翻譯表的只計數。
-
-**報告**（markdown 一份，標題「上游監看 YYYY-MM-DD：上游 x.y.z（N 個新 commit）」，x.y.z 是 head 能走到的最新 `v*` tag）：
-1. 摘要：新 tag 和說明、改寫歷史；建議（直接跟／先看／先等／不用動）：有改寫歷史、衝突、名稱碰撞、換不到的品牌字 → 先看；新 tag 是大版本（x.0.0）→ 先等它的第一個修正版（upstream-sync §2.2）；只有 patch 而且沒有 🔴 → 直接跟；沒有新東西 → 不用動。
-2. 🔴 衝突表：檔、處數、歸屬功能。
-3. 🔴 名稱碰撞。
-4. 🟡 改到 fork 接點但沒衝突。
-5. 🟡 搬動會議資料的新 SQL。
-6. 🟡 可能相似的功能。
-7. ⚪ 品牌：建置時換不到的新字串（另外計數經過翻譯表的）。
-8. ⚪ 新的 migration、設定鍵、DEBUG 指令、`scripts/dev` 工具（給 CLAUDE.md 補注意事項用）。
-
-另外輸出同樣內容的 JSON（`--out-json`）給機器讀。
-
-**exit code**：0 沒有新東西（沒有新 commit、新 tag、改寫）；1 有新東西；2 工具錯誤（git 失敗、manifest 讀不到、merge-tree 不是 0／1 等）。失敗一律 2，不能被當成「沒有變化」。
-
-**狀態檔**（`--state`，JSON：`upstreamMain`、`tags`〔名稱 → commit〕、`checkedAt`）：有 `--update-state` 才寫，寫到 `--state-out`（沒給時就是 `--state`）；本機預設不寫。**狀態只能在報告交付之後前移**（REVIEW-3b P2-2：報告只放 artifact，先存狀態再上傳時，上傳失敗或取消，這批警告就永久看不到了）：workflow 的順序是 Compare（新狀態寫到另一個檔 `.upstream-watch-next/state.json`）→ Upload report（`if-no-files-found: error`）→ Promote state（把新狀態搬到 cache 的路徑）→ Save state；Promote、Save 的條件都是 Compare 的 exit 是 0 或 1、而且 Upload 的 outcome 是 success。Compare 是 0／1 卻沒有 md、json 報告檔也算錯誤。上傳失敗、被取消時 cache 留著舊狀態，下一輪照樣報出同樣的警告。Actions 用 `actions/cache` 存（每次用新的 key `upstream-watch-state-<run_id>`、`restore-keys` 取最近一份）：比從前一次的 artifact 取簡單，不用第三方 action、不用 `actions: read` 權限；cache 7 天沒用會被清掉，清掉時退回「跟 merge-base 比」，只是多報一次、不會漏。
-
-**測試**：`python3 scripts/fork/upstream-watch-test.py` 在暫存 git repo 造上游、fork 的合成情境，測每一節（新 tag、改寫歷史、衝突歸屬、改到接點、各種名稱碰撞、搬資料的 SQL、相似功能、品牌）和 exit code（沒有變化 0、有新東西 1、工具錯誤 2）。列進 check.sh 的 quick（W，§F0.4）。
+- 原本每天在 GitHub Actions 跑上游監看的腳本，對上游 main 試合併、比對衝突、撞名和相似功能。fork 不再合併上游（DF35），這些比對沒有用途；而且比對的是上游 5.5.1 以後的 AGPL 程式，報告裡會出現上游的程式片段，跟「只看描述」的原則衝突。workflow、腳本、測試、check.sh 的 W 項一起拿掉（程式在 git 歷史）。
+- 追上游改成只看描述：Release 說明和 issue 由 Codex 用 `gh` 抓成文字檔，Antigravity 整理成功能清單給使用者挑；挑中的照一般的新功能流程自己寫（§F0.1）。
 
 ### F0.6 推送時自動檢查（`.github/workflows/fork-check.yml`）
 
@@ -218,12 +185,13 @@ exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒�
 - 權限只有 `contents: read`，工作層級不另外加權限。
 - 不用任何 secret、不用 `GITHUB_TOKEN`。
 - `actions/checkout` 用 `persist-credentials: false`。
-- 第三方 action 鎖在 commit SHA，沿用 §F0.5 查證過的 checkout、upload-artifact。
+- 第三方 action（checkout、upload-artifact）鎖在 commit SHA。
 - 不推送、不建 Issue、不留言。
 
 **要準備的東西**
 
-- I1 要上游的基準 tag（`refs/upstream-tags/<manifest upstream.base.tag>`）。checkout 之後，只把那一個 tag 從上游抓進 `refs/upstream-tags/`，不碰 `refs/tags`。tag 名稱從 manifest 讀，不寫死。
+- I1 要上游的基準（`refs/upstream-tags/<manifest upstream.base.tag>`，指到 manifest 的 `upstream.base.sha`）。**不連上游**（2026-12-22 起，FIX-ARCH2）：上游的同名 tag 已經改指到別的 commit，基準只從 fork 自己的歷史來。checkout（`fetch-depth: 0`）之後，從 manifest 讀 tag 和完整 SHA（40 位小寫十六進位），核對這個 commit 存在、而且是受測 HEAD 的祖先，才在 runner 本機用 `git update-ref` 建這個 ref。缺少或不是祖先時這一步失敗（`::error::`），job 不跑 check.sh。不推送、不碰 `refs/tags`。
+- `isolation-check.py` 自己也核對：不加 `--base` 時，基準 ref 一定要存在，而且解出的 commit 要等於 manifest 的 `upstream.base.sha`，不然 I1 FAIL（本機和 runner 都一樣；本機的 ref 被重抓、蓋掉時也擋得住）。
 - checkout 用 `fetch-depth: 0`。
 
 **在 runner 上每一項應該是什麼結果**
@@ -235,7 +203,7 @@ exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒�
 | 開始前 | 沒有 `~/Library/Application Support/Shiyin`、沒有 DEBUG 版 | 照常開始（沒有錄音資料夾就不算在錄音） |
 | 12、開始時的快照 | 沒有 `com.weiwei.shiyin` 網域 | macOS 27.2.1 上 `defaults export` 不存在的網域會寫出空的 plist、exit 0，快照就是空的 plist；前後相同 → PASS。export 失敗時才看「網域不存在」的訊息（§F0.4 的嚴格比對） |
 | 4、4u | 有 `gh`，但沒有給 token | `gh variable get` 失敗 → 4u SKIP，4 照樣 PASS（4u 是唯一可選的子項） |
-| 3、T、W、I1、I2、11 | 只用 python3、git、`xcrun swiftc`、`codesign` | PASS |
+| 3、T、I1、I2、11 | 只用 python3、git、`xcrun swiftc`、`codesign` | PASS |
 | L | `swift build --target Shiyin` 冷編譯，要下載依賴（要網路） | PASS（約 3 分鐘） |
 | C | 沒有開 DEBUG 版 | PASS |
 
@@ -269,8 +237,8 @@ exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒�
 - action 都鎖 SHA，沒有 secret、`GITHUB_TOKEN`、寫入、`gh issue`、`git push`。
 - `persist-credentials: false`；`concurrency` 會取消舊的 run。
 - 跑的是 `check.sh --quick`，而且沒有吞掉失敗。
-- 上游 tag 放 `refs/upstream-tags/`。
-- tag 步驟實際跑一次：從 workflow 抽出那一步的 shell，換上假的 `git`（記下有沒有被呼叫），用惡意或型別不對的 manifest 跑。跨 ref、`../`、換行、分號、命令替換、null、數字、空字串都要被拒絕（exit 非 0）而且 `git` 沒被呼叫；正常的 `v5.0.0` 要呼叫 `git fetch`，refspec 是 `+refs/tags/v5.0.0:refs/upstream-tags/v5.0.0`。拿掉格式檢查那一行時，這個測試要失敗。
+- 基準放 `refs/upstream-tags/`；workflow 裡沒有上游的網址、沒有 `git fetch`。
+- 基準那一步實際跑一次：從 workflow 抽出那一步的 shell。(1) 換上假的 `git`（記下有沒有被呼叫），用惡意或型別不對的 manifest 跑：tag 是跨 ref、`../`、換行、分號、命令替換、null、數字、空字串，或 SHA 不是 40 位十六進位（短 SHA、大寫、帶 `^{}`、空的），都要被拒絕（exit 非 0）而且 `git` 沒被呼叫。(2) 在暫存的 git repo 用真的 `git` 跑：基準是 HEAD 的祖先時建出 ref、指到那個 SHA，`refs/tags` 不變；SHA 不在 repo 裡（缺少）、在 repo 裡但不是祖先（別的分支），都要失敗而且不建 ref。(3) 不論哪一種，`git` 的呼叫裡都沒有 `fetch`、`ls-remote`、`clone`、`remote`，也沒有網址。
 - artifact 保留 14 天、`if: always()`；job summary 只取表格行。
 - 編譯診斷只在 `if: failure()` 跑、在 `check.sh --quick` 之後和上傳之前，指令跟 `l10n.py` 一樣（`--target Shiyin`、`-emit-localized-strings`、同一個 scratch path），只印 log、不寫 job summary，`swift-build.log` 放進 artifact。
 
@@ -278,7 +246,7 @@ exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒�
 
 - run 是綠的。
 - 摘要表格裡：
-  - 3、T、W、I1、I2、L、4、11、12、C 都是 PASS，4u 是 SKIP；
+  - 3、T、I1、I2、L、4、11、12、C 都是 PASS，4u 是 SKIP；
   - 12 的說明是「前後逐位元組相同」。
 - 「環境」那一步印出的 `defaults read` 訊息記下來，是不是支援的兩種之一。現在用不到，export 失敗時才用得到。
 - artifact 有 `summary.md`、`logs/`。
@@ -287,7 +255,7 @@ exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒�
 
 ### F0.7 共用入口與接點合併（DF10）
 
-上限 100 行不提高（2026-11-23 使用者決定）。新功能要碰上游時，先看能不能走既有的共用入口；行數快滿時，把既有的接點收進共用入口騰出空間。合併只換「fork 從哪裡被呼叫」，行為不變。
+**2026-12-22 起取消行數上限（DF35）**；下面的整併是上限還在時（2026-11-23 使用者決定不提高）做的，留著說明各共用入口的由來。現在的規則：新功能要碰上游時，先看能不能走既有的共用入口，走不了才在上游檔加接點（同一行標 `MA-FORK`，§F0.3）。當時的做法是行數快滿時把既有的接點收進共用入口騰出空間；每次整併只換「fork 從哪裡被呼叫」，行為不變。
 
 **共用入口**（上游檔各 1 行，以後的 fork 功能加在 Fork/ 裡）：
 
@@ -320,7 +288,6 @@ exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒�
      - 同一個主旨跟字串比對（`name == "x"`、`"x" == args[0]`），檔裡任何地方都算。
      - 最外層的 pattern 不是字串字面值（`let x where …`、運算式、有插值的字串），或上游找不到這樣的 `switch`：報錯、要人工核對，不默默少算。現在的上游、fork 程式都沒有這種寫法，不需要白名單。
      - 回歸測試在 `isolation-check-test.py` 的 `DEBUG_CASES`：上游寫成有空白、沒空白、跨行、中間有註解、帶 `where`、`if name ==` 的撞名，fork 端沒空白、跨行的未列名稱，兩邊看不懂的 pattern 都要失敗；`where` 裡的閉包加三元運算（REV-HK-2 的兩個反例）、巢狀閉包、字串插值、沒有括號的三元運算、optional chaining，case 本體裡的閉包之後的撞名，switch 結尾不在行首，也都要失敗；只出現在註解裡、本體裡的三元運算和閉包、`where` 裡的字典字面值、正常的要通過。
-   - 上游新增同名指令時，`upstream-watch` 本來就會列出名稱碰撞（§F0.5）。
 2. DebugControl `case "hotkey":` 那一行（F3 加了 `mute` 的分支）→ 還原成上游原樣。`hotkey mute` 改在 `intercept` 裡先接（`args[0] == "hotkey" && args[1] == "mute"` 才接，其他的 `hotkey`、`hotkey bookmark` 照樣交給上游）。
 3. AppModel `recordingFinished` 裡的 `GlobalHotKey.shared.setMuteEnabled(false)   // MA-FORK(F3)` → 拿掉。改由 `ForkMute.install` 包住 `recorder.onFinished`（跟既有包 `onStarted` 的做法相同）：先 `setMuteEnabled(false)`，再呼叫上游原本的回呼。
    - 上游只有 `AppModel` 的一處（`recorder.onFinished = { … recordingFinished … }`）設這個回呼，在 `ForkStartup.install` 之前；`recordingFinished` 也只從這裡被呼叫。
@@ -369,7 +336,7 @@ exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒�
 - **SpeakerEdits 的 `static func forkAddSpeaker(…) { try addSpeaker(…) }`（F2，包上游 private 的 `addSpeaker`）→ 拿掉。**
   - fork 只有 F2「只改這句」（`SpeakerTagStore.reassignSegments(…, naming:)`）用它新增一位說話者。
   - 改成 fork 自己的 `ForkSpeakerTags.addSpeaker(db, meetingId:)`：照 5.5.0（MIT）`addSpeaker` 的寫法（下一個編號、會議語言的預設名稱、沿用這場第一位的 `audio_source`、插入），8 行。
-  - fork 只合到上游 5.5.0，5.5.1 以後是 AGPL、不跟，所以這份複本不會跟上游走岔；upstream-watch 照舊會列出上游 `SpeakerEdits.swift` 的變動。
+  - fork 只合到上游 5.5.0，5.5.1 以後是 AGPL、不跟，所以這份複本不會跟上游走岔。
   - **回歸：** check.sh #5（`f2-atomic-check.py`：「只改這句」新增說話者、命名、整筆回復）、#6。
 
 **這次也沒選的候選：**
@@ -380,7 +347,7 @@ exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒�
 
 - **ReleaseNotes `brief` 的 `let picked = english ? … : …`（F7，`?`、`:` 兩行接點）→ 整句換成 1 行 `let picked = Brand.releaseParagraph(paragraphs, english: english)`。**
   - `Brand.releaseParagraph` 的內容就是原本那兩行的運算式，一字不改搬進 fork 的 `Brand.swift`：英文取第一段開頭是 `Brand.names("Shiyin")` 任一個（不分大小寫）的，沒有就取最後一段；中文取開頭是 `Brand.names("拾音")` 任一個的，沒有就取第一段。
-  - 第四次整併沒選它，是因為當時想保留上游的三元運算、只在前面插 fork 的挑選，要加括號、改到上游那兩行。這次不保留上游的三元運算，整句（上游的 3 行）換成 1 行 fork 的呼叫；fork 只合到上游 5.5.0（MIT），5.5.1 以後是 AGPL、不跟，這一句不會再有上游的改動要合（upstream-watch 照舊會列出 `ReleaseNotes.swift` 的變動）。
+  - 第四次整併沒選它，是因為當時想保留上游的三元運算、只在前面插 fork 的挑選，要加括號、改到上游那兩行。這次不保留上游的三元運算，整句（上游的 3 行）換成 1 行 fork 的呼叫；fork 只合到上游 5.5.0（MIT），5.5.1 以後是 AGPL、不跟，這一句不會再有上游的改動要合。
   - **回歸：** `brand-hooks-test` 把上游 5.5.0 的原始運算式（換成 `Brand.names` 之前和之後的兩版）跟 `Brand.releaseParagraph` 逐一比對：有／沒有 `MABrand`，fork 的說明、上游的說明、中英段落順序顛倒、只有一段、標題大小寫不同、都不符合時的退路；`check-f1.py` 改成檢查這一行接點；check.sh #4（Q）、#3。
 
 **第六次整併：2 行**（UF4，2026-12-10；給 F21 的兩行接點騰位子，DF29）：
@@ -392,7 +359,7 @@ exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒�
   - fork 的函式照原本的順序呼叫那兩個函式（先照新的說話者重新對標記，再照繼承的名字重新學），參數不變。
   - 上游原本在這個位置的迴圈（`learnVoiceprint`）在 F16 時已經換成 fork 的呼叫，這次只是把前一行的 F2 呼叫一起收進去。
   - **回歸：** check.sh #17（重新辨識說話者後的繼承與重新學）、#5（重新辨識後標記照新的說話者重新對，F2.10）。
-- 兩處都是「上游的幾行換成 fork 的一個呼叫」，跟上游衝突的範圍變小，不是把兩行 fork 程式擠成一行（DF10）。fork 只合到上游 5.5.0，5.5.1 以後是 AGPL、不跟；upstream-watch 照舊會列出這兩個檔的變動。
+- 兩處都是「上游的幾行換成 fork 的一個呼叫」，跟上游衝突的範圍變小，不是把兩行 fork 程式擠成一行（DF10）。fork 只合到上游 5.5.0，5.5.1 以後是 AGPL、不跟。
 
 **第七次整併：3 行**（F22SYS，2026-12-10；給 F22 的看門狗接點騰位子，DF30）：
 
@@ -415,7 +382,7 @@ exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒�
 - `CFBundleName`（含繁中在地化）設為 `MA`，提供應用程式選單的短名稱；`CFBundleDisplayName` 英文為 `Meeting Assistant`，繁中為「會議助手」。
 - App 檔名使用 `Meeting Assistant.app`，對應未在地化的 `CFBundleDisplayName`，讓 Finder 能套用繁中顯示名稱；建置、安裝、DMG 和 CI 同步調整並引用含空白的路徑。
 - SwiftUI 取代 `.appInfo` 群組的預設按鈕，呼叫 `orderFrontStandardAboutPanel(options:)`，只指定 `.applicationName` 為 `MA — Meeting Assistant`，版本、圖示和 `Credits.html` 沿用系統行為。
-- App 圖示（F1.6）：原始檔是 `Resources/AppIcon-1024.png`（1024×1024、sRGB、外框透明；Apple 圖示範本：圓角方塊 824×824、圓角 185 置中，奶茶色 #F4EADB→#E3CFB4→#D6BC97 漸層加極淡內緣暗角，貓的照片用 Vision 去背後放在框內）。`scripts/make-icon-from-png.sh` 用 `sips` 從原始檔直接縮出 16、32、128、256、512 的 @1x／@2x 共 10 張（512@2x 就是原圖），`iconutil -c icns` 產生 `Resources/AppIcon.icns`，重跑結果相同；`build-app.sh`、`make-dmg.sh`、CI 照舊複製 `AppIcon.icns`（Info.plist `CFBundleIconFile` = AppIcon），Finder、Dock、「關於 MA」都用它。官網與 README 的 `docs/images/icon.png` 是原始檔縮成 256，`site/public/favicon.png`（64）、`apple-touch-icon.png`（180）照 `site/make-images.sh` 的 `sips -z` 從 icon.png 縮。上游的 `scripts/make-icon.swift` 畫舊的波形圖示：fork 保留檔案以減少合併衝突，但不再使用（檔頭註明），跑了會蓋掉 fork 的圖示；合併上游時 `AppIcon.icns`、`docs/images/icon.png` 的圖示衝突一律保留 fork 的版本，再跑 `make-icon-from-png.sh` 確認。`site/` 從 5.0.1 起照上游原樣（fork 沒部署官網，F7.6），裡面的 favicon、apple-touch-icon 也是上游的。
+- App 圖示（F1.6）：原始檔是 `Resources/AppIcon-1024.png`（1024×1024、sRGB、外框透明；Apple 圖示範本：圓角方塊 824×824、圓角 185 置中，奶茶色 #F4EADB→#E3CFB4→#D6BC97 漸層加極淡內緣暗角，貓的照片用 Vision 去背後放在框內）。`scripts/make-icon-from-png.sh` 用 `sips` 從原始檔直接縮出 16、32、128、256、512 的 @1x／@2x 共 10 張（512@2x 就是原圖），`iconutil -c icns` 產生 `Resources/AppIcon.icns`，重跑結果相同；`build-app.sh`、`make-dmg.sh`、CI 照舊複製 `AppIcon.icns`（Info.plist `CFBundleIconFile` = AppIcon），Finder、Dock、「關於 MA」都用它。README 的 `docs/images/icon.png` 是原始檔縮成 256（`sips -z 256 256`）。換圖示時：換 `Resources/AppIcon-1024.png`，跑 `make-icon-from-png.sh` 產生 `AppIcon.icns`，再更新 `docs/images/icon.png`。上游的 `scripts/make-icon.swift` 畫舊的波形圖示：fork 不用它（檔頭註明），跑了會蓋掉 fork 的圖示。官網 2026-12-22 移除（F26.5），沒有 favicon 這類要另外維護的檔。
 - 介面文字使用「會議助手」／`Meeting Assistant`，提到左上角的應用程式選單時使用 `MA`。內部 Swift target、執行檔、Bundle Identifier、資料和設定位置維持原值（F1.4）。4.7.6 以後名稱都在建置時換（§F7）：原始碼、翻譯表、Info.plist 照上游寫，上面這些值由 `scripts/fork/brand.py` 寫進建好的 app。
 - 驗證：Swift 建置、字串抽取與中英翻譯檢查、plist 檢查、打包腳本語法檢查；檢查中英文 bundle 讀取的短名稱和顯示名稱。
 
@@ -591,7 +558,7 @@ CREATE INDEX speaker_tags_meeting ON speaker_tags(meeting_id);
 
 ## F7. 品牌集中在建置時替換（F7，DF7）
 
-原始碼照上游寫「拾音」「Shiyin」，建置時把建好的 app 換成 fork 的名稱。合併上游時品牌不再造成衝突（PLAN-fork-5.0 §4；4.7.6 以前約 20 處衝突來自品牌）。
+原始碼照上游寫「拾音」「Shiyin」，建置時把建好的 app 換成 fork 的名稱。當時的目的是合併上游時品牌不再造成衝突（PLAN-fork-5.0 §4；4.7.6 以前約 20 處衝突來自品牌）；不再合併上游之後照樣保留這個做法（DF35「不採用」）。
 
 ### F7.1 設定（`fork/brand.json`）
 
@@ -599,7 +566,7 @@ CREATE INDEX speaker_tags_meeting ON speaker_tags(meeting_id);
 - `bundleName` = MA、`displayName`（各語言）、`aboutName` = MA — Meeting Assistant、`shortName` = MA（錄音島上用的簡稱，F7.7）。
 - `phrases`：整句的特例（`from`、`to`、`required`），先換、不再被名稱對照影響：「「拾音」選單」→「「MA」選單」（應用程式選單叫 MA，F1.1）、`/Applications/Shiyin.app` → 加引號的 `Meeting Assistant.app`、第三方授權的開場白；Credits 的贊助說明（上游的「覺得拾音好用的話，可以請我喝杯咖啡」）換成空字串、整段拿掉（F13.1，§F13.1）。`required` 依資源指定哪些整句一定要命中（相對 `Contents/Resources` 的檔案，`guide:` 開頭是安裝說明）：換完的資源裡看不到 `to` 就失敗。上游改了句子（連一個標點）時，整句對不到，一般的名稱替換會把句子換成「Enjoying Meeting Assistant?」、署名消失，殘留檢查看不出來，所以要靠 `required`（2026-11-18 審查 P2-2）。檢查的是輸出有沒有 `to`，對換過的產物重跑結果不變。
 - `keep`：不換的片段（正規表示式，F7.2）。`Shiyin(?=[A-Z])` 是 `ShiyinIssuesURL` 這類鍵名、識別；`拾音 Shiyin(?= \(MIT\)|: LICENSE)` 是上游 MIT 聲明的那一項和標題（F13.2）。
-- `upstreamLicense`、`creditsForbidden`、`licenseIntro`、`licenseList`、`releaseNotes`：F13 用的設定（§F13）。
+- `upstreamLicense`、`creditsForbidden`、`licenseIntro`、`licenseList`：F13 用的設定（§F13）。
 
 ### F7.2 建置時替換（`scripts/fork/brand.py apply <app>`）
 
@@ -1040,7 +1007,7 @@ CREATE TABLE ma_voiceprint_pending (
 
 程式在 `Fork/Voiceprints/Retranscribe.swift`（`ForkRetranscribe`）。
 
-**接點（不新增，維持 100/100）**：
+**接點（不新增；當時上限 100，用到 100/100）**：
 - 上游 `AppDatabase.saveTranscript` 的 `let named = Dictionary(… existing.filter { !isDefault && nameSource != "tag" } …)` 那一行（原本就是 F2 的接點，`AppDatabase.swift:695`）換成 `let named = try ForkRetranscribe.named(db, existing, voices: voices, count: speakerCount)   // MA-FORK(F12)`。
   - 回傳一樣的 `[新編號: 舊說話者]`，上游後面 `if let old = named[idx]` 照常沿用名字、`name_source`、`person_id`。
   - `db` 是 `saveTranscript` 自己那一筆寫入交易：fork 的待處理紀錄跟著這筆交易一起提交或回滾。
@@ -1193,7 +1160,7 @@ CREATE TABLE ma_retranscribe_suggestion (   -- 對不上的舊名字建議，等
 
 ## F13. 拿掉原作者相關資訊（F13，DF16）
 
-不加 Swift 接點（100/100 不變）。設定都在 `fork/brand.json`，`brand.py` 在建置時處理建好的 app。
+不加 Swift 接點（當時是 100/100）。設定都在 `fork/brand.json`，`brand.py` 在建置時處理建好的 app。
 
 ### F13.1 Credits 的贊助說明（`phrases`）
 
@@ -1208,7 +1175,7 @@ CREATE TABLE ma_retranscribe_suggestion (   -- 對不上的舊名字建議，等
 
 ### F13.2 上游的 MIT 聲明（`upstreamLicense`）
 
-- 設定：`{"file": "LICENSE", "name": "拾音 Shiyin", "license": "MIT", "url": "https://github.com/juinwei7/Shiyin"}`。`file` 是 repo 裡照上游原樣的 `LICENSE`（合併上游時跟著上游）。
+- 設定：`{"file": "LICENSE", "name": "拾音 Shiyin", "license": "MIT", "url": "https://github.com/juinwei7/Shiyin"}`。`file` 是 repo 裡照上游 5.5.0 原樣的 `LICENSE`。
 - `brand.py apply` 在品牌替換**之後**插入，所以裡面的專案名稱和著作權人不會被換掉：
   - `ThirdPartyLicenses.txt`：清單（第一個 `- ` 開頭的行）前面加一項 `- 拾音 Shiyin (MIT) https://github.com/juinwei7/Shiyin`；第一個 `====` 分隔區塊前面加一節，標題 `拾音 Shiyin: LICENSE`（跟其他套件的寫法一樣），內容是 `LICENSE` 原文。
   - 三份 `Credits.html`：`<pre>` 裡同樣的位置插入同樣的內容（HTML 跳脫，跟上游產生 Credits 的寫法一樣用 `html.escape`）。
@@ -1218,22 +1185,20 @@ CREATE TABLE ma_retranscribe_suggestion (   -- 對不上的舊名字建議，等
 - 檢查（`check_app`）：`ThirdPartyLicenses.txt` 和每份 Credits（去掉 HTML 跳脫後）都要有那一項、標題和 `LICENSE` 全文，少了就失敗。
 - DMG：`make-dmg.sh` 已經拿 app 裡換過的 `ThirdPartyLicenses.txt` 放進 DMG（§F7.2），不用另外改。
 
-### F13.3 app 內更新說明不寫「基於上游」（`releaseNotes`）
+### F13.3 app 內更新說明（2026-12-22 退場，DF35）
 
-- 來源：`release.yml` 的「更新內容」步驟把 tag 說明放進 `SHIYIN_RELEASE_NOTES`；同一個變數給 `make-dmg.sh` 寫進 `shiyin-update.json` 的 `notes`（app 內更新視窗讀這個，`ReleaseNotes.brief` 取中文或英文段落的「- 」條目），也給 `gh release create --notes`（GitHub Release）。
-- `make-dmg.sh` 產生 `shiyin-update.json` 之前加 1 行腳本接點：`SHIYIN_RELEASE_NOTES` 先經過 `scripts/fork/release-notes.py app`，拿掉符合 `brand.json` `releaseNotes.appDrop` 的行（`^- 基於上游 `、`^- Based on upstream `），其他行原樣（含空行、段落）。這個變數在 `make-dmg.sh` 的子程序裡，不影響 `release.yml` 後面的 `gh release create`，GitHub Release 保留這行。
-- 不在 app 裡過濾：要加 Swift 接點（`ReleaseNotes`），而且已經裝好的舊版也會讀新版的 `shiyin-update.json`；在產生的時候拿掉，舊版看到的也沒有這行。
+- 原本 tag 說明第一行後面有一行寫是上游的哪一版，`make-dmg.sh` 的 1 行腳本接點用 `release-notes.py` 在產生 `shiyin-update.json` 時拿掉。fork 不再合併上游（DF35），tag 說明不再寫那一行，`release-notes.py`、`brand.json` 的設定、`make-dmg.sh` 的接點、`brand-test.py` 的測試一起拿掉；`make-dmg.sh` 那裡回到上游原樣（直接用 `SHIYIN_RELEASE_NOTES`）。
+- 5.5.1～5.5.4 的 GitHub Release 留著當時寫的那一行，不回頭改。
 
-### F13.4 停用官網的 workflow
+### F13.4 官網（2026-12-22 移除，DF35）
 
-- `site.yml` 的 job `deploy` 的 `if` 前面加 `github.repository == 'juinwei7/Shiyin' &&`（行尾 `# MA-FORK(F13)`）：在 fork 每次觸發（推 main、打包完成、每天的排程、手動）都是「略過」，不建置也不部署。
-- `.github` 不在接點檢查的範圍、不算行數（§F0.3）；合併上游時這一行如果上游也改了，保留 fork 的條件。
-- 不採用：在 GitHub 的 Actions 設定停用 workflow（不用改檔，但要使用者用網頁或 `gh` 操作，repo 裡看不出來；使用者想連「略過」紀錄都不要時可以另外做）；刪掉 `site.yml`（合併上游時每次衝突）。
+- 原本只在 `site.yml` 的 `if` 加 `github.repository == 'juinwei7/Shiyin'`，讓 fork 每次都略過。2026-12-22 使用者決定移除官網：`site/`（含 `make-images.sh`）、`.github/workflows/site.yml`、官網的文件、官網截圖用的示範會議（`scripts/dev/site-shots/`）、`.gitignore` 裡官網影片的例外都刪掉；CLAUDE.md 的官網指令跟著拿掉。
+- `docs/images/` 保留（README 用）。Windows 相關的檔裡提到官網的地方不動（Windows 先留著，DF35）。上游的 `docs/design.md`、`docs/tasks.md` 提到官網的段落照留（上游文件凍結，DF35）。
 
 ### F13.5 README
 
 - `README.md`、`.github/README.md` 改寫成會議助手的：簡介（MIT 授權的拾音 fork）、fork 加的功能、怎麼用、系統需求、安裝（EdenQ/Shiyin 的 Releases、自簽、仍要打開）、從原始碼建置（clone EdenQ/Shiyin）、資料與隱私（沒有匿名使用統計）、開發（docs/fork）、使用的開源專案、授權（MIT，附上游 repo 連結）。
-- 兩份是上游的檔（不在接點檢查範圍）；合併上游時一律取 fork 的版本，上游 README 新增的功能說明要不要寫進來另外判斷（`docs/fork/upstream-sync.md`）。
+- 兩份是上游的檔（不在接點檢查範圍）；fork 不再合併上游（DF35），README 只照 fork 自己的功能改。
 
 ### F13.5a `brand.py compare` 與拿掉型的 phrase（REV-F13 P2-3）
 
@@ -1246,14 +1211,14 @@ CREATE TABLE ma_retranscribe_suggestion (   -- 對不上的舊名字建議，等
 
 ### F13.7 驗證
 
-- `brand-test.py`：REV2-F13 P2-5 的反例（開場白同一行接作者、接贊助、兩者都接，假的清單項目要失敗；新增一個合法套件項目要通過、重跑不變）；REV-F13 的反例（Credits 換成 GitHub Sponsors、作者介紹要失敗；`LICENSE` 空檔、純空白、截斷要失敗；舊品牌鍵 `compare` 要對得上、`unbrand_key` 不膨脹）；apply 後三份 Credits 沒有贊助、有 MIT 聲明；`ThirdPartyLicenses.txt` 有那一項和全文；重跑不變；上游贊助句改了標點要失敗；把 MIT 那一節刪掉後 `check` 要失敗；`release-notes.py app` 只拿掉兩行。
+- `brand-test.py`：REV2-F13 P2-5 的反例（開場白同一行接作者、接贊助、兩者都接，假的清單項目要失敗；新增一個合法套件項目要通過、重跑不變）；REV-F13 的反例（Credits 換成 GitHub Sponsors、作者介紹要失敗；`LICENSE` 空檔、純空白、截斷要失敗；舊品牌鍵 `compare` 要對得上、`unbrand_key` 不膨脹）；apply 後三份 Credits 沒有贊助、有 MIT 聲明；`ThirdPartyLicenses.txt` 有那一項和全文；重跑不變；上游贊助句改了標點要失敗；把 MIT 那一節刪掉後 `check` 要失敗。
 - `check.sh --only 3`（品牌：release、DEBUG 建置結果）；`isolation-check`（make-dmg.sh 的新接點登記在 manifest）。
 - 用建好的 release 版的 `ThirdPartyLicenses.txt` 照 `make-dmg.sh` 的方式放進暫存的 DMG，掛載後確認內容。
-- 用 v5.0.3、v5.0.4 的 tag 說明跑 `release-notes.py app`，結果用上游的 `ReleaseNotes.brief` 列出的第一項是這版的改變；建好的 app 的三份 `Localizable.strings` 是 GitHub Releases 的那一句。
+- 建好的 app 的三份 `Localizable.strings` 是 GitHub Releases 的那一句。
 
 ## F14. 合併上游 5.1.1（F14，DF17）
 
-照 `docs/fork/upstream-sync.md` §2.2：一般 merge `refs/upstream-tags/v5.1.1`（merge-base `7e5b274`＝v5.0.0），不 cherry-pick。上游三份 docs、`website.md`、`site/`、Windows、`shared/golden` 照上游。衝突 14 個檔，都是 fork 的接點行跟上游在同一處新加的行相鄰，接點數不變（100/100）。
+照當時的 `docs/fork/upstream-sync.md` §2.2（2026-12-22 以前的版本，在 git 歷史）：一般 merge `refs/upstream-tags/v5.1.1`（merge-base `7e5b274`＝v5.0.0），不 cherry-pick。上游三份 docs、官網、Windows、`shared/golden` 照上游。衝突 14 個檔，都是 fork 的接點行跟上游在同一處新加的行相鄰，接點數不變（100/100）。
 
 ### F14.1 快捷鍵 ID（DF17）
 
@@ -1276,7 +1241,7 @@ CREATE TABLE ma_retranscribe_suggestion (   -- 對不上的舊名字建議，等
 
 ## F15. 合併上游 5.5.0（F15，DF18、DF19）
 
-照 `docs/fork/upstream-sync.md` §2.3：上游 2026-11-15 起又重寫了一次歷史（內容只差文件 4 行），用舊的 `edbd063`（重寫前的 v5.1.1，fork 已經合過）當 `--merge-base` 做 `merge-tree`，`commit-tree -p <fork> -p c7b8874d` 接回新的歷史。只合到 `v5.5.0`（MIT 的最後一版）；`8a677542`（改成 AGPL）以後的都不帶。
+照當時的 `docs/fork/upstream-sync.md` §2.3（2026-12-22 以前的版本，在 git 歷史）：上游 2026-11-15 起又重寫了一次歷史（內容只差文件 4 行），用舊的 `edbd063`（重寫前的 v5.1.1，fork 已經合過）當 `--merge-base` 做 `merge-tree`，`commit-tree -p <fork> -p c7b8874d` 接回新的歷史。只合到 `v5.5.0`（MIT 的最後一版）；`8a677542`（改成 AGPL）以後的都不帶。
 
 順序：文件 → F3 退場（在 5.1.2 的程式上先拿掉，可以單獨編譯，合併的衝突少 10 塊）→ 合併 → 修正 → 版本。
 
@@ -1327,7 +1292,7 @@ CREATE TABLE ma_retranscribe_suggestion (   -- 對不上的舊名字建議，等
 
 ### F15.9 版本、說明
 
-- Info.plist 5.5.1／37。Release 說明的「- 基於上游 拾音 5.5.0」後面再一行「- 基於上游 5.5.0（MIT 授權），不含上游 5.5.1 之後的改動」（英文「- Based on upstream 5.5.0 (MIT); upstream changes from 5.5.1 on are not included」）：開頭符合 `releaseNotes.appDrop`，`release-notes.py app` 一起拿掉，不用改程式。
+- Info.plist 5.5.1／37。Release 說明當時另外寫了上游版本和授權的那兩行（只留在 GitHub Release；2026-12-22 起不再寫，DF35）。
 - README 中英補 5.2～5.5 的功能（F13.5 的限制：不寫官網、雲端、Ko-fi、Windows）。
 
 ### F15.10 驗證
@@ -1669,7 +1634,7 @@ CREATE TABLE ma_retranscribe_suggestion (   -- 對不上的舊名字建議，等
       - 為什麼用說明比對、不在 migration 判斷合併的形狀：升級時要能確認「快照裡有一位、現在沒有，他的句子都變成另一位的」得在補值時多存一個欄位或一張表（新的 migration），而使用者的資料庫多半已經跑過補值；說明是上游合併時寫進去的、跟著同一筆 `speaker_undo`，再加上快照名字的條件，誤判只會發生在改句子的說明剛好長得像合併、又剛好用了兩位說話者的名字，上游沒有這種說明。
     - 不看合併時實際有沒有刪到樣本、全域開關：需求把這句綁在「合併的復原」上；上游合併一定刪來源說話者在這場的聲紋，目標的舊樣本也可能在重學或 AND = 0 時換掉。要精確知道「有沒有刪到」得在合併交易多記一筆，對一句提示來說不值得，而且一律提醒不會誤導（最多是沒有東西不會回來）。
     - 附表不存在或 SHA 不合（異常，見上面）時不知道是不是合併，照上游不加。
-    - 做法（不加接點，仍 99/100）：既有接點 `ForkSpeakerUndo.finish` 確定是合併時，用 `afterNextTransaction` 在**這筆交易提交之後**才把（會議、`speaker_undo.label`）記成待換的提示；回滾時清掉，不留待換（REV-S9FIX P3-1）。`ForkStartup.install` 用 Observation 看 `AppModel.noticeMessage` 和 `selection`（回呼弱引用 model），任何一個變了就在鎖內**取出並清掉**待換（一次復原只用一次）：提示是 nil、切到別場、跟上游那句「已復原：<說明>」（同一個翻譯鍵、同一個說明）對不上，都只清不換；對得上才換成加長版。換了之後提示照上游重新顯示 3 秒。
+    - 做法（不加接點，當時是 99/100）：既有接點 `ForkSpeakerUndo.finish` 確定是合併時，用 `afterNextTransaction` 在**這筆交易提交之後**才把（會議、`speaker_undo.label`）記成待換的提示；回滾時清掉，不留待換（REV-S9FIX P3-1）。`ForkStartup.install` 用 Observation 看 `AppModel.noticeMessage` 和 `selection`（回呼弱引用 model），任何一個變了就在鎖內**取出並清掉**待換（一次復原只用一次）：提示是 nil、切到別場、跟上游那句「已復原：<說明>」（同一個翻譯鍵、同一個說明）對不上，都只清不換；對得上才換成加長版。換了之後提示照上游重新顯示 3 秒。
 - 結果是 0 的說話者，刪他在這場的聲紋（不變量）。
 
 **還原編輯前**（R81.3）：
@@ -1830,9 +1795,9 @@ ALTER TABLE ma_retranscribe_suggestion ADD COLUMN sid TEXT;   -- 這一筆建議
   - 編輯快照的建議沒有 `declined` → false；
   - 舊 pending 照 §F16.5 清。
 
-### F16.8 接點（目前 78/100）
+### F16.8 接點（實作時；當時上限 100）
 
-每行行尾標 `// MA-FORK(F16)`。實作時在 `docs/fork/manifest.json` 登記 F16 功能（接點、表、`forkSchemaObjects`、測試、依賴的上游符號），F12 的舊接點照標 F12，更新 F12 的 highRisk 和兩者的交互引用。「改」是把上游既有的一行換掉，也算一行。
+每行行尾標 `// MA-FORK(F16)`。實作時在 `docs/fork/manifest.json` 登記 F16 功能（接點、表、`forkSchemaObjects`、測試、依賴的上游符號），F12 的舊接點照標 F12，更新兩者的交互引用。「改」是把上游既有的一行換掉，也算一行。
 
 | # | 檔:位置 | 內容 | 行數 |
 |---|---|---|---|
@@ -2359,7 +2324,7 @@ requirements F20。上游 5.7.0、5.7.1（AGPL）也修了這個問題；fork �
   - 其他情形：呼叫原本的 `play`。不在主執行緒上的呼叫（app 裡沒有）照原樣播，不跨執行緒讀錄音狀態。
   - 作用範圍：換的是本程序 `NSSound` 的 instance selector，所以**本程序裡所有經過 `NSSound.play` 的聲音**（包括 AppKit、SwiftUI 內部若用 `NSSound` 播的）在主執行緒上、錄音中都不播；別的程序的聲音不受影響。只在主執行緒上判斷。產品程式碼裡呼叫 `play` 的只有上表的三處（`bookmarkFromHotKey` 的 Tink、`micFromHotKey` 的 Pop、`screenCaptured` 的 Pop）；之後有新的提示音也會自動在錄音中靜音。
 - **錯誤提示音（`NSBeep`）：** C 函式，換不掉。它只出現在 ⌃⌥⌘M 的處理裡，所以 `ForkQuietRecording.install` 在上游設好 `GlobalHotKey.shared.onMic` 之後（`ForkStartup.install` 排在它後面）包一層：錄音中、只有一個音源（`!recorder.canPauseMic`，上游會 `NSSound.beep()` 然後不做事）時直接不做事；其他情形呼叫上游的 `micFromHotKey()`（裡面的 Pop 由上面的 `play` 處理）。
-- **為什麼不改呼叫點：** 4 個呼叫點散在 `AppModel`、`Screens` 兩個上游檔，逐一改要 4 個接點，現在 99/100。用 `Notifier.post` 既有的接點加上啟動工作，就不用新增接點；上游 5.5.1 以後是 AGPL、fork 不跟，這幾個呼叫點不會再變。
+- **為什麼不改呼叫點：** 4 個呼叫點散在 `AppModel`、`Screens` 兩個上游檔，逐一改要 4 個接點，當時是 99/100（上限 100；2026-12-22 起取消，DF35）。用 `Notifier.post` 既有的接點加上啟動工作，就不用新增接點；上游 5.5.1 以後是 AGPL、fork 不跟，這幾個呼叫點不會再變。
 - **系統設定：** 使用者在系統設定把通知的聲音關掉時照系統；fork 只在錄音中拿掉聲音，不會讓本來沒聲音的通知出聲。
 - **DEBUG（驗證用，`Fork/Quiet/QuietDebug.swift`，指令 `maquiet`）：**
   - 試跑模式（啟動參數 `-maDebugDrySounds YES`，或 `maquiet dry on`）：`play` 和錯誤提示音都只記下「要播」，**不真的出聲**；
@@ -2595,7 +2560,7 @@ requirements F24（UPFIX B2，上游 GitHub #37、#34）。上游 5.5.2 以後�
 - **停止錄音（REV-UF2 P3）：** `ForkStartup.install` 裡的 `ForkOutputRestart.install(model)` 包住上游 `AppModel` 設好的 `recorder.onFinished`（同 F21 包 `runner.onFinished`）：先 `recordingEnded()`——取消目前閘門正在等的計時器、把閘門標成失效、`current` 清成 nil——再呼叫上游原本的回呼。上游 `stop()` 在主執行緒依序 `cleanup()`（`isRecording` 變 false）、`onFinished`，中間沒有讓出主執行緒，等待中的計時器不會插進來；開始失敗的 `abort` 也走 `onFinished`。失效的閘門之後收到的通知、到點的計時器都不交給上游（記成 `stopped`）。DEBUG 的 `maoutput stopguard off` 拿掉這一步（失效對照）。
 - 上一場還在等的那一次（保險）：每個新的錄音建立新的音源、新的閘門；閘門到點時不是最新接上的那一個（`ForkOutputRestart.current`）就不交給上游（`Recorder` 是同一個物件，交出去會重開到新的錄音）。
 - 換麥克風（`switchMicrophone`）、權限允許後重接直接呼叫 `restartSource`，不經過 `onInterruption`，不受影響。電腦聲音（`SystemAudioSource`）沒有 `deviceUID`、只送 `true`，不接。
-- **風險：** 依賴上游「先設 `onInterruption`、`start()` 一開始讀 UID、之後才註冊通知」的順序；上游改了時編譯不會報錯，只會退回上游的行為（或換閉包的時間不再安全）。寫進 manifest 的 `highRisk`；#27 一開始就從上游原始碼核對這三點的先後（REV-UF2 P2，見 §F24.4），不符就 FAIL，不靠 app 內的 `installed` 才發現。
+- **風險：** 依賴上游「先設 `onInterruption`、`start()` 一開始讀 UID、之後才註冊通知」的順序；上游改了時編譯不會報錯，只會退回上游的行為（或換閉包的時間不再安全）。#27 一開始就從上游原始碼核對這三點的先後（REV-UF2 P2，見 §F24.4），不符就 FAIL，不靠 app 內的 `installed` 才發現。
 - DEBUG：`ForkOutputRestartPolicy.disabled`（`LockedValue`）為 true 時每個通知都照原樣交給上游（失效對照）；`maoutput fire` 對最新接上的音源在背景執行緒送 `onInterruption(false)`。
 
 ### F24.4 驗證（check.sh 第 27 項，`scripts/fork/f24-output-restart-check.py --control`）
@@ -2693,7 +2658,7 @@ requirements F25（tasks MS1）。上游 v6.0.0 有類似的設定，上游 5.5.
 2. 新的資料放 fork 自己的表，用 `meeting_id … REFERENCES meetings(id) ON DELETE CASCADE` 掛在會議上，表名 `ma_` 開頭（已經有的 `speaker_tags` 不改名）。不在上游的表加欄位；真的要加時欄位名 `ma_` 開頭、可以是 NULL，寫成 DF 決策。
 3. 註冊順序：上游的 migration 全部註冊完之後才呼叫 `ForkMigrations.register(&migrator)`。GRDB 依名稱判斷跑過沒有，從中間搬到最後對已經升級的資料庫沒有影響；新資料庫在上游最後一個 migration 之後才建 `speaker_tags`，結果一樣。**合併 5.0 時搬**，用 `scripts/dev/check-fork-migrations.py` 驗（全新、v7、Fork v8、上游 v8～v10、fork 4.7.6 的資料庫，以及降回舊版再打開）。
 4. 降回舊版要能開：fork 的 migration 不可以讓上游或舊版 fork 的程式出錯（例如加了 NOT NULL 又沒有預設值的欄位）。
-5. 上游會搬動、改時間、複製、還原會議資料的功能，fork 的表要跟著處理（F2.13）。清單在 §F-DB.2；上游監看（PLAN §8.2）會自動找新出現的這種 SQL。
+5. 上游會搬動、改時間、複製、還原會議資料的功能，fork 的表要跟著處理（F2.13）。清單在 §F-DB.2。fork 不再合併上游（DF35），清單不會再增加。
 
 - F16 的表（§F16.6）：`ma_voice_rebuild` 跟會議刪；`ma_speaker_undo_extra` 的外鍵掛上游的 `speaker_undo`、`ma_meeting_edit_rejects` 掛 `meeting_edits`，上游換掉或刪掉父列時跟著刪，不另外搬移；會議分割、合併兩場時這三張表不複製（復原、還原編輯前的資料本來就只屬於原本那場），`ma_retranscribe_suggestion.declined` 跟著建議一起複製、快照、還原；`ma_retranscribe_pending.op_id` 跟著 pending 存進編輯快照，還原時換新的（§F16.3）。
 
@@ -2746,14 +2711,14 @@ requirements F25（tasks MS1）。上游 v6.0.0 有類似的設定，上游 5.5.
 
 ## F-UP. fork 對上游設計的補充（引用上游節號）
 
-上游文件不改，fork 的補充都寫在這裡。合併上游時看這張表，確認上游那一節的寫法沒有讓補充失效。
+上游文件不改（凍結在 5.5.0，DF35），fork 的補充都寫在這裡。fork 不再合併上游；改到下表列的上游那一節的行為時，同時更新這裡的補充。
 
 | 上游 | fork 的補充 |
 |---|---|
 | §3 檔案配置 | `Resources/AppIcon.icns` 由 `Resources/AppIcon-1024.png` 經 `scripts/make-icon-from-png.sh` 產生（§F1）；上游的 `scripts/make-icon.swift` 畫舊圖示，fork 不用。另外有 `fork/`（品牌設定）、`scripts/fork/`（`brand.py` 等）、`Sources/Shiyin/Fork/`、`docs/fork/` |
-| §12.1 更新網址 | GitHub 的 repository variable `SHIYIN_UPDATE_URL` 設成 `https://github.com/EdenQ/Shiyin/releases/latest/download/shiyin-update.json`（fork 的更新來源，**不可指回上游**）。Release 的說明文字照 DF6 加「- 基於上游 拾音 X.Y.Z」；這行不進 `shiyin-update.json` 的 `notes`（`make-dmg.sh` 的 1 行接點，§F13.3） |
+| §12.1 更新網址 | GitHub 的 repository variable `SHIYIN_UPDATE_URL` 設成 `https://github.com/EdenQ/Shiyin/releases/latest/download/shiyin-update.json`（fork 的更新來源，**不可指回上游**）。Release 的說明文字照 CLAUDE.md「發布新版的說明文字」，不寫是上游的哪一版（DF35） |
 | §12.1 Credits、R13.3 贊助 | 授權開場白在建置時換成會議助手；贊助說明拿掉；Credits 和第三方授權檔的最前面加上上游拾音的 MIT 聲明（§F7.1、§F13）。`build-app.sh` 產生 Credits 的程式照上游 |
-| 官網（`docs/website.md`、`.github/workflows/site.yml`） | fork 不跑官網的 workflow：job 的 `if` 多一個 `github.repository == 'juinwei7/Shiyin'`（§F13.4）。`site/` 的內容照上游 |
+| 官網 | fork 沒有官網：2026-12-22 起 `site/`、官網的 workflow、官網的文件都拿掉（§F13.4、DF35） |
 | §21.9 回報問題 | Info.plist 的 `ShiyinIssuesURL` 設成 `https://github.com/EdenQ/Shiyin/issues`（F1.5）；程式裡的預設常數保留上游的值，減少合併衝突 |
 | §38.5 文字大小 | 錄音中說話者標記（F2）的名字、時間欄位與未定稿文字的空白欄一起依 `textScale` 縮放 |
 | §43 議題時間軸、D145 | fork 的議題帶改用 `MindMap.topicSegments`（依每條重點的時間切段，同一個議題可以有好幾段），點了在紀錄分頁也捲到那個議題（§F4.2、§F4.3、DF4）。上游的 `topicRanges` 和它的標準答案不變 |
@@ -2791,17 +2756,17 @@ requirements F25（tasks MS1）。上游 v6.0.0 有類似的設定，上游 5.5.
 | DF3 | 錄音中靜音麥克風時，麥克風那一聲道直接寫成 0（F3，2026-11-03） | 照錄、只記下靜音的時間範圍，轉錄和即時逐字稿時才拿掉：選錯了救得回來，但正式轉錄、說話者辨識、壓縮、匯出、封包、重新轉錄都要跟著處理這些範圍，錄音檔裡也還是有會議室的閒聊（使用者要的就是不錄）。跟 Teams 的靜音一樣「靜音就是沒錄」，最好懂；代價是忘了打開的那段救不回來，所以加上忘了打開的提醒（F3.4） |
 | DF4 | 紀錄條列頁先做分段複製、時間點降噪、色條、議題收合與目錄，議題帶改用新函式依重點時間切段（F4，2026-11-10 使用者看過預覽後確認） | 整頁換成一份文字（唯讀 NSTextView）讓原頁可以任意拖選：待確認的就地回答要改成彈出視窗、待辦表要重排、焦點與捲動都要重做，先用分段複製滿足「貼到 Slack／郵件」的實際需求。直接改 `topicRanges`：Windows 也比對它的標準答案，fork 只做 Mac，所以另寫 `topicSegments`。修正 D145「回頭講前面的議題算進後面的議題可以接受」：使用者想看出重回；整理工具給的每條重點時間已經夠用，不必請整理工具另給結束時間。最小片段 60 秒：一條時間填錯或順口提一句時，議題帶上會切出點不到的細線、目前議題來回跳；60 秒在一小時的會議約 1.6% 寬，差不多是點得到的寬度。開始段例外保留（2026-11-10 審查後決定）：併掉時議題列寫 00:00、議題帶上卻在一小時後才出現，議題列的開始時間、點開始時間播放、目前議題對不上；代價是議題帶上可能有很細的色塊（不寫字，滑過看名稱）。保護「包含 `start` 的段」而不是「最早的段」：早於 `start` 的重點可能是時間填錯，不該永久保留。零長度段（同一秒好幾個議題）不算一段，不然唯一有效的短段會被當成「還有別段」併掉。重回的段不往前多算：沒有依據，會吃掉前一個議題。議題膠囊目錄不是 D109 拒絕的側邊欄：只在議題 > 5 個時出現、放在紀錄上方一列、只做導覽不放要處理的內容，不佔寬度。重點先行、摘要收合：使用者看過預覽後不要。播放時自動捲動：使用者在讀別段時會被拉走，只標出 |
 | DF5 | 麥克風音源的 `deviceUID`、`current` 用短暫拿鎖的 `LockedValue` 存（上游 §50.2 的補充，見 §F-UP；2026-11-16 審查帶入的上游 R74 時發現） | 主執行緒先取 UID 的快照傳進背景：要改上游共用的 `AudioSource.restart()` 介面，`current` 從背景寫回仍然要同步，日後合併上游衝突多。換麥克風用 `deviceQueue.sync`：會等整個重新連接做完（藍牙要好幾秒），抵消 R74.4 的不卡住。改成 actor：`start()` 是同步的 AVAudioEngine 呼叫，要大改。上游 b042c94 原本是普通屬性，TSan 證實換麥克風和重新連接同時發生時有資料競態 |
-| DF6 | 版本號規則：build 號從 31 起單調遞增、不跟上游；合併上游 X.Y.Z 的那一版是 X.Y.(Z+1)，比 fork 目前的版本小時取 fork 的 patch + 1；fork 自己的發布只加 patch；說明文字第一行後面加「- 基於上游 拾音 X.Y.Z」（PLAN-fork-5.0 §2.3，2026-11-18 使用者同意；這行只留在 GitHub Release，不進 app 內更新說明，F13.3、DF16） | 照上游的版本號：fork 自己的修正沒有號碼可用，跟上游同號會讓使用者以為是同一版。另外一套版本號（例如 1.0 起）：看不出基於上游哪一版，`Updater.isNewer` 只比數字，從 4.7.6 換到 1.0 使用者就收不到更新。這個規則永遠往上，app 內更新照常 |
+| DF6 | 版本號規則：build 號從 31 起單調遞增；fork 的發布只加 patch（2026-12-22 改，DF35；之前合併上游 X.Y.Z 的那一版是 X.Y.(Z+1)，說明文字另外寫是上游的哪一版，PLAN-fork-5.0 §2.3，2026-11-18） | 照上游的版本號：fork 自己的修正沒有號碼可用，跟上游同號會讓使用者以為是同一版。另外一套版本號（例如 1.0 起）：`Updater.isNewer` 只比數字，從 5.5.x 換過去已經裝的版本會收不到更新 |
 | DF7 | 品牌在建置時換建好的 app（`brand.py apply`），原始碼、翻譯表、Info.plist 照上游寫（F7，2026-11-18） | 原始碼直接寫「會議助手」（4.7.6 以前）：每次合併上游，32 個 Swift 檔、翻譯表 89 個鍵、Info.plist、安裝說明都衝突，而且上游新加的字串一定是「拾音」，要人工找。在建置前換一份翻譯表再編（PLAN 的原案）：繁中是來源語言，要另外寫明確的繁中值，還要處理鍵；編出來的繁中 `.strings` 本來就有全部的鍵，直接換值比較簡單，也能一起處理 `.stringsdict`、InfoPlist.strings。Swift 裡用 `Brand.name(...)` 包每一處：還是會衝突。代價：有幾處不經過翻譯表（關於、更新說明、5.0 的提醒事項）要留 1 行接點，原始碼掃描擋住上游新增的。防護要嚴：原始碼掃描只認包住字串的最內層查表呼叫，不看附近幾行；整句特例依資源規定一定要命中，不能只看有沒有殘留的「拾音」（2026-11-18 審查 P2-1、P2-2）。原始碼掃描只放行能證明會查表的參數寫法（單一常值、兩邊都是常值的三元運算），其他保守報錯；正確性用 Swift 編譯器的 `-emit-localized-strings` 依位置核對（`brand.py crosscheck`），不在每次建置都跑編譯器：那要改上游的 `swift build` 那行或多編一次整個模組（複審 P2-3） |
-| DF8 | fork 功能隔離到 `Sources/Shiyin/Fork/`，上游檔只留標了 `MA-FORK` 的單行接點（PLAN-fork-5.0 階段 2，2026-11-19）：狀態放 fork 自己的物件（`ForkAppState`、`MeetingDetail.forkTags`、`ForkMute.State`），要用的上游 `private` 成員改 internal 並標成接點，條列模式整頁、`AutoSpeakerName` 這種整塊改過的畫面用 fork 的複本；「只改這句」在 fork 的函式裡用一筆交易重用上游的 `saveSpeakerUndo`、`addSpeaker`、`removeEmptySpeakers`（兩個 private 的由 SpeakerEdits 裡各 1 行轉呼叫的接點 `forkSaveSpeakerUndo`、`forkAddSpeaker` 開出來），改句子說話者的那幾行是 fork 的複本（跟上游 `reassignSegments` 的迴圈相同）；不改成先呼叫上游的 `reassignSegments` 再另開一筆改名：第二筆失敗時第一筆已經存了（多出一位預設名稱的說話者、句子已改、留下復原快照），跟 5.0.1 的整筆回復不同（REVIEW-2 P2-1，`scripts/fork/f2-atomic-check.py` 用 SQLite trigger 讓改名失敗來檢查）；標記的名字存不存聲紋改由 `learnVoiceprint` 裡 1 行接點問 `ForkSpeakerTags.remembersVoice`；`LockedValue` 類別搬到 `Fork/DF5`；用 `isolation-check.py` 檢查（§F0.3） | 照舊在上游的函式加參數（`reassignSegments(name:)`、`learnVoiceprint(remember:)`）：改了上游函式的簽章，上游改同一個函式就衝突（§F0.1 第 4 點）。在上游元件加參數（`NotesSection` 的 count、accent、copy，`TimeButton` 的 subdued）：上游 5.0 就地編輯時已經衝突過一次，複本的代價是上游改原元件時要人工比對（manifest `highRisk`）。把上游的條列模式留著、fork 的另開一頁：同一份內容兩份程式，使用者看到的仍是 fork 的，上游的那份只是佔位。「只改這句」第二筆失敗時再補做復原：補做本身也可能失敗，中間別的寫入看得到改了一半的資料，不是原子性。接點的範圍用「開始、結束」兩個記號包住一段：可以包很長一段，失去「上游檔只留接點」的意思，行數也看不出來 |
+| DF8 | fork 功能隔離到 `Sources/Shiyin/Fork/`，上游檔只留標了 `MA-FORK` 的單行接點（PLAN-fork-5.0 階段 2，2026-11-19）：狀態放 fork 自己的物件（`ForkAppState`、`MeetingDetail.forkTags`、`ForkMute.State`），要用的上游 `private` 成員改 internal 並標成接點，條列模式整頁、`AutoSpeakerName` 這種整塊改過的畫面用 fork 的複本；「只改這句」在 fork 的函式裡用一筆交易重用上游的 `saveSpeakerUndo`、`addSpeaker`、`removeEmptySpeakers`（兩個 private 的由 SpeakerEdits 裡各 1 行轉呼叫的接點 `forkSaveSpeakerUndo`、`forkAddSpeaker` 開出來），改句子說話者的那幾行是 fork 的複本（跟上游 `reassignSegments` 的迴圈相同）；不改成先呼叫上游的 `reassignSegments` 再另開一筆改名：第二筆失敗時第一筆已經存了（多出一位預設名稱的說話者、句子已改、留下復原快照），跟 5.0.1 的整筆回復不同（REVIEW-2 P2-1，`scripts/fork/f2-atomic-check.py` 用 SQLite trigger 讓改名失敗來檢查）；標記的名字存不存聲紋改由 `learnVoiceprint` 裡 1 行接點問 `ForkSpeakerTags.remembersVoice`；`LockedValue` 類別搬到 `Fork/DF5`；用 `isolation-check.py` 檢查（§F0.3） | 照舊在上游的函式加參數（`reassignSegments(name:)`、`learnVoiceprint(remember:)`）：改了上游函式的簽章，上游改同一個函式就衝突（§F0.1 第 4 點）。在上游元件加參數（`NotesSection` 的 count、accent、copy，`TimeButton` 的 subdued）：上游 5.0 就地編輯時已經衝突過一次，複本的代價是上游改原元件時要人工比對（不再合併上游後沒有這個代價，DF35）。把上游的條列模式留著、fork 的另開一頁：同一份內容兩份程式，使用者看到的仍是 fork 的，上游的那份只是佔位。「只改這句」第二筆失敗時再補做復原：補做本身也可能失敗，中間別的寫入看得到改了一半的資料，不是原子性。接點的範圍用「開始、結束」兩個記號包住一段：可以包很長一段，失去「上游檔只留接點」的意思，行數也看不出來 |
 | DF9 | 定期備份用 sqlite3_backup（來源是 GRDB 讀取交易裡的快照；目的地自己用 `O_EXCL | O_NOFOLLOW` 建、`SQLITE_OPEN_NOFOLLOW` 開，§F10.1a），寫完跑 `integrity_check` 才改名；上一次成功的時間看 `backups/daily/` 裡最新的檔，不存在設定；設定（一般頁）的一段用 1 行接點（98 → 99），啟動、「MA」選單改走 F0 的共用入口 `ForkStartup`、`ForkAppMenuCommands`，換掉既有的 2 行（F10，2026-11-20 使用者確認） | `VACUUM INTO`：不能在交易裡跑，GRDB 的讀取一律包交易，要另開連線，又會重排整個檔，沒有多的好處。存 `maBackupLastSuccess`（需求草稿的寫法）：設定跟著 bundle id、不跟著 `SHIYIN_HOME`，換了資料夾（測試、示範資料夾）時會拿別的資料夾的時間判斷，所以改成看檔案、另存 `maBackupFailingSince` 算 7 天。各功能各加接點：會用掉剩下的 2 行；提高接點上限：使用者選共用入口 |
-| DF10 | 接點上限 100 不提高；行數快滿時把既有接點收進 F0 的共用入口（§F0.7）。這次收掉 3 行（99 → 96）：DebugControl 的 `default:` 和 `hotkey` 那兩行改由 switch 前的 `ForkDebug.intercept` 處理（fork 指令名稱跟上游不重疊，由 isolation-check 守住），AppModel 停止錄音時關 ⌃⌥⌘M 改由 `ForkMute.install` 包住 `recorder.onFinished`；設定的 F3 列改名成共用列 `ForkRecordingSettingsRows`（行數不變，給 F11 用）（HK-consolidate，2026-11-23 使用者決定先合併再做 F11） | 提高上限：使用者不要。把相鄰的兩行 fork 程式擠成一行（SpeakerEdits 的 `forkSaveSpeakerUndo`、`forkAddSpeaker`）：數字變小，但跟上游衝突的面積一樣，不算真的減少。GlobalHotKey 的 3 行（`register`、`unregister` 改 internal、事件處理裡分派 fork 的 id）改成 fork 自己裝 Carbon 的事件處理：按真的快捷鍵的路徑沒辦法自動測（不能送按鍵），處理的順序、吞不吞事件一錯就是兩個快捷鍵都壞。Recorder 的 `resetForStart`、`resetForStop` 改用回呼：`onStarted`、`onFinished` 被呼叫的時間點跟現在的位置（開始流程中、`cleanup` 裡）不同，要另外證明每條開始、停止、失敗的路徑都一樣，風險比省下的一行大。RecordingView、MenuBar 的麥克風音量條兩行（加 fork 的圖示、藏起或淡化上游的那條）：要藏上游的元件只能改它那一行。ReleaseNotes、AudioSources（DF5）、TranscriptTab 等改上游既有行的：一行就是一處邏輯，合併要改上游的寫法，合併上游時更容易衝突 |
+| DF10 | 接點上限 100 不提高（2026-12-22 起取消上限，DF35）；行數快滿時把既有接點收進 F0 的共用入口（§F0.7）。這次收掉 3 行（99 → 96）：DebugControl 的 `default:` 和 `hotkey` 那兩行改由 switch 前的 `ForkDebug.intercept` 處理（fork 指令名稱跟上游不重疊，由 isolation-check 守住），AppModel 停止錄音時關 ⌃⌥⌘M 改由 `ForkMute.install` 包住 `recorder.onFinished`；設定的 F3 列改名成共用列 `ForkRecordingSettingsRows`（行數不變，給 F11 用）（HK-consolidate，2026-11-23 使用者決定先合併再做 F11） | 提高上限：使用者不要。把相鄰的兩行 fork 程式擠成一行（SpeakerEdits 的 `forkSaveSpeakerUndo`、`forkAddSpeaker`）：數字變小，但跟上游衝突的面積一樣，不算真的減少。GlobalHotKey 的 3 行（`register`、`unregister` 改 internal、事件處理裡分派 fork 的 id）改成 fork 自己裝 Carbon 的事件處理：按真的快捷鍵的路徑沒辦法自動測（不能送按鍵），處理的順序、吞不吞事件一錯就是兩個快捷鍵都壞。Recorder 的 `resetForStart`、`resetForStop` 改用回呼：`onStarted`、`onFinished` 被呼叫的時間點跟現在的位置（開始流程中、`cleanup` 裡）不同，要另外證明每條開始、停止、失敗的路徑都一樣，風險比省下的一行大。RecordingView、MenuBar 的麥克風音量條兩行（加 fork 的圖示、藏起或淡化上游的那條）：要藏上游的元件只能改它那一行。ReleaseNotes、AudioSources（DF5）、TranscriptTab 等改上游既有行的：一行就是一處邏輯，合併要改上游的寫法，合併上游時更容易衝突 |
 | DF11 | 錄音島預設固定在內建螢幕，設定可以選「跟著目前在用的螢幕」（上游 R81.1）、「內建螢幕」、「主視窗所在的螢幕」；沒有內建螢幕時退到主視窗所在的螢幕，再不行照上游；內建螢幕用 `CGDisplayIsBuiltin` 判斷；偵測會議的提醒跟島一起固定（F11，2026-11-23 使用者決定）。偏離上游 R81.1 的理由：上游每 0.5 秒、換 app 時把島搬到 `NSScreen.main`，多螢幕時使用者在哪個螢幕操作島就跟到哪，來回切換時一直跑；固定在一個螢幕位置可以預期，有瀏海的 MacBook 接在瀏海兩側最自然。上游的行為保留成一個選項。接點 1 行（96 → 97），寫成通用入口 `ForkIsland.screen()` | 一律固定在內建螢幕、不做設定：想要上游行為的人只能把島關掉。固定在「開始錄音時主視窗所在的螢幕」：用快捷鍵、會議提醒開始錄音時主視窗常常沒開，規則也難懂（這次在左邊、上次在右邊）。沒有內建螢幕時固定在主要螢幕（有選單列的那個）：使用者要的是主視窗所在的螢幕。用螢幕名稱（`localizedName`）認內建螢幕：名稱跟著系統語言變、可以改名。不加接點、fork 在外面另外搬視窗：上游下一個 0.5 秒又搬回去，島在兩個螢幕之間閃。覆寫 `IslandPanel.setFrame`、在執行期換掉 `NSScreen.main`：要動上游的 `final class` 或用 Objective-C runtime，太脆弱。提醒維持跟著目前在用的螢幕：要多一套判斷，使用者決定一起固定 |
 | DF12 | 聲紋的分數在顯示時重算（`MeetingDetail.loadSpeakers` 1 行接點），不存（F12，2026-11-24）。等級照上游的兩個門檻（≥ 0.88 很像、≥ 0.65 有點像），兩人很像用上游的差距 0.15；建議的原因只在顯示時改寫，資料庫裡上游的原因不動；現在最像的人跟存好的建議不同時加註，讓過時的建議看得出來 | 轉錄時把分數存進 fork 的表：要在上游 `matchVoiceprints` 之後多 1 行接點，而且聲紋庫一變（刪錯的聲紋、合併人）分數就過時，正好重演使用者遇到的「存好的建議不會更新」。直接改寫資料庫裡的 `suggestion_reason`：上游的待確認、匯出、MCP 都會讀到 fork 的文字，會議語言換了也不會跟著換。成本：每次重讀聲紋的中繼資料、只快取不會變的向量（以 id 為鍵）；2026-11-24 REV-F12 改掉用 count／max(id)／sum(person_id) 當鍵快取整份聲紋庫：分成兩場只改 meeting_id，三個值都不變。辨識聲紋的建議時比對所有會議語言的上游原因（使用者改會議語言後上游不重寫原因）。人物頁另外標三種要確認的樣本（F12.11a：跟本人其他不像、兩份互相不像、跟來源說話者現在的聲音對不上），門檻 0.50／0.65：使用者的聲紋庫 36 份（2026-11-24 AN-vpclean）正常的跟本人最高最低 0.70、跟來源說話者 0.98～1.00，可疑的 ≤ 0.30，0.50 兩邊都有很大的空間；只標「請確認」不自動刪，因為樣本少（7 人有 2 份以上）。「跟別人比跟本人像就標」不做：會被一份錯的樣本拖累，誤標同一人正常的那份 |
 | DF13 | 改名防呆擋在上游 `AppModel.renameSpeaker` 開頭（1 行接點），所有使用者取名的路徑都經過它；別人 ≥ 0.88、取的名字既有的 < 0.50（或沒有樣本）才擋；一次好幾位時擋下的集中在一個視窗、選項套用到全部；「只改名」沿用 F2.9 的「只連到人、不存聲紋」（F12，2026-11-24） | 改完才問（在 `remembersVoice` 先不存聲紋、事後再問要不要存）：取消時要把名字、會議紀錄、建議改回去，會多存一版會議紀錄，也清不回被上游清掉的復原。只看別人很像、不看取的名字：同一個人的聲紋本來就可能跟別人 0.88 以上（使用者的資料裡不同的人有 0.85），會常常誤擋。門檻用 0.65／0.88 的差距：沒有實際資料支撐。一位一個視窗：全部套用 5 位時要按 5 次，而且上游的迴圈是同步的，做不到一個接一個問。也擋合併說話者、重新辨識時的重新學習：那時名字是使用者早就確認過的，不是新的取名 |
 | DF14 | 聲紋的來源記在 fork 的表 `ma_voiceprint_source`（外鍵指到上游的 `voiceprints`、`ON DELETE CASCADE`），在既有的 `remembersVoice` 接點寫 pending、事後對到聲紋 id；取名的來源由防呆的接點記在記憶體，標記由 F2 的套用記，重新辨識看 `jobs`，其他算合併；待確認回答併進「套用建議」「手動取名」（F12，2026-11-24） | 在上游 `voiceprints` 加欄位：違反 §F-DB.1 第 2 點，降回舊版時 INSERT 沒填也沒關係，但上游以後的 migration 可能重建這張表。在 `INSERT` 之後多 1 行接點拿 id：接點已經用到 100。用觸發器（trigger）在上游的表上：上游重建表時會不見，也是改上游表的行為。以 `meeting_id`、`speaker_idx` 當鍵、不對到 id：分成兩場會改 `meeting_id`，紀錄會對錯。分出「待確認回答」：上游的待確認送出直接呼叫 `renameSpeaker`，要再 1 行接點才分得出來，對判斷聲紋可不可信沒有幫助 |
 | DF15 | 重新轉錄時用聲紋對應舊、新說話者（雙向最像、≥ 0.80）沿用名字，對不上的存成建議；存檔後刪掉跟同編號新說話者對不上（< 0.50）的舊聲紋，沿用的使用者取名用新聲音重新學（F12.15，2026-11-24 使用者決定）。偏離上游 `saveTranscript`「照編號沿用、不動聲紋」：重新分群會照出現順序重新編號，同一個編號可能是別人（使用者的 #11：重新轉錄後 Kiki 的編號變成別人，舊聲紋跟新說話者只像 0.20，名字也掛錯）。0.80 的依據：同一場重新轉錄前後同一個聲音 0.88～0.98（#11），使用者的資料裡不同人最高 0.56～0.60（EV-voiceprint、AN-vpclean）；再加雙向最像，避免兩位聲音接近時對錯。只改既有的接點行，不新增接點。對不上的建議、存檔後待處理的結果存在 fork 的表（`ma_retranscribe_suggestion`、`ma_retranscribe_pending`，跟 `saveTranscript` 同一筆交易寫入），用說話者指紋判斷是不是同一批說話者；刪、學、存建議各自一筆交易，pending 到最後才消耗，失敗留著重試（REV-F12c P2-1～P2-3）。重試前每一項核對存檔後預期的名字、來源、人物、聲音雜湊，使用者改過就跳過；編輯會議時兩張表用快照保存、還原，分割照編號複製建議，不再以「聲紋雜湊一定會變」當前提（REV2-F12c）；使用者在 pending 期間自己取名（包括同名「只改名」）就在那筆學習交易裡讓這位的項目失效，不只比四個欄位（REV3-F12c）。高信心自動帶名時保留上游的自動名字、舊名字照樣當建議問（「『Other』是 Old 嗎？」，2026-11-24 使用者決定）：改成預設名稱要動上游 `matchVoiceprints` 的自動帶名，而且聲紋 ≥ 0.88、領先 0.15 本身就是很強的證據，讓使用者在待確認一鍵選擇即可 | 照時間重疊對應（rediarize 的做法）：`saveTranscript` 先刪舊段落才算名字，要在刪之前留一份得多 1 行接點，而且重新轉錄時段落邊界也會變。只刪舊聲紋、名字照編號：名字掛錯時會把錯的人的新聲音學進去，更糟。對不上的名字直接丟掉：使用者自己取的名字會消失，所以存成建議讓使用者一鍵套回。結果放記憶體（第一版）：存檔回滾後殘留、重啟後遺失、刪了舊聲紋卻學失敗就無法重試（REV-F12c） |
-| DF16 | 拿掉 app 裡原作者的署名、贊助，改附上游 `LICENSE` 全文；「基於上游」只留在 GitHub Release；fork 停用官網的 workflow（F13，2026-11-25 使用者決定） | 保留「改自 juinwei7 的開源專案拾音」一句、不附 MIT 全文（現況）：使用者不要 app 裡有原作者的字句，而且 MIT 要求散布時附上著作權與許可聲明，一句話不算。在 app 顯示時過濾「基於上游」：要加 Swift 接點，已經裝好的舊版仍會顯示。連 GitHub Release 也拿掉：看不出基於上游哪一版，合併上游時要靠它對照（DF6）。在 GitHub 網頁停用官網：repo 裡看不出來，要使用者操作。改 bundle id、鑰匙圈、資料夾等識別：現有使用者的設定、API key、權限、更新會斷 |
+| DF16 | 拿掉 app 裡原作者的署名、贊助，改附上游 `LICENSE` 全文；上游版本那一行只留在 GitHub Release；fork 停用官網的 workflow（F13，2026-11-25 使用者決定；2026-12-22 起那一行不再寫、官網整個移除，DF35） | 保留「改自 juinwei7 的開源專案拾音」一句、不附 MIT 全文（現況）：使用者不要 app 裡有原作者的字句，而且 MIT 要求散布時附上著作權與許可聲明，一句話不算。在 app 顯示時過濾那一行：要加 Swift 接點，已經裝好的舊版仍會顯示。連 GitHub Release 也拿掉：看不出是上游的哪一版，合併上游時要靠它對照（DF6）。在 GitHub 網頁停用官網：repo 裡看不出來，要使用者操作。改 bundle id、鑰匙圈、資料夾等識別：現有使用者的設定、API key、權限、更新會斷 |
 | DF17 | fork 的全域快捷鍵 ID 用 `0x4D41_xxxx`（「MA」＋序號），上游的 ID 照上游的小數字；靜態檢查擋重複（F14.1，2026-11-25 合併上游 5.1.1 時） | 照上游的規則接在後面（3、4…）：上游下一版再加快捷鍵又會撞，而且撞了不報錯。改上游 `register` 讓它撞號時報錯：要多改上游的行（接點已滿）。不同的 signature：`register` 的 signature 寫死在上游，同樣要改上游 |
 | DF18 | fork 的 F3 靜音退場，改用上游 5.2.2～5.5 的暫停麥克風（R116、§90）；只留暫停時即時轉錄的混音用電腦聲音（2 行），F3.4 的提醒不留（F15.1、F15.2，2026-12-01 使用者決定） | 兩個並存：同一組 ⌃⌥⌘M、⇧⌘M 註冊兩次，後一組沒作用；錄音畫面、選單列、錄音島各有兩個麥克風按鈕；要藏起上游的需要的接點遠超過 100。保留 F3、拿掉上游的：上游的逐字稿標示、`mic_pauses`、Windows 對齊都要自己維護，每次合併在同樣的地方衝突。保留 F3.4 的提醒：上游暫停時麥克風的音量記成 0，要多 5～6 行接點拿真的音量，先不做，用過覺得需要再加 |
 | DF19 | 上游的「拾音雲端」（R136）在 fork 不顯示：帳號的雲端那一格、舊用戶的帳號彈窗各用 1 行接點拿掉，「即將推出」的字串用 phrases 拿掉，其他雲端字串保留上游的名稱（F15.4，2026-12-01 使用者決定） | 照上游：會議助手的介面寫「會議助手雲端・即將推出」，像是 fork 自己的服務。品牌不換「拾音雲端」、照樣顯示：介面上出現上游的服務和作者的商業方案，跟 F13 不放原作者資訊的方向不合。改上游的 `CloudService.released`：本來就是 false，問題是停用的那一格照樣顯示 |
@@ -2820,3 +2785,4 @@ requirements F25（tasks MS1）。上游 v6.0.0 有類似的設定，上游 5.5.
 | DF32 | 短句再確認（上游 R34）加最低相似度 0.3：最像的那一位也要夠像才改（F23）。1 行接點（`SpeakerRecheck.refine` 的 `guard`），98 → 99。0.3 的依據（R34FLOOR 評估，§F23.2）：AMI 兩場 R34 檢查的 516 句，改錯 9 → 3、改對 42 → 37，正確率 29.8% → 30.0%（六個值裡最高）；沒重疊、2 秒內的 41 句改錯 2 → 0；會議 44 的 36:28（0.226）不再被改（2026-12-15 使用者要求） | 0.2：會議 44 擋不住（0.226 > 0.2），改錯只少 2。0.25：擋得住會議 44，但改錯 5、正確率跟上游一樣。0.35、0.4：改錯再少，但改對掉得更多（32、29），正確率比上游低。提高差距（例如 0.2）：上游評估過，改對變少（design §6.3.2），而且擋不住「差距夠、但跟誰都不像」這種。排除離群長句、分群標「不確定」：SPK44 的第 2、3 個建議，使用者這次不做。做成設定：使用者不需要調，多一個設定鍵也要處理共用設定 |
 | DF33 | 只有輸出變了的麥克風重開（F24）由 fork 在通知交給上游之前做退避：每個麥克風音源 60 秒內前 3 次馬上、第 4 次等 1 秒、之後 2 秒（上限），等的時候的通知併成一次、不延後；交給上游後 0.3 秒內的重複通知不另外排。不加接點：DF5 的 `@ForkLocked var deviceUID`（2 行）改成 `@ForkMicUID`，鎖照舊，上游 `start()` 一開始讀 UID 時（還沒註冊通知）把 `onInterruption` 換成 fork 的閉包（2026-12-15 UF2）。REV-UF2：#27 從上游原始碼核對這個接法依賴的先後（P2）；停止錄音時包住的 `recorder.onFinished` 讓閘門失效（P3） | 在 `Recorder.scheduleRestart` 改等待時間：最直接，但要 1 行接點，已經 99，要先整併；整併的候選（DF10 列的）都要改上游的寫法或測不到。錄音開始後（包 `recorder.onStarted`）用 `Mirror` 讀 `Recorder` 的 private `sources` 再換 `onInterruption`：引擎已經在跑，跟 AVAudioEngine 執行緒的讀取有資料競態。超過次數就不接回（或照算次數的節奏等 2、4、8…30 秒）：麥克風停太久、會出「一直在重新連接」的提示，違反 F24.4。上限 3 秒以上：看門狗 3 秒沒資料就提示、當成斷線重開（算次數）。把麥克風改成直接開真的輸入裝置（不用預設輸入＋輸出的聚合裝置），輸出變了引擎就不會停：根本解，但改變上游跟著系統預設的行為（換預設麥克風要另外聽），要真的麥克風才測得到，風險大，留給之後 |
 | DF34 | 開始錄音時先暫停麥克風（F25）：設定 `maStartMicPaused`（預設關）；只在雙音源、一場錄音開始的那一次。不加接點：在 F24 的 `@ForkMicUID` 第一次讀 UID 時（引擎還沒開）把麥克風音源的 `onSamples` 包一層、先送 0；`ForkStartup` 包 `recorder.onStarted`，先 `setMicPaused(true)` 再放開，之後全是上游的暫停。設定列放在既有的 `ForkRecordingSettingsRows()`（2026-12-16 MS1，使用者選方向 A） | 在 `RecordingWriter` 建立時把 `micMuted` 設成 true（或 `Recorder.begin` 在 `start()` 之前呼叫 `setMicMuted`）：最直接，但要 1 行接點，已經 99，要先整併。只在 `onStarted` 呼叫 `setMicPaused(true)`、不擋：開頭會漏進幾毫秒到零點幾秒（`pending` 裡的麥克風聲音照寫），違反 F25.2。按暫停時把 `pending[0]` 改成 0（MS1 方向 B）：只解決一部分，還會抹掉按下前的聲音，使用者沒選。設定列放在「錄音來源」旁邊：要多一行 SettingsView 的接點 |
+| DF35 | fork 不再合併上游的程式（上游 5.5.1 起是 AGPL，fork 停在 5.5.0 的 MIT 程式），只參考上游的功能描述再決定要不要自己寫（clean-room）；為合併而存在的規則退場（重整方案 A，2026-12-22 使用者決定，ARCH1、ARCH2）：上游監看停掉（§F0.5）；接點不設行數上限，保留「上游檔改動同一行標 `MA-FORK`」、manifest 登記、DEBUG 指令撞名檢查、快捷鍵 ID 檢查，基準固定在 `v5.5.0`；manifest 拿掉合併用的欄位；版本號只加 patch（DF6）；Release 說明不再寫是上游的哪一版（§F13.3）；上游的 `docs/requirements.md`、`design.md`、`tasks.md` 凍結，描述 5.5.0，不再更新（fork 的改變照舊寫在 `docs/fork/`）；本機只留 `refs/upstream-tags/v5.5.0`；官網移除（§F13.4）。其他方案：B1 移除非 Mac 的部分只做官網，Windows 先留著；B2 移除用不到的上游功能，等功能勾選表（FEAT1）出來、使用者挑完再逐項做（tasks）；C 把 `Fork/` 寫回上游的檔不做，大改某個功能時順便收回那個功能的接點 | 照舊保留合併機制：上限 100 行已經用到 99，新功能只能靠整併騰位子、設計越來越迂迴（DF10、DF21、DF28）；監看每天讀 AGPL 的程式。全面合流（C）：2～4 週，很多功能靠「包住上游回呼」的時序，搬回去要重新論證，使用者看不到差別。品牌改成直接寫在原始碼：約 340 處程式、320 條翻譯，加上不能換的名稱要逐一分辨，風險高、收益小，保留建置時替換（DF7） |
