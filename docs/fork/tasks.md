@@ -10,9 +10,7 @@
   - 挑完每一項當成一個新功能：先寫 requirements（F27 起）、design，審過再做；牽連多的（企業伺服器在 30 個檔有呼叫點，`GoldenDump` 和 `shared/golden/expected` 也有欄位）要重新產生標準答案。
   - Windows 先留著（B1 只做了官網，F26.5）；`Fork/` 寫回上游的檔（C）不做，大改某個功能時順便收回那個功能的接點。
   - 驗證：每一項都跑 check.sh 完整模式，改到畫面的請使用者實測；`defaults read com.weiwei.shiyin` 裡留著的舊設定鍵要決定怎麼處理。
-- [ ] **AR2 fork-check 的接點基準要固定在 `c7b8874d`**（ARCH2 發現，2026-12-22）：上游的 `v5.5.0` tag 現在指到 `0c73becb`（`git ls-remote`，沒有抓內容），不是 fork 合併的 `c7b8874d`。`.github/workflows/fork-check.yml` 每次從上游抓這個 tag 給 I1 用，抓到的基準跟本機不同：I1 可能失敗，也可能跟一個來路不明的版本比。
-  - 要使用者決定：抓到的 commit 跟 manifest 的 `upstream.base.sha` 不同就失敗；或把基準放在 fork 自己的 repo（例如推一個 `refs/upstream-base/v5.5.0` 到 origin，CI 改從 origin 抓），不再連到上游。
-  - 驗證：check-test 的 fork-check 那幾個測試照新的做法改；CI 上 I1 PASS，行數跟本機一樣是 99。
+- [~] **AR2 CI 上的接點基準**（ARCH2 發現、FIX-ARCH2 修，2026-12-22；design §F0.6）：fork-check 改成不連上游，從 checkout 的歷史建 `refs/upstream-tags/v5.5.0`（核對是 HEAD 的祖先），`isolation-check.py` 核對它等於 manifest 的 `upstream.base.sha`；本機的 check-test、isolation-check-test 驗過正確、缺少、不是祖先、SHA 不同。還差：合併推送後看一次 CI 的 I1 是 PASS、行數跟本機一樣（上游程式 99、腳本 14）。
 
 ## 上游 5.5.1～5.7.1 修過、fork 也有的問題（UPFIX，2026-12-08）
 

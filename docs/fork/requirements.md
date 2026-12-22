@@ -709,7 +709,7 @@
 - F26.4 Release 說明不再寫上游的版本（中英文那兩行都不寫）；標題照舊是「會議助手 X.Y.Z」。app 內更新說明照樣是 tag 說明（不用再過濾）。已經發布的 5.5.1～5.5.4 不改。
 - F26.5 移除官網：`site/`、官網的 workflow、官網的文件和截圖工具、CLAUDE.md 的官網指令。`docs/images/` 保留（README 用）。
 - F26.6 上游的 `docs/requirements.md`、`design.md`、`tasks.md` 不改檔，凍結描述 5.5.0；fork 的需求、設計、任務照舊寫在 `docs/fork/`。
-- F26.7 本機只留上游的 `refs/upstream-tags/v5.5.0`（指到 `c7b8874d`，接點檢查的基準），其他上游 refs 刪掉，移除 `upstream` remote（上游的 `v5.5.0` tag 已經改指到別的 commit，重抓會蓋掉基準；CI 的部分見 tasks AR2）。
+- F26.7 本機只留上游的 `refs/upstream-tags/v5.5.0`（指到 `c7b8874d`，接點檢查的基準），其他上游 refs 刪掉，移除 `upstream` remote（上游的 `v5.5.0` tag 已經改指到別的 commit，重抓會蓋掉基準）。推送時的檢查也不再連上游：基準從 fork 自己的歷史建，並核對等於 manifest 的 SHA（design §F0.6）。
 
 ### 之後的重整（記錄方案，ARCH1 §5）
 
@@ -727,3 +727,4 @@
 - `scripts/fork/check.sh --quick`、`isolation-check.py`、`isolation-check-test.py`、`check-test.py`、`brand.py check-sources`、`brand-test.py` 通過；check.sh 不再有 W 項。
 - `git grep` 找不到上游監看、行數上限的設定、合併用的 manifest 欄位、Release 說明寫上游版本的規則、官網的建置指令和文件（git 歷史、`windows/` 和 Windows 相關的檔、上游凍結的文件除外）。
 - 本機只剩 `refs/upstream-tags/v5.5.0` 一個上游 ref，指到 `c7b8874d`；沒有 `upstream` remote。
+- fork-check 的 workflow 沒有上游的網址、沒有 `git fetch`；基準缺少、不是受測 HEAD 的祖先、跟 manifest 的 SHA 不同時，CI 或 I1 明確失敗（check-test、isolation-check-test 有對應的案例）。

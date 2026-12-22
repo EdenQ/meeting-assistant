@@ -21,6 +21,6 @@
 
 - 只留 `refs/upstream-tags/v5.5.0`（tag 物件 `050255e8`，指到 commit `c7b8874d`）：`scripts/fork/isolation-check.py`（check.sh 的 I1）拿它當比對的基準，看上游檔裡 fork 的改動是不是都標了接點（design §F0.3）。
 - **本機沒有 `upstream` remote**（2026-12-22 移除）：上游的 `v5.5.0` tag 現在指到別的 commit（`git ls-remote` 看到的是 `0c73becb`，不是 fork 合併的 `c7b8874d`；只看了 ref，沒有抓內容），`git fetch` 會把本機的基準蓋掉。這個 ref 不要重抓；不見了的話，從還有它的 clone 拿，或在 `c7b8874d` 上重建（`git update-ref refs/upstream-tags/v5.5.0 c7b8874d`）。
-- CI 的 fork-check 每次自己從上游抓 `v5.5.0`（design §F0.6），抓到的會是上游現在的那個 commit，跟本機的基準不同；要怎麼處理見 tasks AR2。
+- CI 的 fork-check 不連上游（design §F0.6，FIX-ARCH2）：checkout 的歷史裡本來就有 `c7b8874d`（5.5.1 合併進來的），workflow 核對它是受測 HEAD 的祖先後，只在 runner 本機建 `refs/upstream-tags/v5.5.0`。`isolation-check.py` 再核對這個 ref 解出來等於 manifest 的 `upstream.base.sha`，不同或缺少就 FAIL。
 - 其他上游的 tag、分支、重寫前的舊 SHA（`refs/upstream-tags/*`、`refs/upstream-tags-legacy/*`、`refs/remotes/upstream/*`）2026-12-22 刪掉了（ARCH2）。
 - `refs/tags/v*` 只有 fork 自己的發布。

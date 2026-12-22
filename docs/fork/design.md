@@ -190,7 +190,8 @@ exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒�
 
 **要準備的東西**
 
-- I1 要上游的基準 tag（`refs/upstream-tags/<manifest upstream.base.tag>`）。checkout 之後，只把那一個 tag 從上游抓進 `refs/upstream-tags/`，不碰 `refs/tags`。tag 名稱從 manifest 讀，不寫死。
+- I1 要上游的基準（`refs/upstream-tags/<manifest upstream.base.tag>`，指到 manifest 的 `upstream.base.sha`）。**不連上游**（2026-12-22 起，FIX-ARCH2）：上游的同名 tag 已經改指到別的 commit，基準只從 fork 自己的歷史來。checkout（`fetch-depth: 0`）之後，從 manifest 讀 tag 和完整 SHA（40 位小寫十六進位），核對這個 commit 存在、而且是受測 HEAD 的祖先，才在 runner 本機用 `git update-ref` 建這個 ref。缺少或不是祖先時這一步失敗（`::error::`），job 不跑 check.sh。不推送、不碰 `refs/tags`。
+- `isolation-check.py` 自己也核對：不加 `--base` 時，基準 ref 一定要存在，而且解出的 commit 要等於 manifest 的 `upstream.base.sha`，不然 I1 FAIL（本機和 runner 都一樣；本機的 ref 被重抓、蓋掉時也擋得住）。
 - checkout 用 `fetch-depth: 0`。
 
 **在 runner 上每一項應該是什麼結果**
@@ -236,8 +237,8 @@ exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒�
 - action 都鎖 SHA，沒有 secret、`GITHUB_TOKEN`、寫入、`gh issue`、`git push`。
 - `persist-credentials: false`；`concurrency` 會取消舊的 run。
 - 跑的是 `check.sh --quick`，而且沒有吞掉失敗。
-- 上游 tag 放 `refs/upstream-tags/`。
-- tag 步驟實際跑一次：從 workflow 抽出那一步的 shell，換上假的 `git`（記下有沒有被呼叫），用惡意或型別不對的 manifest 跑。跨 ref、`../`、換行、分號、命令替換、null、數字、空字串都要被拒絕（exit 非 0）而且 `git` 沒被呼叫；正常的 `v5.0.0` 要呼叫 `git fetch`，refspec 是 `+refs/tags/v5.0.0:refs/upstream-tags/v5.0.0`。拿掉格式檢查那一行時，這個測試要失敗。
+- 基準放 `refs/upstream-tags/`；workflow 裡沒有上游的網址、沒有 `git fetch`。
+- 基準那一步實際跑一次：從 workflow 抽出那一步的 shell。(1) 換上假的 `git`（記下有沒有被呼叫），用惡意或型別不對的 manifest 跑：tag 是跨 ref、`../`、換行、分號、命令替換、null、數字、空字串，或 SHA 不是 40 位十六進位（短 SHA、大寫、帶 `^{}`、空的），都要被拒絕（exit 非 0）而且 `git` 沒被呼叫。(2) 在暫存的 git repo 用真的 `git` 跑：基準是 HEAD 的祖先時建出 ref、指到那個 SHA，`refs/tags` 不變；SHA 不在 repo 裡（缺少）、在 repo 裡但不是祖先（別的分支），都要失敗而且不建 ref。(3) 不論哪一種，`git` 的呼叫裡都沒有 `fetch`、`ls-remote`、`clone`、`remote`，也沒有網址。
 - artifact 保留 14 天、`if: always()`；job summary 只取表格行。
 - 編譯診斷只在 `if: failure()` 跑、在 `check.sh --quick` 之後和上傳之前，指令跟 `l10n.py` 一樣（`--target Shiyin`、`-emit-localized-strings`、同一個 scratch path），只印 log、不寫 job summary，`swift-build.log` 放進 artifact。
 
@@ -254,7 +255,7 @@ exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒�
 
 ### F0.7 共用入口與接點合併（DF10）
 
-**2026-12-22 起取消行數上限（DF35）**；下面的整併是上限還在時（2026-11-23 使用者決定不提高）做的，留著說明各共用入口的由來。新功能要碰上游時，先看能不能走既有的共用入口；行數快滿時，把既有的接點收進共用入口騰出空間。合併只換「fork 從哪裡被呼叫」，行為不變。
+**2026-12-22 起取消行數上限（DF35）**；下面的整併是上限還在時（2026-11-23 使用者決定不提高）做的，留著說明各共用入口的由來。現在的規則：新功能要碰上游時，先看能不能走既有的共用入口，走不了才在上游檔加接點（同一行標 `MA-FORK`，§F0.3）。當時的做法是行數快滿時把既有的接點收進共用入口騰出空間；每次整併只換「fork 從哪裡被呼叫」，行為不變。
 
 **共用入口**（上游檔各 1 行，以後的 fork 功能加在 Fork/ 裡）：
 
@@ -381,7 +382,7 @@ exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒�
 - `CFBundleName`（含繁中在地化）設為 `MA`，提供應用程式選單的短名稱；`CFBundleDisplayName` 英文為 `Meeting Assistant`，繁中為「會議助手」。
 - App 檔名使用 `Meeting Assistant.app`，對應未在地化的 `CFBundleDisplayName`，讓 Finder 能套用繁中顯示名稱；建置、安裝、DMG 和 CI 同步調整並引用含空白的路徑。
 - SwiftUI 取代 `.appInfo` 群組的預設按鈕，呼叫 `orderFrontStandardAboutPanel(options:)`，只指定 `.applicationName` 為 `MA — Meeting Assistant`，版本、圖示和 `Credits.html` 沿用系統行為。
-- App 圖示（F1.6）：原始檔是 `Resources/AppIcon-1024.png`（1024×1024、sRGB、外框透明；Apple 圖示範本：圓角方塊 824×824、圓角 185 置中，奶茶色 #F4EADB→#E3CFB4→#D6BC97 漸層加極淡內緣暗角，貓的照片用 Vision 去背後放在框內）。`scripts/make-icon-from-png.sh` 用 `sips` 從原始檔直接縮出 16、32、128、256、512 的 @1x／@2x 共 10 張（512@2x 就是原圖），`iconutil -c icns` 產生 `Resources/AppIcon.icns`，重跑結果相同；`build-app.sh`、`make-dmg.sh`、CI 照舊複製 `AppIcon.icns`（Info.plist `CFBundleIconFile` = AppIcon），Finder、Dock、「關於 MA」都用它。官網與 README 的 `docs/images/icon.png` 是原始檔縮成 256，`site/public/favicon.png`（64）、`apple-touch-icon.png`（180）照 `site/make-images.sh` 的 `sips -z` 從 icon.png 縮。上游的 `scripts/make-icon.swift` 畫舊的波形圖示：fork 保留檔案以減少合併衝突，但不再使用（檔頭註明），跑了會蓋掉 fork 的圖示；合併上游時 `AppIcon.icns`、`docs/images/icon.png` 的圖示衝突一律保留 fork 的版本，再跑 `make-icon-from-png.sh` 確認。`site/` 從 5.0.1 起照上游原樣（fork 沒部署官網，F7.6），裡面的 favicon、apple-touch-icon 也是上游的。
+- App 圖示（F1.6）：原始檔是 `Resources/AppIcon-1024.png`（1024×1024、sRGB、外框透明；Apple 圖示範本：圓角方塊 824×824、圓角 185 置中，奶茶色 #F4EADB→#E3CFB4→#D6BC97 漸層加極淡內緣暗角，貓的照片用 Vision 去背後放在框內）。`scripts/make-icon-from-png.sh` 用 `sips` 從原始檔直接縮出 16、32、128、256、512 的 @1x／@2x 共 10 張（512@2x 就是原圖），`iconutil -c icns` 產生 `Resources/AppIcon.icns`，重跑結果相同；`build-app.sh`、`make-dmg.sh`、CI 照舊複製 `AppIcon.icns`（Info.plist `CFBundleIconFile` = AppIcon），Finder、Dock、「關於 MA」都用它。README 的 `docs/images/icon.png` 是原始檔縮成 256（`sips -z 256 256`）。換圖示時：換 `Resources/AppIcon-1024.png`，跑 `make-icon-from-png.sh` 產生 `AppIcon.icns`，再更新 `docs/images/icon.png`。上游的 `scripts/make-icon.swift` 畫舊的波形圖示：fork 不用它（檔頭註明），跑了會蓋掉 fork 的圖示。官網 2026-12-22 移除（F26.5），沒有 favicon 這類要另外維護的檔。
 - 介面文字使用「會議助手」／`Meeting Assistant`，提到左上角的應用程式選單時使用 `MA`。內部 Swift target、執行檔、Bundle Identifier、資料和設定位置維持原值（F1.4）。4.7.6 以後名稱都在建置時換（§F7）：原始碼、翻譯表、Info.plist 照上游寫，上面這些值由 `scripts/fork/brand.py` 寫進建好的 app。
 - 驗證：Swift 建置、字串抽取與中英翻譯檢查、plist 檢查、打包腳本語法檢查；檢查中英文 bundle 讀取的短名稱和顯示名稱。
 
@@ -557,7 +558,7 @@ CREATE INDEX speaker_tags_meeting ON speaker_tags(meeting_id);
 
 ## F7. 品牌集中在建置時替換（F7，DF7）
 
-原始碼照上游寫「拾音」「Shiyin」，建置時把建好的 app 換成 fork 的名稱。合併上游時品牌不再造成衝突（PLAN-fork-5.0 §4；4.7.6 以前約 20 處衝突來自品牌）。
+原始碼照上游寫「拾音」「Shiyin」，建置時把建好的 app 換成 fork 的名稱。當時的目的是合併上游時品牌不再造成衝突（PLAN-fork-5.0 §4；4.7.6 以前約 20 處衝突來自品牌）；不再合併上游之後照樣保留這個做法（DF35「不採用」）。
 
 ### F7.1 設定（`fork/brand.json`）
 
@@ -1006,7 +1007,7 @@ CREATE TABLE ma_voiceprint_pending (
 
 程式在 `Fork/Voiceprints/Retranscribe.swift`（`ForkRetranscribe`）。
 
-**接點（不新增，維持 100/100）**：
+**接點（不新增；當時上限 100，用到 100/100）**：
 - 上游 `AppDatabase.saveTranscript` 的 `let named = Dictionary(… existing.filter { !isDefault && nameSource != "tag" } …)` 那一行（原本就是 F2 的接點，`AppDatabase.swift:695`）換成 `let named = try ForkRetranscribe.named(db, existing, voices: voices, count: speakerCount)   // MA-FORK(F12)`。
   - 回傳一樣的 `[新編號: 舊說話者]`，上游後面 `if let old = named[idx]` 照常沿用名字、`name_source`、`person_id`。
   - `db` 是 `saveTranscript` 自己那一筆寫入交易：fork 的待處理紀錄跟著這筆交易一起提交或回滾。
@@ -1159,7 +1160,7 @@ CREATE TABLE ma_retranscribe_suggestion (   -- 對不上的舊名字建議，等
 
 ## F13. 拿掉原作者相關資訊（F13，DF16）
 
-不加 Swift 接點（100/100 不變）。設定都在 `fork/brand.json`，`brand.py` 在建置時處理建好的 app。
+不加 Swift 接點（當時是 100/100）。設定都在 `fork/brand.json`，`brand.py` 在建置時處理建好的 app。
 
 ### F13.1 Credits 的贊助說明（`phrases`）
 
@@ -1174,7 +1175,7 @@ CREATE TABLE ma_retranscribe_suggestion (   -- 對不上的舊名字建議，等
 
 ### F13.2 上游的 MIT 聲明（`upstreamLicense`）
 
-- 設定：`{"file": "LICENSE", "name": "拾音 Shiyin", "license": "MIT", "url": "https://github.com/juinwei7/Shiyin"}`。`file` 是 repo 裡照上游原樣的 `LICENSE`（合併上游時跟著上游）。
+- 設定：`{"file": "LICENSE", "name": "拾音 Shiyin", "license": "MIT", "url": "https://github.com/juinwei7/Shiyin"}`。`file` 是 repo 裡照上游 5.5.0 原樣的 `LICENSE`。
 - `brand.py apply` 在品牌替換**之後**插入，所以裡面的專案名稱和著作權人不會被換掉：
   - `ThirdPartyLicenses.txt`：清單（第一個 `- ` 開頭的行）前面加一項 `- 拾音 Shiyin (MIT) https://github.com/juinwei7/Shiyin`；第一個 `====` 分隔區塊前面加一節，標題 `拾音 Shiyin: LICENSE`（跟其他套件的寫法一樣），內容是 `LICENSE` 原文。
   - 三份 `Credits.html`：`<pre>` 裡同樣的位置插入同樣的內容（HTML 跳脫，跟上游產生 Credits 的寫法一樣用 `html.escape`）。
@@ -1197,7 +1198,7 @@ CREATE TABLE ma_retranscribe_suggestion (   -- 對不上的舊名字建議，等
 ### F13.5 README
 
 - `README.md`、`.github/README.md` 改寫成會議助手的：簡介（MIT 授權的拾音 fork）、fork 加的功能、怎麼用、系統需求、安裝（EdenQ/Shiyin 的 Releases、自簽、仍要打開）、從原始碼建置（clone EdenQ/Shiyin）、資料與隱私（沒有匿名使用統計）、開發（docs/fork）、使用的開源專案、授權（MIT，附上游 repo 連結）。
-- 兩份是上游的檔（不在接點檢查範圍）；合併上游時一律取 fork 的版本，上游 README 新增的功能說明要不要寫進來另外判斷（`docs/fork/upstream-sync.md`）。
+- 兩份是上游的檔（不在接點檢查範圍）；fork 不再合併上游（DF35），README 只照 fork 自己的功能改。
 
 ### F13.5a `brand.py compare` 與拿掉型的 phrase（REV-F13 P2-3）
 
@@ -1633,7 +1634,7 @@ CREATE TABLE ma_retranscribe_suggestion (   -- 對不上的舊名字建議，等
       - 為什麼用說明比對、不在 migration 判斷合併的形狀：升級時要能確認「快照裡有一位、現在沒有，他的句子都變成另一位的」得在補值時多存一個欄位或一張表（新的 migration），而使用者的資料庫多半已經跑過補值；說明是上游合併時寫進去的、跟著同一筆 `speaker_undo`，再加上快照名字的條件，誤判只會發生在改句子的說明剛好長得像合併、又剛好用了兩位說話者的名字，上游沒有這種說明。
     - 不看合併時實際有沒有刪到樣本、全域開關：需求把這句綁在「合併的復原」上；上游合併一定刪來源說話者在這場的聲紋，目標的舊樣本也可能在重學或 AND = 0 時換掉。要精確知道「有沒有刪到」得在合併交易多記一筆，對一句提示來說不值得，而且一律提醒不會誤導（最多是沒有東西不會回來）。
     - 附表不存在或 SHA 不合（異常，見上面）時不知道是不是合併，照上游不加。
-    - 做法（不加接點，仍 99/100）：既有接點 `ForkSpeakerUndo.finish` 確定是合併時，用 `afterNextTransaction` 在**這筆交易提交之後**才把（會議、`speaker_undo.label`）記成待換的提示；回滾時清掉，不留待換（REV-S9FIX P3-1）。`ForkStartup.install` 用 Observation 看 `AppModel.noticeMessage` 和 `selection`（回呼弱引用 model），任何一個變了就在鎖內**取出並清掉**待換（一次復原只用一次）：提示是 nil、切到別場、跟上游那句「已復原：<說明>」（同一個翻譯鍵、同一個說明）對不上，都只清不換；對得上才換成加長版。換了之後提示照上游重新顯示 3 秒。
+    - 做法（不加接點，當時是 99/100）：既有接點 `ForkSpeakerUndo.finish` 確定是合併時，用 `afterNextTransaction` 在**這筆交易提交之後**才把（會議、`speaker_undo.label`）記成待換的提示；回滾時清掉，不留待換（REV-S9FIX P3-1）。`ForkStartup.install` 用 Observation 看 `AppModel.noticeMessage` 和 `selection`（回呼弱引用 model），任何一個變了就在鎖內**取出並清掉**待換（一次復原只用一次）：提示是 nil、切到別場、跟上游那句「已復原：<說明>」（同一個翻譯鍵、同一個說明）對不上，都只清不換；對得上才換成加長版。換了之後提示照上游重新顯示 3 秒。
 - 結果是 0 的說話者，刪他在這場的聲紋（不變量）。
 
 **還原編輯前**（R81.3）：
@@ -1794,7 +1795,7 @@ ALTER TABLE ma_retranscribe_suggestion ADD COLUMN sid TEXT;   -- 這一筆建議
   - 編輯快照的建議沒有 `declined` → false；
   - 舊 pending 照 §F16.5 清。
 
-### F16.8 接點（目前 78/100）
+### F16.8 接點（實作時；當時上限 100）
 
 每行行尾標 `// MA-FORK(F16)`。實作時在 `docs/fork/manifest.json` 登記 F16 功能（接點、表、`forkSchemaObjects`、測試、依賴的上游符號），F12 的舊接點照標 F12，更新兩者的交互引用。「改」是把上游既有的一行換掉，也算一行。
 
@@ -2323,7 +2324,7 @@ requirements F20。上游 5.7.0、5.7.1（AGPL）也修了這個問題；fork �
   - 其他情形：呼叫原本的 `play`。不在主執行緒上的呼叫（app 裡沒有）照原樣播，不跨執行緒讀錄音狀態。
   - 作用範圍：換的是本程序 `NSSound` 的 instance selector，所以**本程序裡所有經過 `NSSound.play` 的聲音**（包括 AppKit、SwiftUI 內部若用 `NSSound` 播的）在主執行緒上、錄音中都不播；別的程序的聲音不受影響。只在主執行緒上判斷。產品程式碼裡呼叫 `play` 的只有上表的三處（`bookmarkFromHotKey` 的 Tink、`micFromHotKey` 的 Pop、`screenCaptured` 的 Pop）；之後有新的提示音也會自動在錄音中靜音。
 - **錯誤提示音（`NSBeep`）：** C 函式，換不掉。它只出現在 ⌃⌥⌘M 的處理裡，所以 `ForkQuietRecording.install` 在上游設好 `GlobalHotKey.shared.onMic` 之後（`ForkStartup.install` 排在它後面）包一層：錄音中、只有一個音源（`!recorder.canPauseMic`，上游會 `NSSound.beep()` 然後不做事）時直接不做事；其他情形呼叫上游的 `micFromHotKey()`（裡面的 Pop 由上面的 `play` 處理）。
-- **為什麼不改呼叫點：** 4 個呼叫點散在 `AppModel`、`Screens` 兩個上游檔，逐一改要 4 個接點，現在 99/100。用 `Notifier.post` 既有的接點加上啟動工作，就不用新增接點；上游 5.5.1 以後是 AGPL、fork 不跟，這幾個呼叫點不會再變。
+- **為什麼不改呼叫點：** 4 個呼叫點散在 `AppModel`、`Screens` 兩個上游檔，逐一改要 4 個接點，當時是 99/100（上限 100；2026-12-22 起取消，DF35）。用 `Notifier.post` 既有的接點加上啟動工作，就不用新增接點；上游 5.5.1 以後是 AGPL、fork 不跟，這幾個呼叫點不會再變。
 - **系統設定：** 使用者在系統設定把通知的聲音關掉時照系統；fork 只在錄音中拿掉聲音，不會讓本來沒聲音的通知出聲。
 - **DEBUG（驗證用，`Fork/Quiet/QuietDebug.swift`，指令 `maquiet`）：**
   - 試跑模式（啟動參數 `-maDebugDrySounds YES`，或 `maquiet dry on`）：`play` 和錯誤提示音都只記下「要播」，**不真的出聲**；
@@ -2710,7 +2711,7 @@ requirements F25（tasks MS1）。上游 v6.0.0 有類似的設定，上游 5.5.
 
 ## F-UP. fork 對上游設計的補充（引用上游節號）
 
-上游文件不改，fork 的補充都寫在這裡。合併上游時看這張表，確認上游那一節的寫法沒有讓補充失效。
+上游文件不改（凍結在 5.5.0，DF35），fork 的補充都寫在這裡。fork 不再合併上游；改到下表列的上游那一節的行為時，同時更新這裡的補充。
 
 | 上游 | fork 的補充 |
 |---|---|
