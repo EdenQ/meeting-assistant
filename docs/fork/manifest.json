@@ -35,7 +35,7 @@
         "topiccollapse"
       ]
     },
-    "hookRule": "上游檔加的每一行同一行有 MA-FORK(F#)；改掉、拿掉上游的行要在同一處換成接點（fork design §F0.3）；不設行數上限（DF35）",
+    "hookRule": "上游檔加的每一行同一行有 MA-FORK(F#)；拿掉、換掉的每一行（旁邊有接點也一樣）登記在 features.F#.removed.lines，整個刪掉的檔登記在 removed.files，用 --register-removal 登記、--write 不會動（fork design §F0.3、DF36）；不設行數上限（DF35）",
     "forkSchemaObjects": {
       "_comment": "golden-compare.py 從 db/schema.sql 排除的 fork 物件（精確名稱，fork design §F16.7）；fork 的 migration 新增表、索引、觸發器時一起登記",
       "tables": [
@@ -370,6 +370,55 @@
           "speaker_tags",
           "name_source"
         ]
+      },
+      "removed": {
+        "lines": [
+          {
+            "file": "Sources/Shiyin/Services/JobRunner.swift",
+            "base": "583-583",
+            "first": "if let speaker = old.first(where: { $0.idx == o }), speaker.nameSource != \"default\" {"
+          },
+          {
+            "file": "Sources/Shiyin/Services/JobRunner.swift",
+            "base": "629-629",
+            "first": "let named = Dictionary(old.filter { $0.nameSource != \"default\" }.map { ($0.idx, $0) }, uniquingKeysWith: { a, _ in a })"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "1463-1463",
+            "first": "private func speakerEditProblem(_ id: Int64, transcript: Bool = false) -> String? {"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "2306-2306",
+            "first": "screens: try db.screens(meetingId), folderName: folderName(meeting.folderId))"
+          },
+          {
+            "file": "Sources/Shiyin/Store/Voiceprints.swift",
+            "base": "143-143",
+            "first": "if learn { try Self.storeVoiceprint(db, meetingId: meetingId, idx: idx, personId: personId) }"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
+            "base": "175-175",
+            "first": "if detail.speakerSources[idx] == \"voiceprint\" {"
+          },
+          {
+            "file": "Sources/Shiyin/Views/RecordingView.swift",
+            "base": "342-351",
+            "first": "HStack(alignment: .firstTextBaseline, spacing: 12) {"
+          },
+          {
+            "file": "Sources/Shiyin/Views/TranscriptTab.swift",
+            "base": "871-871",
+            "first": "if automatic {"
+          },
+          {
+            "file": "Sources/Shiyin/Views/TranscriptTab.swift",
+            "base": "890-890",
+            "first": "if automatic, let onReject {"
+          }
+        ]
       }
     },
     "F4": {
@@ -480,6 +529,30 @@
           "topic band",
           "topic chips",
           "notes list"
+        ]
+      },
+      "removed": {
+        "lines": [
+          {
+            "file": "Sources/Shiyin/Views/NotesTabs.swift",
+            "base": "131-140",
+            "first": "// 內容撐滿、「？」和時間點靠右成一欄（design §101.1、R127.2）；卡片裡一條一條分得開，不放圓點"
+          },
+          {
+            "file": "Sources/Shiyin/Views/NotesTabs.swift",
+            "base": "289-343",
+            "first": "ReadingColumn {"
+          },
+          {
+            "file": "Sources/Shiyin/Views/PlayerBar.swift",
+            "base": "11-13",
+            "first": "let topics = detail.notes.map {"
+          },
+          {
+            "file": "Sources/Shiyin/Views/PlayerBar.swift",
+            "base": "31-31",
+            "first": "card: topicCardInfo, onSeek: { seconds in player.seek(to: seconds, play: true) })"
+          }
         ]
       }
     },
@@ -620,6 +693,65 @@
           "meeting assistant",
           "brand",
           "mabrand"
+        ]
+      },
+      "removed": {
+        "lines": [
+          {
+            "file": "Sources/Shiyin/Services/ReleaseNotes.swift",
+            "base": "24-26",
+            "first": "let picked = english"
+          },
+          {
+            "file": "Sources/Shiyin/Services/Reminders.swift",
+            "base": "91-91",
+            "first": "static var listTitle: String { MeetingLanguage.ui(zh: \"拾音\", en: \"Shiyin\") }"
+          },
+          {
+            "file": "Sources/Shiyin/Services/Reminders.swift",
+            "base": "115-115",
+            "first": "if let calendar = store.calendars(for: .reminder).first(where: { [\"拾音\", \"Shiyin\"].contains($0.title) }) {  // l10n-skip：列表的名稱"
+          },
+          {
+            "file": "Sources/Shiyin/Views/IslandView.swift",
+            "base": "239-239",
+            "first": "IslandButton(title: String(localized: \"打開拾音\"), symbol: \"macwindow\", iconOnly: iconOnly.contains(.open)) {"
+          },
+          {
+            "file": "scripts/build-app.sh",
+            "base": "14-14",
+            "first": "APP=\"$SCRATCH/app/Shiyin.app\""
+          },
+          {
+            "file": "scripts/build-app.sh",
+            "base": "135-137",
+            "first": "rm -rf \"$HOME/Applications/Shiyin.app\""
+          },
+          {
+            "file": "scripts/dev/make-update-fixtures.sh",
+            "base": "2-2",
+            "first": "# 驗證 app 內更新用（tasks T-F6）：用 build/Shiyin.app（先跑 scripts/build-app.sh）做出測試用的更新檔。"
+          },
+          {
+            "file": "scripts/dev/make-update-fixtures.sh",
+            "base": "11-11",
+            "first": "SRC=\"$HOME/Library/Caches/ShiyinBuild/app/Shiyin.app\""
+          },
+          {
+            "file": "scripts/make-dmg.sh",
+            "base": "19-19",
+            "first": "ditto \"$SCRATCH/app/Shiyin.app\" \"$STAGE/Shiyin.app\"   # Finder 會依在地化設定顯示成「拾音」"
+          },
+          {
+            "file": "scripts/make-dmg.sh",
+            "base": "23-25",
+            "first": "swift scripts/html-to-pdf.swift scripts/install-guide.html \"$STAGE/安裝說明.pdf\""
+          },
+          {
+            "file": "scripts/make-dmg.sh",
+            "base": "30-30",
+            "first": "hdiutil create -volname \"Shiyin ${VERSION}\" -srcfolder \"$STAGE\" -fs HFS+ -format UDZO -ov \"$DMG\" >/dev/null && break"
+          }
         ]
       }
     },
@@ -857,7 +989,16 @@
       "checks": [
         "python3 scripts/fork/f11-island-check.py <SHIYIN_HOME> <shiyinctl> --out <資料夾>",
         "scripts/fork/check.sh --only 15"
-      ]
+      ],
+      "removed": {
+        "lines": [
+          {
+            "file": "Sources/Shiyin/App/RecordingIsland.swift",
+            "base": "122-122",
+            "first": "guard let panel, let screen = NSScreen.main ?? NSScreen.screens.first else { return }"
+          }
+        ]
+      }
     },
     "F12": {
       "title": "說話者聲紋：分數顯示、改名防呆、人物頁管理單份聲紋",
@@ -944,7 +1085,16 @@
       "checks": [
         "python3 scripts/fork/f12-voiceprint-check.py <SHIYIN_HOME> <shiyinctl> --out <資料夾>",
         "scripts/fork/check.sh --only 16"
-      ]
+      ],
+      "removed": {
+        "lines": [
+          {
+            "file": "Sources/Shiyin/Store/AppDatabase.swift",
+            "base": "890-890",
+            "first": "let named = Dictionary(uniqueKeysWithValues: existing.filter { !Self.isDefaultSpeakerName($0.name) }.map { ($0.idx, $0) })"
+          }
+        ]
+      }
     },
     "F13": {
       "title": "拿掉原作者相關資訊",
@@ -1028,7 +1178,16 @@
         "python3 scripts/fork/brand-test.py",
         "python3 scripts/fork/hotkey-id-check.py",
         "scripts/fork/check.sh --only 7"
-      ]
+      ],
+      "removed": {
+        "lines": [
+          {
+            "file": "Sources/Shiyin/IO/ShareMailText.swift",
+            "base": "21-21",
+            "first": "+ \"\\n\\n\" + String(localized: \"還沒有拾音：\\(website)\")"
+          }
+        ]
+      }
     },
     "F16": {
       "title": "聲紋學習照使用者的選擇：不學不被自動流程改回、全域關閉不存、合併／復原／重建保留選擇",
@@ -1189,7 +1348,66 @@
         "python3 scripts/fork/f16-scope-check.py [--rev <修正前的版本>]",
         "python3 scripts/fork/f16-voice-learn-check-test.py",
         "python3 scripts/fork/f16-undo-notice-probe.py [--scratch-path <swift build 的暫存>]"
-      ]
+      ],
+      "removed": {
+        "lines": [
+          {
+            "file": "Sources/Shiyin/Services/JobRunner.swift",
+            "base": "549-549",
+            "first": "let task = Task { try await Diarizer.diarize(samples: samples, minSpeakers: minSpeakers, onProgress: report) }"
+          },
+          {
+            "file": "Sources/Shiyin/Services/JobRunner.swift",
+            "base": "567-567",
+            "first": "let old = try db.speakers(job.meetingId)"
+          },
+          {
+            "file": "Sources/Shiyin/Services/JobRunner.swift",
+            "base": "596-600",
+            "first": "let declined = Set(old.filter { !$0.learnVoice }.map { $0.name.lowercased() })"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "1509-1511",
+            "first": "if AppSettings.voiceprints, source == \"manual\" || source == \"suggestion\" {"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "1874-1874",
+            "first": "try db.learnVoiceprint(id, idx: idx, name: name, source: source, learn: learnVoice ?? (detail?.speakerVoice[idx]?.learn ?? true))"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "1925-1925",
+            "first": "renameSpeaker(idx, to: name, learnVoice: true)   // 待確認回答的照舊會學（R130.3）"
+          },
+          {
+            "file": "Sources/Shiyin/Store/Voiceprints.swift",
+            "base": "150-155",
+            "first": "let idxs = try Int.fetchAll(db, sql: \"SELECT idx FROM speakers WHERE meeting_id = ? AND person_id = ?\", arguments: [meetingId, personId])"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
+            "base": "224-224",
+            "first": "speakerLearn = detail.speakerVoice[idx]?.learn ?? true"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
+            "base": "235-235",
+            "first": "model.renameSpeaker(idx, to: name, learnVoice: learn)"
+          },
+          {
+            "file": "Sources/Shiyin/Views/TranscriptTab.swift",
+            "base": "544-544",
+            "first": "renameLearn = detail.speakerVoice[idx]?.learn ?? true"
+          },
+          {
+            "file": "Sources/Shiyin/Views/TranscriptTab.swift",
+            "base": "572-572",
+            "first": "model.renameSpeaker(idx, to: renameText, learnVoice: detail.speakerVoice[idx]?.learnable == true ? renameLearn : nil)"
+          }
+        ]
+      }
     },
     "F17": {
       "title": "匯入的防護（A1 封包匯入失敗不刪錄音資料夾、A2 外面來的時間不讓 app 當掉；IG2 一般錄音匯入、壓縮的同名檔）",
@@ -1278,7 +1496,56 @@
         "scripts/fork/check.sh --only 12,19",
         "python3 scripts/fork/f17-ig2-check.py <SHIYIN_HOME> <shiyinctl> --out <資料夾> --control",
         "scripts/fork/check.sh --only 25"
-      ]
+      ],
+      "removed": {
+        "lines": [
+          {
+            "file": "Sources/Shiyin/IO/Package.swift",
+            "base": "170-170",
+            "first": "try FileManager.default.copyItem(at: dir.appendingPathComponent(audioName), to: meeting.audioURL)"
+          },
+          {
+            "file": "Sources/Shiyin/IO/Package.swift",
+            "base": "174-174",
+            "first": "Segment(meetingId: id, seq: i, start: s.start, end: s.end, text: s.text, lowConfidence: s.lowConfidence,"
+          },
+          {
+            "file": "Sources/Shiyin/IO/Package.swift",
+            "base": "197-197",
+            "first": "try? FileManager.default.removeItem(at: meeting.audioURL)"
+          },
+          {
+            "file": "Sources/Shiyin/IO/Package.swift",
+            "base": "260-260",
+            "first": "return parts.compactMap { $0 }.reduce(0) { $0 * 60 + $1 }"
+          },
+          {
+            "file": "Sources/Shiyin/Model/MeetingNotes.swift",
+            "base": "390-390",
+            "first": "return Double(parts.compactMap { $0 }.reduce(0) { $0 * 60 + $1 })"
+          },
+          {
+            "file": "Sources/Shiyin/Model/MeetingNotes.swift",
+            "base": "412-412",
+            "first": "let ms = Int((max(0, seconds) * 1000).rounded())"
+          },
+          {
+            "file": "Sources/Shiyin/Services/Importer.swift",
+            "base": "109-109",
+            "first": "try FileManager.default.copyItem(at: url, to: meeting.audioURL)"
+          },
+          {
+            "file": "Sources/Shiyin/Services/Importer.swift",
+            "base": "120-120",
+            "first": "try? FileManager.default.removeItem(at: meeting.audioURL)"
+          },
+          {
+            "file": "Sources/Shiyin/Services/JobRunner.swift",
+            "base": "763-763",
+            "first": "let output = Paths.audioDir.appendingPathComponent(\"\\(job.meetingId).m4a\")"
+          }
+        ]
+      }
     },
     "F18": {
       "title": "多聲道麥克風正確降成單聲道（3 聲道以上把有聲音的聲道平均，1、2 聲道照舊）",
@@ -1431,7 +1698,16 @@
       "checks": [
         "python3 scripts/fork/f21-review-queue-check.py <SHIYIN_HOME> <shiyinctl> --out <資料夾> --control",
         "scripts/fork/check.sh --only 5,12,17,23"
-      ]
+      ],
+      "removed": {
+        "lines": [
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "146-146",
+            "first": "let asked = Set(payload.answers.map(\\.question))"
+          }
+        ]
+      }
     },
     "F22": {
       "title": "電腦沒在播聲音時不誤報重新連接（電腦聲音的擷取還沒收過資料不算中斷；收過後中斷照上游；別的程式在播放 10 秒以上才算）",
@@ -1467,7 +1743,16 @@
       "checks": [
         "python3 scripts/fork/f22-tap-idle-check.py <SHIYIN_HOME> <shiyinctl> --out <資料夾> --control",
         "scripts/fork/check.sh --only 5,7,11,12,24"
-      ]
+      ],
+      "removed": {
+        "lines": [
+          {
+            "file": "Sources/Shiyin/Capture/Recorder.swift",
+            "base": "933-933",
+            "first": "if writer.secondsSinceSamples(channel) > 3 {"
+          }
+        ]
+      }
     },
     "F23": {
       "title": "短句再確認加最低相似度（上游 R34 只看差距 0.15；最像的那一位也要 ≥ 0.3 才改）",
@@ -1500,7 +1785,16 @@
       "checks": [
         "python3 scripts/fork/f23-recheck-floor-check.py --out <資料夾> --control",
         "scripts/fork/check.sh --only 1,2,26,I1"
-      ]
+      ],
+      "removed": {
+        "lines": [
+          {
+            "file": "Sources/Shiyin/Transcribe/SpeakerRecheck.swift",
+            "base": "74-74",
+            "first": "score - own >= margin else { continue }"
+          }
+        ]
+      }
     },
     "F24": {
       "title": "只有輸出變了時麥克風的重開加退避（上游只有輸出變了的重開不算次數、固定 0.3 秒；60 秒內前 3 次照舊，之後等 1、2 秒並合併，上限 2 秒）",
@@ -1545,7 +1839,21 @@
       "checks": [
         "python3 scripts/fork/f24-output-restart-check.py <SHIYIN_HOME> <shiyinctl> --out <資料夾> --control",
         "scripts/fork/check.sh --only 1,7,11,24,27,I1,12"
-      ]
+      ],
+      "removed": {
+        "lines": [
+          {
+            "file": "Sources/Shiyin/Capture/AudioSources.swift",
+            "base": "120-121",
+            "first": "var deviceUID: String"
+          },
+          {
+            "file": "Sources/Shiyin/Capture/AudioSources.swift",
+            "base": "345-346",
+            "first": "var deviceUID = \"\""
+          }
+        ]
+      }
     },
     "F25": {
       "title": "開始錄音時先暫停麥克風（設定 maStartMicPaused，預設關；雙音源時麥克風從 0 秒起暫停、mic_pauses 從 0 開始；只錄一個音源不套用）",
