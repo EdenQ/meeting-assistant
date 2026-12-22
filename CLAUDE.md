@@ -11,10 +11,10 @@
 | `docs/fork/requirements.md` | fork 的需求 F#.#（F1 名稱、F2 說話者標記、F3 靜音、F4 條列頁、F7 品牌；新功能從 F9 編號） |
 | `docs/fork/design.md` | fork 的設計 §F#、決策 DF#、開發規則 §F0、資料庫規則 §F-DB、對上游設計的補充 §F-UP |
 | `docs/fork/tasks.md` | fork 還沒完成的任務、上游任務在 fork 的實測狀態 |
-| `docs/fork/upstream-sync.md` | 版本號規則（DF6）、合併上游的流程、refs 命名空間、新舊 SHA 對照 |
+| `docs/fork/upstream-sync.md` | 版本號規則（DF6）、上游的授權沿革、本機留著的上游 ref |
 | `docs/fork/manifest.json` | 給機器讀的：每個 fork 功能的檔、接點、設定鍵、DEBUG 指令、migration、資料表 |
 
-- **上游的 `docs/requirements.md`、`design.md`、`tasks.md` 照上游原樣，fork 不改**（合併時直接用上游的版本）。fork 的需求、設計、任務、對上游的補充都寫在 `docs/fork/`，引用上游的編號（R#、§數字、D#）。
+- **上游的 `docs/requirements.md`、`design.md`、`tasks.md` 照上游原樣，fork 不改**（2026-12-22 起凍結，描述上游 5.5.0；見下面「不再合併上游」）。fork 的需求、設計、任務、對上游的補充都寫在 `docs/fork/`，引用上游的編號（R#、§數字、D#）。
 
 ### 品牌（fork design §F7）
 
@@ -29,8 +29,14 @@
 
 ### 版本號、發布（DF6）
 
-- build 號從 31 起單調遞增。合併上游 X.Y.Z 的那一版是 X.Y.(Z+1)（比目前小時取 fork 的 patch + 1），fork 自己的發布只加 patch。
-- Release 說明照下面「發布新版的說明文字」，標題寫「會議助手 X.Y.Z」，第一行後面加「- 基於上游 拾音 X.Y.Z」（英文「- Based on upstream Shiyin X.Y.Z」）；這行只留在 GitHub Release，`make-dmg.sh` 產生 `shiyin-update.json` 時拿掉（app 內更新說明看不到，F13.3）。合併上游的流程見 `docs/fork/upstream-sync.md`（避免 cherry-pick）。
+- build 號從 31 起單調遞增，fork 的發布只加 patch。
+- Release 說明照下面「發布新版的說明文字」，標題寫「會議助手 X.Y.Z」，不寫是上游的哪一版（2026-12-22 起，F26.4）。
+
+### 不再合併上游（fork requirements F26、design DF35，2026-12-22）
+
+- 上游 5.5.1 起是 AGPL：fork 的程式停在上游 5.5.0（MIT），**不 merge、不 cherry-pick、不讀上游 5.5.1 以後的程式**。追上游只看 Release 說明和 issue 的描述，使用者挑中的照新功能的流程自己寫。
+- 上游的 `docs/requirements.md`、`design.md`、`tasks.md` 凍結，描述的是 5.5.0，不再更新；fork 的改變照舊寫在 `docs/fork/`。
+- 接點不設行數上限；照舊同一行標 `MA-FORK(F#)`、登記在 manifest（`isolation-check.py` 跟 `refs/upstream-tags/v5.5.0` 比）。
 
 ## 上游拾音的說明（開發與驗證）
 
@@ -84,9 +90,6 @@ scripts/dev/l10n.py apply <翻譯.json>   # 寫入英文翻譯：{"中文鍵": "
 scripts/make-signing-cert.sh     # 建立自簽憑證；加 --trust 信任它（要使用者輸入登入密碼）
 scripts/export-signing-cert.sh --to-github <owner/repo>   # 把自簽憑證設成 GitHub Actions 的 secrets（私鑰會離開電腦，要使用者同意）
 # CI：.github/workflows/release.yml，推 v* tag 就建置並發布 Release；手動執行只產出 artifact
-node site/build.mjs              # 產生官網到 site/dist（讀 GitHub Releases，不用裝套件）；node site/serve.mjs 本機預覽 http://localhost:4321/
-site/make-images.sh              # docs/images 的截圖或圖示換過後跑：產生官網用的 AVIF、favicon、分享預覽圖，連同 site/public 一起 commit
-# 官網 CI：.github/workflows/site.yml，推到 main 改到 site/ 或 docs/images/、發布新版之後，部署到 Cloudflare Pages（fork 停用：job 的 if 只在上游 repo 成立，F13.4）
 swiftc scripts/dev/shiyinctl.swift -o ~/Library/Caches/ShiyinBuild/shiyinctl
 ~/Library/Caches/ShiyinBuild/shiyinctl state /tmp/s.json      # 讀狀態；其他指令見 Sources/Shiyin/Debug/DebugControl.swift
 open -g "build/Meeting Assistant.app"
@@ -118,7 +121,7 @@ sqlite3 ~/Library/Application\ Support/Shiyin/shiyin.sqlite # 看資料
 - 有中文的 `.ps1` 存成有 BOM 的 UTF-8：Windows 內建的 PowerShell 5.1 會把沒有 BOM 的檔案當成 Big5，整個腳本解析失敗。
 - PowerShell 傳給外部程式的 `-D名稱=$變數`、`--名稱=$變數` 要整串加雙引號（`"-DFOO=$x"`）：「-」開頭的參數裡的變數不會展開，程式拿到的是 `$x` 這串字（2026-10-22 CI 建 whisper 時，x64 因此去找 Vulkan）。
 - 測安裝檔（design-windows §14）：`pack.ps1` 打包、`Setup.exe --silent` 安裝、`%LOCALAPPDATA%\ShiyinApp\Update.exe --uninstall --silent` 移除；移除後等 20 秒再重裝（Velopack 會延後刪安裝資料夾，會把剛裝好的刪掉）。測 app 內更新用 `pack.ps1 -UpdateTest`（§14.2）。安裝版跟 DEBUG 版共用通知的 AppUserModelID，移除安裝版會把通知中心裡 DEBUG 版的通知一起清掉。
-- 官網的 Windows 版截圖：docs/website.md §16.4（虛擬機調成 150%、示範資料 `C:\ShiyinDemo`、`C:\ShiyinDemoEN`、`scripts/windows/vm/ps` 的 snapwin、clickname、dpi、display、setnotes），截完改回 100%、1024×768。截圖程式要宣告支援高 DPI，不然座標會被換算；PowerShell 的變數不分大小寫（`$h` 會蓋掉 `$H`）。
+- 虛擬機上的截圖程式要宣告支援高 DPI，不然座標會被換算；PowerShell 的變數不分大小寫（`$h` 會蓋掉 `$H`）。
 - Windows 的 release 用 `win-vX.Y.Z` tag，一律不設成 latest（Mac 的更新網址用 latest；design-windows §14.3）。
 - .NET 10 SDK 裝在 `~/.dotnet`（使用者的資料夾，沒有加進 PATH）。在 `windows/` 下跑：`~/.dotnet/dotnet test --project tests/Shiyin.Tests`（標準答案、資料庫、整理工具，Mac 上就能跑；建置輸出在 `~/Library/Caches/ShiyinBuild-win`）。
 - 重新產生標準答案：建 Mac 的 DEBUG 版，用暫存的 `SHIYIN_HOME` 啟動（`open -g -n --env SHIYIN_HOME=… … --args -ApplePersistenceIgnoreState YES -llmProvider none`），`shiyinctl dump-golden "$PWD/shared/golden/fixtures.json" <資料夾>`，等 `<資料夾>/result.json` 出現（`"ok": true`），刪掉 result.json 後換掉 `shared/golden/expected/`。跑兩次比對要完全相同。
@@ -140,7 +143,7 @@ sqlite3 ~/Library/Application\ Support/Shiyin/shiyin.sqlite # 看資料
 
 ## 發布新版的說明文字
 
-官網的版本說明直接讀 GitHub Release（`docs/website.md` §7），格式不對時官網建置失敗、不會更新。fork 沒有官網（官網 workflow 停用，F13.4），不用拿 fork 的說明試建置。tag 的說明文字（`git tag -a vX.Y.Z -F 說明.txt`，會變成 Release 的內容）一律寫成：
+fork 沒有官網（F26.5）。tag 的說明文字（`git tag -a vX.Y.Z -F 說明.txt`，會變成 Release 的內容）一律寫成：
 
 ```
 拾音 3.3.0：日文會議、自動偵測會議語言
@@ -152,7 +155,7 @@ Shiyin 3.3.0: Japanese meetings and automatic language detection
 - What users will notice, in the app's own words
 ```
 
-中文一段、空一行、英文一段；標題的版本號要跟 tag 一致，「：副標」可以省略。發布前可以先用 `node site/build.mjs --releases <檔案>` 拿一份跟 GitHub API 同樣格式的 JSON 試建置。
+中文一段、空一行、英文一段；標題的版本號要跟 tag 一致，「：副標」可以省略。
 
 ## 驗證時要注意
 
@@ -198,7 +201,7 @@ Shiyin 3.3.0: Japanese meetings and automatic language detection
 - 要按真的畫面上的按鈕時用 `scripts/dev/axpress.swift`（`axpress <pid> list|press <role> <name> [第幾個]|focus|setvalue|insert <role> <placeholder 或現值> <第幾個> [文字]`，直接對 pid 走 AX API，只碰標題是示範會議的視窗）。改 SwiftUI 的 TextField 要用 `insert`（給焦點後設 AXSelectedText，會換掉整個欄位的字、綁定會更新）；`setvalue` 設 AXValue 綁定不會動。不要用 CGEvent 送文字：會經過使用者的輸入法，跳出候選字視窗。按下 `Menu` 之後開著的選單掛在 app 的 AXMenu 底下，`list`／`press AXMenuItem <名稱>` 也看得到、按得到（選單會出現在使用者畫面上，按完用 Escape 關）。**不要用 System Events 的 `whose unix id`**：使用者自己的拾音也叫 Shiyin，兩個同名的 process 會抓錯（2026-10-23 抓到使用者正在看的會議）。程式內的 `shiyinctl press` 看不到 SwiftUI 內容列裡的按鈕（時間點、待確認的標記），只有系統的 AX 看得到。視窗要在目前的桌面：`summon` 後依 pid 啟用（`NSRunningApplication(processIdentifier:).activate`）讓它到最前面，`screencapture -l` 的視窗編號要重新找（選單列的 1728×33 不是主視窗）。**不要用 `open <DEBUG 的 app 路徑>` 拉到前面**：DEBUG 版剛好不在時（2026-10-29 summon 遇到 preview 視窗當掉，已修），`open` 會開出一份沒有 `SHIYIN_HOME`、沒有測試參數的新 DEBUG 版，直接用使用者正式的資料（design §37.4）。
 - 視窗所在的桌面不是目前的桌面、又叫不過來時（使用者在全螢幕的 app，`summon` 也搬不過去；2026-11-06 使用者在全螢幕的 cmux），用 `shiyinctl clickat <x> <y> [視窗 id]` 在視窗裡點一下（點，左上原點、含標題列，座標從 `screencapture -l` 的圖量，Retina 除以 2）：直接交給 `NSWindow.sendEvent`，走正常的點擊判斷，不碰使用者的滑鼠。從外面 `CGEvent.postToPid` 送給別的桌面的視窗沒有作用。
 - 用 AX 操作的小技巧：設定頁要捲動時，設垂直捲軸的 `AXValue`（0～1）；選單的「設定⋯」用的是 ⋯（U+22EF）；只想按某個視窗裡的按鈕時，從那個視窗（`AXWindows` 裡標題相符的）往下找，不然會按到別的視窗裡同名的按鈕。
-- 官網截圖（website.md §16.4）：Mac 用 `shiyinctl windowsize 960 672` 調視窗、`screencapture -l` 在別的桌面也截得到；Windows 在虛擬機 150%、深色，點過時間點要再點一次分頁讓提示框消失。
+- 固定視窗大小截圖：`shiyinctl windowsize <寬> <高>` 調主視窗的內容區，`screencapture -l` 在別的桌面也截得到。
 - 設定頁、引導在背景打不開又不想搶前景時，用 `shiyinctl preview <settings [分頁編號]|onboarding [步驟]> [front]` 開在桌面層（被所有視窗蓋住；設定的分頁 0 整理工具、1 錄音與轉錄、2 說話者與詞彙、3 進階；引導的步驟 0～2），再 `screencapture -l` 截。桌面層的視窗 AX 看不到，要按裡面的按鈕就加 `front`（一般視窗層，會出現在使用者畫面上），用 `AXPRESS_TITLE=onboarding-preview axpress …`。設定頁打開時可能把欄位寫回共用設定，測完 `defaults read` 比對。
 - 會議頁（4.1，design §33）只有三個分頁 summary（紀錄）、transcript、ask：`shiyinctl tab review`、`tab topics`、`tab notes` 是別名（review 切到紀錄並展開頂部的待確認條，notes 切到逐字稿並展開「我的筆記」）；state 的 `reviewExpanded`、`userNotesExpanded` 看展開狀態。紀錄分頁的 `snapshot` 畫得出來（ReadingColumn 在 snapshot 模式不用 ScrollView），待確認條的按鈕 AX 名稱是「待確認 N 題」。
 - 企業伺服器（design §36，伺服器是另外的私人專案）：DEBUG 版用 `shiyinctl enterprise login <網址> <信箱> <輸出.json>`（伺服器開發用的登入，不經過瀏覽器）、`enterprise logout|expire|local <會議 id>`，`state` 的 `enterprise`；伺服器在本機用開發用的設定跑，DEBUG 版連 `http://127.0.0.1:<埠>`。登入會寫進共用設定的 `enterpriseServerURL`、`enterpriseServerAccount`，測完 `defaults delete`；用啟動參數帶 `-transcriptionEngine server -llmProvider enterprise` 測，測前存一份 `defaults read`、測完 diff（登出曾經把使用者的 `llmProvider` 刪掉）。
