@@ -93,8 +93,8 @@ item() {
   t0=$(date +%s)
   "$fn" >> "$LOG" 2>&1; code=$?
   if [ -n "$DBG_PID" ] && ! owned_pid "$DBG_PID" "$TEST_APP"; then   # 沒有人叫它結束，自己不見了（fork design §F30.4）
-    echo "DEBUG 版當掉了：pid $DBG_PID 不在了（當機報告在 ~/Library/Logs/DiagnosticReports）" >> "$LOG"
-    CRASHED="DEBUG 版當掉了（pid ${DBG_PID}）"; DBG_PID=""
+    echo "DEBUG 版意外結束或無法確認身分：pid ${DBG_PID}（當掉的話，報告在 ~/Library/Logs/DiagnosticReports）" >> "$LOG"
+    CRASHED="DEBUG 版意外結束或無法確認身分（pid ${DBG_PID}）"; DBG_PID=""
   fi
   [ -z "$CRASHED" ] || { NOTE="$CRASHED${NOTE:+；$NOTE}"; CRASHED=""; code=1; }
   case $code in 0) status=PASS;; 3) status=SKIP;; 4) status=需人工;; *) status=FAIL;; esac
@@ -269,10 +269,10 @@ start_debug() {   # start_debug <AppleLanguages 的語言：zh-Hant、en>（只�
 stop_debug() {   # kill，不用 quit：正常結束會把視窗位置寫進共用設定
   [ -n "$DBG_PID" ] || return 0
   # 送訊號前核對 pid 還是這次的 app（pid 可能已經結束、被別的程序重用）
-  # 還沒叫它結束就不在了＝當掉：回報失敗，不能當成「已經結束」（fork design §F30.4）
+  # 還沒叫它結束就不在了，或 ps 讀不到：回報失敗，不能當成「已經結束」（fork design §F30.4）
   if ! owned_pid "$DBG_PID" "$TEST_APP"; then
-    echo "DEBUG 版當掉了：pid $DBG_PID 已經不是這次的 DEBUG 版，不送訊號（當機報告在 ~/Library/Logs/DiagnosticReports）"
-    CRASHED="DEBUG 版當掉了（pid ${DBG_PID}）"; DBG_PID=""; return 1
+    echo "DEBUG 版意外結束或無法確認身分：pid $DBG_PID 不是這次的 DEBUG 版，不送訊號（當掉的話，報告在 ~/Library/Logs/DiagnosticReports）"
+    CRASHED="DEBUG 版意外結束或無法確認身分（pid ${DBG_PID}）"; DBG_PID=""; return 1
   fi
   kill -TERM "$DBG_PID" 2>/dev/null
   for _ in $(seq 1 20); do owned_pid "$DBG_PID" "$TEST_APP" || break; sleep 0.5; done
@@ -410,10 +410,10 @@ i_f21() {   # F21 待確認連續回答（fork design §F21.3）：假整理工�
   run python3 "$f21" "$HOME_DIR" "$CTL" --out "$OUT/f21" --phase crash-prepare || return 1
   for phase in crash-control crash-fix crash-idem; do
     if [ "$phase" = crash-control ]; then DBG_EXTRA="-maReviewQueueStartupOff YES"; else DBG_EXTRA=""; fi
-    KEEP_HOME=1 start_debug zh-Hant || { DBG_EXTRA=""; NOTE="重開 DEBUG 版開不起來（$phase）"; return 1; }
+    KEEP_HOME=1 start_debug zh-Hant || { DBG_EXTRA=""; NOTE="重開 DEBUG 版開不起來（${phase}）"; return 1; }
     DBG_EXTRA=""
     run python3 "$f21" "$HOME_DIR" "$CTL" --out "$OUT/f21" --phase "$phase" || c=1
-    stop_debug || { NOTE="DEBUG 版結束不了（$phase）"; return 1; }
+    stop_debug || { NOTE="DEBUG 版結束不了（${phase}）"; return 1; }
   done
   EVID="logs/23.log、f21/"; return $c
 }
@@ -453,19 +453,20 @@ i_f27() {   # F27 使用統計拿掉了（fork design §F27.6）：建置結果�
   stop_debug || { NOTE="DEBUG 版結束不了"; return 1; }
   return $c
 }
-i_f30() {   # F30 說話者辨識的模型（fork design §F30.5）：離線；假的 Hugging Face 伺服器，下載中轉錄、缺檔重試、連不上網路各開一次 DEBUG 版
+i_f30() {   # F30 說話者辨識的模型（fork design §F30.5）：離線；假的 Hugging Face 伺服器，下載中轉錄、缺檔重試、連不上網路、換檔途中被關掉、重開各開一次 DEBUG 版
   local s="$ROOT/scripts/fork/f30-diarizer-models-check.py" models="$CACHE/diarizer-models" home="$RUN/home-zh-Hant" port phase c=0
   EVID="logs/30.log、f30/"
   run python3 "$s" fetch --cache "$models" || { NOTE="拿不到測試用的模型（第一次跑要網路）"; return 1; }
-  run python3 "$s" offline --out "$OUT/f30" --control || c=1
+  run python3 "$s" offline --out "$OUT/f30" --cache "$models" --control || c=1
   port="$(python3 "$s" port)" || return 1
   stop_debug || { NOTE="前一個 DEBUG 版結束不了"; return 1; }
-  for phase in race stuck offline; do
-    if [ "$phase" != race ]; then run python3 "$s" seed "$home" "$phase" --out "$OUT/f30" || return 1; fi
+  for phase in race stuck offline interrupt resume; do
+    if [ "$phase" != race ] && [ "$phase" != resume ]; then run python3 "$s" seed "$home" "$phase" --out "$OUT/f30" || return 1; fi
     KEEP_HOME="$([ "$phase" = race ] || echo 1)" DBG_EXTRA="$(python3 "$s" launch-args)" DBG_ENV="REGISTRY_URL=http://127.0.0.1:$port" start_debug zh-Hant \
-      || { NOTE="DEBUG 版開不起來（$phase）"; return 1; }
+      || { NOTE="DEBUG 版開不起來（${phase}）"; return 1; }
     run python3 "$s" "${phase/offline/offline-app}" "$HOME_DIR" "$CTL" --out "$OUT/f30" --cache "$models" --port "$port" --pid "$DBG_PID" || c=1
-    stop_debug || { NOTE="DEBUG 版結束不了（$phase）"; return 1; }
+    if [ "$phase" = interrupt ] && ! owned_pid "$DBG_PID" "$TEST_APP"; then DBG_PID=""; fi   # 腳本自己結束它的
+    stop_debug || { NOTE="DEBUG 版結束不了（${phase}）"; return 1; }
   done
   return $c
 }
@@ -584,7 +585,7 @@ if want 5 || want 6 || want 7 || want 9 || want 10 || want 14 || want 15 || want
     item 27 "F24 只有輸出變了時麥克風的重開（偶爾照舊、一直變時合併稍等、上限 2 秒）" i_f24
     item 28 "F25 開始錄音時先暫停麥克風（雙聲道從 0 秒是 0、mic_pauses 從 0、關著與只錄麥克風照舊）" i_f25
     item 29 "F27 使用統計拿掉了（建置結果、舊的檔案不動、錄音後不產生）" i_f27
-    item 30 "F30 說話者辨識的模型（下載中轉錄不當機、缺檔只補那一個、連不上時明確失敗）" i_f30
+    item 30 "F30 說話者辨識的模型（下載中轉錄不當機、缺檔和壞檔只換那一個、換不成不會少檔、連不上時明確失敗）" i_f30
   else
     cat "$OUT/logs/debug-start.log"
     for id in 5 6 7 18 20 9 10 14 S 16 15 17 19 21 22 23 24 25 27 28 29 30; do item "$id" "DEBUG 版的項目" i_session_fail; done

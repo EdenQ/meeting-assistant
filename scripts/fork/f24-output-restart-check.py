@@ -451,7 +451,7 @@ def wait(pred, timeout=30):
     end = time.monotonic() + timeout
     while time.monotonic() < end:
         if crashed():   # 不等到逾時：後面的每一條都會因此不符，看不出原因
-            check('DEBUG 版還開著', False, f'DEBUG 版當掉了（pid {args.pid} 不在了）')
+            check('DEBUG 版還開著', False, f'DEBUG 版意外結束或無法確認身分（pid {args.pid}）')
             sys.exit(1)
         try:
             if pred():

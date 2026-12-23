@@ -1,25 +1,31 @@
 #!/usr/bin/env python3
-"""說話者辨識的模型：還在下載時轉錄不當機、缺檔只補那一個（requirements F30、fork design §F30.5）。check.sh #30 依序跑：
+"""說話者辨識的模型：還在下載時轉錄不當機、缺檔和壞掉的只換那一個、換不成不會少檔（requirements F30、fork design §F30.5）。check.sh #30 依序跑：
 
   fetch   --cache <資料夾>            測試用的模型：第一次從 Hugging Face 下載（約 36 MB）、逐檔核對大小和雜湊，之後重複用
-  offline --out                       不開 app：swiftc 編 ForkSingleFlight.swift、ForkModelBundle.swift；--control 加失效對照
+  offline --out --cache               不開 app：swiftc 編 ForkSingleFlight.swift、ForkModelBundle.swift，核對雜湊表；--control 加失效對照
   launch-args                         開 DEBUG 版要多加的參數：不開首次使用的引導（它一打開就自己下載模型，時間不固定）
   port                                印一個沒人用的埠；DEBUG 版用 REGISTRY_URL=http://127.0.0.1:<埠> 啟動，伺服器由下面各段自己開關
   race    <SHIYIN_HOME> <shiyinctl>   下載停在一半時錄音、轉錄、取消、重試；放行後完成，每個檔只下載一次
-  seed    <SHIYIN_HOME> stuck|offline app 關著時弄成缺檔（stuck 另外把轉錄的工作改成「意外結束 2 次」的失敗）
+  seed    <SHIYIN_HOME> stuck|offline|interrupt  app 關著時弄成缺檔、壞檔（stuck 另外把轉錄的工作改成「意外結束 2 次」的失敗）
   stuck   <SHIYIN_HOME> <shiyinctl>   按重試：轉錄完成、只補缺的那一個
   offline-app <SHIYIN_HOME> <shiyinctl>  連不上時重新辨識說話者明確失敗、不當機；連得上後再試成功
+  interrupt <SHIYIN_HOME> <shiyinctl>  換壞掉的模型、下載停住時直接結束 app（這支自己送 SIGKILL）：原本的檔還在
+  resume  <SHIYIN_HOME> <shiyinctl>   重開後原本的檔還在；換版本時下載失敗、換不上、下載的內容不對，都一個檔沒少；model.mil 是亂碼時不當掉、換好
 
 app 內的幾段都要 --cache --port --pid --out。race 加 --expect-crash 是負對照（對修正前的版本，會讓 DEBUG 版當掉，check.sh 不跑）。
 exit 0 通過、1 不符、2 沒辦法跑。
 """
 import argparse
+import base64
 import hashlib
 import json
 import os
+import re
 import shutil
+import signal
 import socket
 import sqlite3
+import struct
 import subprocess
 import sys
 import threading
@@ -34,10 +40,15 @@ REVISION = 'df2625ac79a7ac6b65ad868fee6d80f320da4232'   # FluidAudio 0.17.7 的 
 # 說話者辨識 4 個、短句再確認 1 個；pyannote_segmentation 只有修正前的版本會要
 BUNDLES = ('Segmentation', 'FBank', 'Embedding', 'PldaRho', 'wespeaker_v2', 'pyannote_segmentation')
 USED = BUNDLES[:5]
+FILES = ('analytics/coremldata.bin', 'coremldata.bin', 'model.mil', 'weights/weight.bin')   # 載入要用到的
 FOLDER = 'models/fluidaudio/speaker-diarization'
+MARKER = '.fluidaudio-revision'
+BAD_CORE, BAD_MIL, BAD_MIL2 = 'Embedding.mlmodelc/coremldata.bin', 'Embedding.mlmodelc/model.mil', 'wespeaker_v2.mlmodelc/model.mil'
 HOLD_DIARIZER, HOLD_RECHECK = 'Embedding.mlmodelc/model.mil', 'wespeaker_v2.mlmodelc/model.mil'
-MESSAGE = '說話者辨識的模型下載不了'
+MESSAGE, INCOMPLETE = '說話者辨識的模型下載不了', '說話者辨識的模型下載後還是不完整'
+GONE = 'DEBUG 版意外結束或無法確認身分'
 PLDA, BROKEN = 'plda-parameters.json', '{"broken": true}'   # 檔案在、不是空的，內容讀不起來
+EXTRA = {'config.json', 'provenance.json', 'xvector-transform.json'}   # 下載器附帶抓的小檔，app 不用、不搬到原處（§F30.2）
 SPEECH = 'Good morning everyone. Let us start with the schedule for next week, and then we can talk about the budget.'
 failed = []
 
@@ -109,6 +120,7 @@ class Hub:
         self.files = cache / REVISION / 'files'
         self.items = wanted(json.loads((cache / REVISION / 'tree.json').read_text()))
         self.port, self.holds, self.asked, self.other = port, {}, [], []
+        self.missing, self.junk = set(), set()   # 清單照給，檔案給 404（missing 是 None 時全部）；大小一樣的亂碼
         hub = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -139,7 +151,10 @@ class Hub:
                 hub.asked.append(name)
                 if name in hub.holds:
                     hub.holds[name].wait(180)
-                self.send((hub.files / name).read_bytes(), 'application/octet-stream')
+                if hub.missing is None or name in hub.missing:
+                    return self.send(b'not found', 'text/plain', 404)
+                data = (hub.files / name).read_bytes()
+                self.send(b'\1' * len(data) if name in hub.junk else data, 'application/octet-stream')
 
         self.handler = Handler
         self.server = None
@@ -186,8 +201,22 @@ final class Counter: @unchecked Sendable {
 func until(_ what: () -> Bool) async { for _ in 0..<500 where !what() { try? await Task.sleep(nanoseconds: 10_000_000) } }
 @main struct Main {
     static func main() async {
-        let disabled = CommandLine.arguments.contains("--disabled"), dir = URL(fileURLWithPath: CommandLine.arguments[1])
+        let args = CommandLine.arguments, disabled = args.contains("--disabled")
         var out: [String: Any] = [:]
+        if args[1] == "files" || args[1] == "replace" {
+            let table = try! JSONDecoder().decode([String: String].self, from: Data(contentsOf: URL(fileURLWithPath: args[2])))
+            let bundle = ForkModelBundle(sha256: table), folder = URL(fileURLWithPath: args[3])
+            let names = Set(table.keys.map { $0.split(separator: "/")[0] }.map(String.init)).sorted()
+            if args[1] == "replace" { out = await replace(bundle, names, folder, source: URL(fileURLWithPath: args[4]), what: args[5], old: args.contains("--old")) }
+            else { out = ["files": names.filter { bundle.hasFiles($0, in: folder) }, "intact": names.filter { bundle.isIntact($0, in: folder) }] }
+            print(String(decoding: try! JSONSerialization.data(withJSONObject: out, options: .sortedKeys), as: UTF8.self))
+            return
+        }
+        if args[1] == "psi" {
+            for path in args[2...] { out[URL(fileURLWithPath: path).lastPathComponent] = (try? Plda.pldaPsi(in: URL(fileURLWithPath: path)))?.count ?? -1 }
+            print(String(decoding: try! JSONSerialization.data(withJSONObject: out, options: .sortedKeys), as: UTF8.self))
+            return
+        }
         do {   // 同時 20 個
             let flight = ForkSingleFlight<Int>(), made = Counter()
             flight.disabled = disabled
@@ -251,58 +280,200 @@ func until(_ what: () -> Bool) async { for _ in 0..<500 where !what() { try? awa
                 }
                 out["stress"] = results
             }
-            let names = ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).sorted()
-            out["incomplete"] = ForkModelBundle.incomplete(names + ["gone.mlmodelc", "gone.json"], in: dir)
-            out["removed"] = (try? ForkModelBundle.removeIncomplete(names, in: dir)) ?? ["error"]
-            out["left"] = ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).sorted()
         }
         print(String(decoding: try! JSONSerialization.data(withJSONObject: out, options: .sortedKeys), as: UTF8.self))
     }
 }
+
+/// 換檔：download 照 FluidAudio 跳過已經有的檔；what 決定在哪一步出事
+func replace(_ bundle: ForkModelBundle, _ names: [String], _ folder: URL, source: URL, what: String, old: Bool) async -> [String: Any] {
+    let fm = FileManager.default, home = folder.deletingLastPathComponent(), staging = home.appendingPathComponent("new")
+    let bad = names.filter { !bundle.isIntact($0, in: folder) }
+    let fetched = Counter()
+    func fetch(_ target: URL) throws {
+        for (n, path) in bundle.sha256.keys.sorted().enumerated() {
+            if n == 3, what == "readonly" { try fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path) }
+            if n == 6, what == "kill-download" { kill(getpid(), SIGKILL) }
+            if n == 6, what == "download" || what == "revision" { throw Bad() }
+            let to = target.appendingPathComponent(path)
+            if fm.fileExists(atPath: to.path) { continue }
+            fetched.add()
+            try fm.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
+            if what == "content" { try Data("junk".utf8).write(to: to) } else { try fm.copyItem(at: source.appendingPathComponent(path), to: to) }
+        }
+    }
+    func load(_ name: String, _ from: URL) throws {   // 像 CoreML：內容不對就丟錯誤
+        let files = bundle.sha256.keys.filter { $0 == name || $0.hasPrefix(name + "/") }
+        guard files.allSatisfy({ (try? String(contentsOf: from.appendingPathComponent($0), encoding: .utf8))?.hasPrefix("good") == true }) else { throw Bad() }
+        if what == "load" { throw Bad() }
+        if what == "kill-load" { kill(getpid(), SIGKILL) }
+    }
+    if what == "kill-swap" {   // 第一個換上之後馬上結束
+        let first = folder.appendingPathComponent(bad[0])
+        Thread.detachNewThread { while (try? String(contentsOf: first, encoding: .utf8))?.hasPrefix("good") != true {}; kill(getpid(), SIGKILL) }
+    }
+    do {
+        if old {   // b138adab：版本不符先清空；讀不起來的先移到開機會清的 tmp/，下載不了再放回去
+            if what == "revision" { try fm.removeItem(at: folder); try fetch(folder) }
+            for name in bad {
+                do { try load(name, folder) } catch {
+                    let temp = home.appendingPathComponent("tmp/\(UUID().uuidString)")
+                    try fm.createDirectory(at: temp, withIntermediateDirectories: true)
+                    defer { try? fm.removeItem(at: temp) }
+                    try fm.moveItem(at: folder.appendingPathComponent(name), to: temp.appendingPathComponent(name))
+                    do { try fetch(folder) } catch {
+                        try? fm.removeItem(at: folder.appendingPathComponent(name))
+                        try fm.moveItem(at: temp.appendingPathComponent(name), to: folder.appendingPathComponent(name))
+                        throw error
+                    }
+                    try load(name, folder)
+                }
+            }
+        } else {
+            try await bundle.replace(bad, keeping: names.filter { !bad.contains($0) }, in: folder, staging: staging,
+                                     download: { try fetch($0.appendingPathComponent(folder.lastPathComponent)) }, load: load)
+        }
+        return ["ok": true, "fetched": fetched.value]
+    } catch { return ["ok": false, "fetched": fetched.value, "error": "\(error)"] }
+}
+"""PSI"""
 '''
 
 
-def offline(out, control):
+# ---------------- 離線：換檔 ----------------
+
+def tree(folder):
+    return {str(p.relative_to(folder)): p.read_text() for p in sorted(folder.rglob('*')) if p.is_file()} if folder.exists() else {}
+
+
+def swap_checks(exe, work, control):
+    """各種出事的時機：原本的檔都還在；接著照常再做一次會成功、不留暫存"""
+    names = ['a.mlmodelc', 'b.mlmodelc', 'c.json', 'd.mlmodelc']
+    paths = [f'{n}/{f}' for n in names if n.endswith('.mlmodelc') for f in FILES] + ['c.json']
+
+    def run(home, what, *a):
+        p = subprocess.run([str(exe), 'replace', str(home / 'table.json'), str(home / 'models'), str(home / 'source'), what, *a],
+                           capture_output=True, text=True, timeout=60)
+        (home / 'models').chmod(0o755)
+        shutil.rmtree(home / 'tmp', ignore_errors=True)   # 下次開 app 會清
+        return json.loads(p.stdout) if p.returncode == 0 else {'killed': -p.returncode}
+
+    def setup(name, paths, bad):
+        home = work / name
+        shutil.rmtree(home, ignore_errors=True)
+        for root in ('source', 'models'):
+            for p in paths:
+                f = home / root / p
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_text(('old ' if root == 'models' and p.split('/')[0] in bad else 'good ') + p)
+        (home / 'table.json').write_text(json.dumps({p: sha256(home / 'source' / p) for p in paths}))
+        return home
+
+    def once(what, old=False):
+        """(原件還在, 說明)"""
+        bad = names if what == 'revision' else ['b.mlmodelc', 'c.json']
+        home = setup(f'{what}{"-old" if old else ""}', paths, bad)
+        if what == 'leftover':   # 上次留下的暫存：內容不對的；原處是好的、但只下載到一半的
+            for left in ('c.json', 'a.mlmodelc/model.mil'):
+                (home / 'new/models' / left).parent.mkdir(parents=True, exist_ok=True)
+                (home / 'new/models' / left).write_text('junk')
+        before, inode = tree(home / 'models'), (home / 'models/a.mlmodelc/model.mil').stat().st_ino
+        r = run(home, what, *(['--old'] if old else []))
+        kept = tree(home / 'models') == before
+        if what == 'leftover':
+            return r.get('ok') and r['fetched'] == 5 and tree(home / 'models') == tree(home / 'source') and not (home / 'new').exists(), str(r)
+        if old:
+            return kept, str(r)
+        failed_ = r.get('killed') == 9 if what.startswith('kill') else r.get('ok') is False
+        resume = (home / 'new').exists() == (what in ('kill-download', 'kill-load', 'download', 'revision'))
+        again = run(home, 'ok')
+        fine = again.get('ok') and tree(home / 'models') == tree(home / 'source') and not (home / 'new').exists()
+        same = what == 'revision' or (home / 'models/a.mlmodelc/model.mil').stat().st_ino == inode
+        return kept and failed_ and resume and fine and same, f'{r}；原件還在 {kept}、暫存 {resume}、再做一次 {again}、好的沒動 {same}'
+
+    cases = {'kill-download': '下載中 app 被關掉', 'kill-load': '驗證新檔時 app 被關掉', 'readonly': '換上（舊做法：放回）失敗', 'download': '下載失敗',
+             'content': '下載的內容不對', 'load': '新的檔載入失敗', 'revision': '換版本，清單拿到、檔案下載失敗'}
+    for what, title in cases.items():
+        ok, detail = once(what)
+        check(f'離線換檔：{title}，原本的檔都在、再試成功', ok, detail)
+    ok, detail = once('leftover')
+    check('離線換檔：上次留下的暫存內容不對，不會用上，好的也不重新下載', ok, detail)
+    if control:
+        for what, title in cases.items():
+            if what != 'download':   # 舊做法這一種本來就會放回去
+                ok, detail = once(what, old=True)
+                check(f'離線換檔的負對照：舊做法遇到「{title}」會少檔（判成不符）', not ok, detail)
+    many = [f'{n:03}.json' for n in range(400)]
+    for _ in range(5):   # 換到一半：結束的時機不固定，沒打中就再來
+        home = setup('kill-swap', many, many)
+        run(home, 'kill-swap')
+        now = tree(home / 'models')
+        new = sum(v.startswith('good') for v in now.values())
+        if 0 < new < len(many):
+            break
+    whole = sorted(now) == many and all(v in (f'good {k}', f'old {k}') for k, v in now.items())
+    again = run(home, 'ok')
+    check('離線換檔：換到一半 app 被關掉，每一個不是舊的就是新的，再做一次補完', 0 < new < len(many) and whole and again.get('ok')
+          and tree(home / 'models') == tree(home / 'source') and not (home / 'new').exists(), f'{len(many)} 個換了 {new} 個；{again}')
+
+
+def table_of(text):
+    return dict(re.findall(r'"([^"]+)": "([0-9a-f]{64})"', text))
+
+
+def offline(out, cache, control):
     work = out / 'offline'
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
-    (work / 'main.swift').write_text(HARNESS)
-    (work / 'main.swift').rename(work / 'Harness.swift')   # 有 @main 不能叫 main.swift
     source = ROOT / 'Sources/Shiyin/Fork/Transcribe'
-    exe = work / 'harness'
-    r = subprocess.run(['swiftc', '-swift-version', '5', '-D', 'DEBUG', '-parse-as-library', '-o', str(exe), str(work / 'Harness.swift'),
-                        str(source / 'ForkSingleFlight.swift'), str(source / 'ForkModelBundle.swift')], capture_output=True, text=True)
-    if r.returncode:
-        stop('離線的小程式編不起來：' + r.stderr[-1500:])
+    text = (source / 'ForkDiarizerModels.swift').read_text()
+    psi = re.search(r'    private static func pldaPsi\(in .*?\n    }\n', text, re.S)   # 這個檔要 FluidAudio 才編得起來，只取這一個函式
+    guard = '        guard psi.count == 128, psi.allSatisfy(\\.isFinite) else { throw CocoaError(.fileReadCorruptFile) }\n'
+    if not psi or guard not in psi.group(0):
+        stop('ForkDiarizerModels.swift 裡找不到 pldaPsi，或它的檢查改了')
+    harness = HARNESS.replace('"""PSI"""', 'enum Plda {\n    enum Names { static let pldaParameters = "%s" }\n%s}' % (PLDA, psi.group(0).replace('private ', '')))
+    sources = [str(source / 'ForkSingleFlight.swift'), str(source / 'ForkModelBundle.swift')]
+    builds = {}   # 同時編：正常的、失效對照（psi 不檢查）
+    for name, code in {'harness': harness, **({'nopsi': harness.replace(guard, '')} if control else {})}.items():
+        (work / name).mkdir()
+        (work / name / 'Harness.swift').write_text(code)   # 有 @main，不能叫 main.swift
+        builds[name] = subprocess.Popen(['swiftc', '-swift-version', '5', '-D', 'DEBUG', '-parse-as-library', '-o', str(work / name / 'run'),
+                                         str(work / name / 'Harness.swift'), *sources], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    for name, b in builds.items():
+        log = b.communicate()[0]
+        if b.returncode:
+            stop(f'離線的小程式編不起來（{name}）：{log[-1500:]}')
+    exe = work / 'harness/run'
     models = work / 'models'
 
-    def bundle(name, skip=(), empty=(), extra=()):
-        for f in ('analytics/coremldata.bin', 'weights/weight.bin', 'coremldata.bin', 'metadata.json', 'model.mil', *extra):
-            if f in skip:
-                continue
+    def bundle(name, skip=(), **contents):
+        for f in (*FILES, 'metadata.json'):
             p = models / name / f
             p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_bytes(b'' if f in empty else b'x')
+            if f not in skip:
+                p.write_text(contents.get(f.split('/')[-1].split('.')[0], 'x'))
     bundle('good.mlmodelc')
-    bundle('good-no-metadata.mlmodelc', skip=['metadata.json', 'analytics/coremldata.bin'])
-    bundle('bad-model.mlmodelc', skip=['model.mil'])
-    bundle('bad-weights.mlmodelc', skip=['weights/weight.bin'])
-    bundle('bad-core.mlmodelc', skip=['coremldata.bin'])
-    bundle('bad-empty.mlmodelc', empty=['model.mil'])
-    bundle('bad-partial.mlmodelc', extra=['weights/weight.bin.partial'])
-    (models / 'good.json').write_text('{}')
-    (models / 'bad.json').write_text('')
-    bad = ['bad-core.mlmodelc', 'bad-empty.mlmodelc', 'bad-model.mlmodelc', 'bad-partial.mlmodelc', 'bad-weights.mlmodelc', 'bad.json']
+    bundle('good-no-metadata.mlmodelc', skip=['metadata.json'])
+    (models / 'good.json').write_text('x')
+    missing = {f'bad-{n}.mlmodelc': f for n, f in enumerate(FILES)}
+    for name, f in missing.items():
+        bundle(name, skip=[f])
+    bundle('bad-empty.mlmodelc', model='')
+    bundle('bad-content.mlmodelc', model='y')
+    (models / 'bad-content.json').write_text('y')
+    items = [*missing, 'good.mlmodelc', 'good-no-metadata.mlmodelc', 'bad-empty.mlmodelc', 'bad-content.mlmodelc']
+    x = hashlib.sha256(b'x').hexdigest()
+    (work / 'table.json').write_text(json.dumps({**{f'{n}/{f}': x for n in items for f in FILES}, 'good.json': x, 'bad-content.json': x, 'gone.json': x}))
 
     def run(*a):
-        p = subprocess.run([str(exe), str(models), *a], capture_output=True, text=True, timeout=60)
+        p = subprocess.run([str(exe), *map(str, a)], capture_output=True, text=True, timeout=60)
         if p.returncode:
             stop(f'離線的小程式結束不正常（exit {p.returncode}）：{p.stderr[-500:]}', 1)
         return json.loads(p.stdout)
 
     def once(d):
         return d['together'] == {'made': 1, 'values': 1, 'again': 1}
-    d = run()
+    d = run('flight')
     (out / 'offline.json').write_text(json.dumps(d, indent=1))
     check('離線：同時 20 個只做一次，做好之後直接給', once(d), str(d['together']))
     c = d['cancelOne']
@@ -311,11 +482,35 @@ def offline(out, control):
     check('離線：呼叫之前就取消，丟取消、不卡住', d['cancelledBefore'] == {'cancelled': True, 'waiting': 0}, str(d['cancelledBefore']))
     check('離線：失敗時在等的人都收到，再試一次成功', d['failure'] == {'errors': 5, 'retry': 2, 'made': 2}, str(d['failure']))
     check('離線：取消和完成同時發生 300 次，每個人都有結果', d['stress'] == 1200, str(d['stress']))
-    check('離線：各種缺檔都認得', d['incomplete'] == bad + ['gone.mlmodelc', 'gone.json'], str(d['incomplete']))
-    check('離線：只刪缺檔的，完整的留著', d['removed'] == bad and d['left'] == ['good-no-metadata.mlmodelc', 'good.json', 'good.mlmodelc'],
-          f'留著 {d["left"]}')
+    d = run('files', work / 'table.json', models)
+    good = ['good-no-metadata.mlmodelc', 'good.json', 'good.mlmodelc']
+    check('離線：各種缺檔、空檔、內容不對都認得', d['intact'] == good, f'內容對的 {d["intact"]}')
+    check('離線：設定頁用的只看檔案在不在', d['files'] == sorted([*good, 'bad-content.json', 'bad-content.mlmodelc']), str(d['files']))
+    # 雜湊表：要剛好是載入用到的檔，跟核對過的測試模型一樣
+    files = cache / REVISION / 'files'
+    real = {f'{b}.mlmodelc/{f}': sha256(files / f'{b}.mlmodelc' / f) for b in USED for f in FILES} | {PLDA: sha256(files / PLDA)}
+    table = table_of(text)
+    check('離線：程式裡的雜湊表跟這一版的模型一樣', table == real, f'{len(table)} 個檔；不同 {sorted(set(table.items()) ^ set(real.items()))[:4]}')
     if control:
-        d = run('--disabled')
+        line = next(l for l in text.splitlines(True) if BAD_MIL in l)
+        check('離線的負對照：雜湊表少一行、錯一個字都判成不符', table_of(text.replace(line, '')) != real != table_of(text.replace(real[PLDA], real[PLDA][::-1])))
+    # PLDA 的 psi
+    def plda(name, values):
+        (work / 'psi' / name).mkdir(parents=True)
+        (work / 'psi' / name / PLDA).write_text(json.dumps({'tensors': {} if values is None else {
+            'psi': {'data_base64': base64.b64encode(struct.pack(f'<{len(values)}f', *values)).decode()}}}))
+    for name, values in {'ok': [1.0] * 128, 'short': [1.0] * 127, 'nan': [1.0] * 127 + [float('nan')], 'inf': [float('inf')] + [1.0] * 127, 'none': None}.items():
+        plda(name, values)
+    cases = [work / 'psi' / n for n in ('ok', 'short', 'nan', 'inf', 'none')]
+    d = run('psi', files, *cases)
+    want = {'files': 128, 'ok': 128, 'short': -1, 'nan': -1, 'inf': -1, 'none': -1}
+    check('離線：PLDA 的 psi 要 128 個有限的數', d == want, str(d))
+    if control:
+        d = json.loads(subprocess.run([str(work / 'nopsi/run'), 'psi', str(files), *map(str, cases)], capture_output=True, text=True, timeout=60).stdout)
+        check('離線的負對照：拿掉檢查就收下 127 個、NaN、無限大', d != want and d['short'] == 127 and d['nan'] == d['inf'] == 128, str(d))
+    swap_checks(exe, work / 'swap', control)
+    if control:
+        d = run('flight', '--disabled')
         check('離線的失效對照：每次各自準備時做 20 次以上（第一條判成不符）', not once(d) and d['together']['made'] >= 20, str(d['together']))
 
 
@@ -325,7 +520,7 @@ class App:
     def __init__(self, a):
         self.home, self.ctl_path, self.pid, self.out = a.paths[0], a.paths[1], a.pid, a.out
         self.hub = Hub(a.cache, a.port)
-        self.folder = self.home / FOLDER
+        self.folder, self.staging = self.home / FOLDER, self.home / (FOLDER + '-new')
 
     def ctl(self, *a):
         subprocess.run([str(self.ctl_path), *map(str, a)], check=True, stdout=subprocess.DEVNULL)
@@ -335,13 +530,13 @@ class App:
         return exe.endswith('/Contents/MacOS/Shiyin')
 
     def wait(self, what, ok, timeout=60, crash_ok=False):
-        """等到 ok() 成立；DEBUG 版當掉就馬上停下來，不等到逾時"""
+        """等到 ok() 成立；DEBUG 版不見就馬上停下來，不等到逾時"""
         end = time.monotonic() + timeout
         while time.monotonic() < end:
             if not self.alive():
                 if crash_ok:
                     return False
-                stop(f'等「{what}」時 DEBUG 版當掉了（pid {self.pid} 不在了）', 1)
+                stop(f'等「{what}」時 {GONE}（pid {self.pid}）', 1)
             try:
                 if ok():
                     return True
@@ -431,6 +626,10 @@ def snapshot(folder):
     return out
 
 
+def damage(path):
+    path.write_bytes(b'\1' * path.stat().st_size)
+
+
 def complete(app):
     """app 用到的模型都在、跟來源一模一樣"""
     return [i['path'] for i in app.hub.items if (i['path'] == PLDA or i['path'].split('.mlmodelc/')[0] in USED)
@@ -451,8 +650,11 @@ def race(app, expect_crash):
     if not check(f'背景下載停在 {first}（其他檔都有，模型還不能用）', app.wait('下載停住', lambda: first in hub.asked, 40), f'要了 {hub.asked[-3:]}、其他 {hub.other[:3]}、{app.diarizer()}'):
         return
     name = first.split('/')[0]
-    on_disk = [(app.folder / name / f).is_file() for f in ('coremldata.bin', 'weights/weight.bin', 'model.mil')]
+    place = app.folder if expect_crash else app.staging / app.folder.name
+    on_disk = [(place / name / f).is_file() for f in ('coremldata.bin', 'weights/weight.bin', 'model.mil')]
     check('這時的檔案正是修正前會當掉的樣子（有 coremldata.bin、沒有 model.mil）', on_disk == [True, True, False], str(on_disk))
+    if not expect_crash:
+        check('下載到一半的在旁邊，不在模型的資料夾裡', not app.folder.exists())
     meeting = app.record()
     before = app.audio()
     check('錄音存好了', before['seconds'] >= 6, str(before['seconds']) + ' 秒')
@@ -480,9 +682,9 @@ def race(app, expect_crash):
     hub.release(HOLD_RECHECK)
     check('放行後轉錄完成', app.wait('轉錄完成', lambda: app.job(meeting, 'transcribe')['status'] == 'done', 90), str(app.job(meeting, 'transcribe').get('error')))
     check('引導的下載也完成', app.wait('下載完成', lambda: app.diarizer() == 'installed', 30), app.diarizer())
-    twice = sorted({f for f in hub.asked if hub.asked.count(f) > 1})
-    check('每個檔只下載一次', not twice and not hub.other, f'共 {len(hub.asked)} 個；重複 {twice}；其他要求 {hub.other[:3]}')
-    check('模型齊全', not complete(app), str(complete(app)))
+    twice = sorted({f for f in hub.asked if hub.asked.count(f) > 1 and f not in EXTRA})
+    check('每個模型檔只下載一次', not twice and not hub.other, f'共 {len(hub.asked)} 個；重複 {twice}；其他要求 {hub.other[:3]}')
+    check('模型齊全，沒有留下暫存', not complete(app) and not app.staging.exists(), str(complete(app)))
     app.wait('錄音檔壓縮', lambda: app.job(meeting, 'compress')['status'] == 'done', 30)   # 轉錄完 app 會把 WAV 壓成 m4a（上游的功能）
     after = app.audio()
     check('轉錄完錄音檔還在、長度一樣', abs(after['seconds'] - before['seconds']) < 0.3, f'{before["seconds"]} → {after["seconds"]} 秒')
@@ -490,6 +692,10 @@ def race(app, expect_crash):
 
 def seed(home, kind, out):
     folder = home / FOLDER
+    if kind == 'interrupt':
+        damage(folder / BAD_CORE)
+        (out / 'seed-interrupt.json').write_text(json.dumps(snapshot(folder)))
+        return check(f'弄壞 {BAD_CORE}（大小不變）', True)
     target = {'stuck': HOLD_RECHECK, 'offline': HOLD_DIARIZER}[kind]
     (folder / target).unlink()
     if kind == 'stuck':
@@ -506,11 +712,11 @@ def seed(home, kind, out):
 
 def repaired(app, kind, *names):
     rest = json.loads((app.out / f'seed-{kind}.json').read_text())
-    check('缺的檔補回來，模型齊全', not complete(app), str(complete(app)))
+    check('缺的檔補回來，模型齊全，沒有留下暫存', not complete(app) and not app.staging.exists(), str(complete(app)))
     now = app.files()
     changed = [k for k, v in rest.items() if now.get(k) != v]
     check('其他模型的檔都沒被動過（inode、修改時間、內容）', not changed, str(changed[:5]))
-    others = [f for f in app.hub.asked if f.split('/')[0] not in names]
+    others = [f for f in app.hub.asked if f.split('/')[0] not in names and f not in EXTRA]
     check(f'只下載 {"、".join(names)}', app.hub.asked and not others and not app.hub.other, f'{len(app.hub.asked)} 個檔；其他 {others[:5]}')
 
 
@@ -521,8 +727,14 @@ def stuck(app):
     check('缺檔時「說話者辨識模型」顯示還沒下載', app.diarizer() == 'missing', app.diarizer())
     app.ctl('diarizer')
     check('內容壞掉、連不上：下載失敗', app.wait('下載失敗', lambda: app.diarizer().startswith('failed'), 40) and MESSAGE in app.diarizer(), app.diarizer())
-    check('壞掉的那個檔放回原處', (app.folder / PLDA).is_file() and (app.folder / PLDA).read_text() == BROKEN)
+    check('壞掉的那個檔還在原處', (app.folder / PLDA).is_file() and (app.folder / PLDA).read_text() == BROKEN)
+    app.hub.missing = {HOLD_RECHECK}
     app.hub.open()
+    app.ctl('diarizer')
+    check('短句再確認的下載不了：設定頁說下載失敗', app.wait('下載失敗', lambda: app.diarizer().startswith('failed'), 60) and MESSAGE in app.diarizer(), app.diarizer())
+    n = app.hub.asked.count(HOLD_RECHECK)
+    check('按一次「下載」只試一輪', n == 1, f'{HOLD_RECHECK} 要了 {n} 次')
+    app.hub.missing = set()
     old = app.job(meeting, 'transcribe')['id']
     app.retry(meeting)
     check('按重試：轉錄完成', app.wait('重試的轉錄', lambda: app.job(meeting, 'transcribe')['id'] != old
@@ -564,9 +776,89 @@ def offline_app(app):
     check('錄音檔沒有變', app.audio() == before)
 
 
+def interrupt(app):
+    orig = json.loads((app.out / 'seed-interrupt.json').read_text())
+    app.hub.hold(BAD_CORE)
+    app.hub.open()
+    app.ctl('diarizer')
+    check(f'下載停在 {BAD_CORE}', app.wait('下載停住', lambda: BAD_CORE in app.hub.asked, 40))
+    if not app.alive():
+        stop(GONE, 1)
+    os.kill(app.pid, signal.SIGKILL)   # 伺服器還停著：app 沒有機會收拾
+    for _ in range(50):
+        if not app.alive():
+            break
+        time.sleep(0.1)
+    check('app 結束了', not app.alive())
+    now = app.files()
+    check('換到一半被關掉：原本的檔都在原處', now == orig, f'不同 {[k for k in orig if now.get(k) != orig[k]][:5]}')
+
+
+def resume(app):
+    orig, hub = json.loads((app.out / 'seed-interrupt.json').read_text()), app.hub
+    now = app.files()
+    check('重開之後（清過 tmp/）原本的檔都還在', now == orig, f'不同 {[k for k in orig if now.get(k) != orig[k]][:5]}')
+    hub.open()
+
+    def fails(title, message, *broken, marker=REVISION, during=None):
+        """弄壞幾個檔、按下載：要失敗，原處一個檔都沒變"""
+        app.folder.mkdir(parents=True, exist_ok=True)
+        shutil.rmtree(app.staging, ignore_errors=True)   # 每一種都從齊全、沒有暫存的開始：上一種留下的好檔會直接拿來用，就不下載了
+        for i in hub.items:
+            path = app.folder / i['path']
+            if (i['path'] == PLDA or i['path'].split('.mlmodelc/')[0] in USED) and not (path.is_file() and sha256(path) == sha256(hub.files / i['path'])):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(hub.files / i['path'], path)
+        (app.folder / MARKER).write_text(marker + '\n')
+        for name in broken:
+            damage(app.folder / name)
+        before = app.files()
+        hub.asked.clear()
+        app.ctl('diarizer')
+        if during:
+            during()
+        failed_ = app.wait('下載失敗', lambda: app.diarizer().startswith('failed'), 60)
+        check(f'{title}：說失敗', failed_ and message in app.diarizer() and hub.asked, app.diarizer())
+        now = app.files()
+        check(f'{title}：原本的檔一個都沒變', now == before, f'不同 {[k for k in before if now.get(k) != before[k]][:5]}')
+
+    hub.missing = None
+    fails('換版本，清單拿到、檔案下載失敗', MESSAGE, 'FBank.mlmodelc/weights/weight.bin', marker='0' * 40)
+    hub.missing = set()
+    hub.holds[BAD_CORE] = threading.Event()
+
+    def lock():
+        app.wait('下載停住', lambda: BAD_CORE in hub.asked, 40)
+        app.folder.chmod(0o555)
+        hub.release(BAD_CORE)
+    try:
+        fails('換不上（資料夾不能改）', '', BAD_CORE, during=lock)
+    finally:
+        app.folder.chmod(0o755)
+    hub.junk = {BAD_CORE}
+    fails('下載回來大小對、內容不對', INCOMPLETE, BAD_CORE)
+    check('下載的內容不對：不留暫存', not app.staging.exists())
+    hub.junk = set()
+
+    for name in (BAD_MIL, BAD_MIL2):   # 直接交給 CoreML 會讓 app 當掉
+        damage(app.folder / name)
+    names = {BAD_MIL.split('/')[0], BAD_MIL2.split('/')[0]}
+    rest = {k: v for k, v in app.files().items() if k.split('/')[0] not in names | {MARKER}}
+    hub.asked.clear()
+    app.ctl('diarizer')
+    check('兩個 model.mil 都是亂碼：不當掉、換好', app.wait('裝好', lambda: app.diarizer() == 'installed', 60), app.diarizer())
+    now = app.files()
+    check('只換壞的兩個，其他沒動、沒有留下暫存', not complete(app) and not app.staging.exists() and not [k for k, v in rest.items() if now.get(k) != v]
+          and {f.split('/')[0] for f in hub.asked} - EXTRA == names, f'要了 {sorted({f.split("/")[0] for f in hub.asked})}')
+    meeting, before = app.meeting()['id'], app.audio()
+    app.ctl('rediarize', meeting, 'auto')
+    check('換好之後重新辨識說話者成功', app.wait('重新辨識', lambda: app.job(meeting, 'rediarize')['status'] == 'done', 60), str(app.job(meeting, 'rediarize').get('error')))
+    check('錄音檔沒有變', app.audio() == before)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('step', choices=['fetch', 'offline', 'launch-args', 'port', 'race', 'seed', 'stuck', 'offline-app'])
+    ap.add_argument('step', choices=['fetch', 'offline', 'launch-args', 'port', 'race', 'seed', 'stuck', 'offline-app', 'interrupt', 'resume'])
     ap.add_argument('paths', nargs='*', type=Path)
     ap.add_argument('--out', type=Path)
     ap.add_argument('--cache', type=Path)
@@ -581,8 +873,8 @@ def main():
         with socket.socket() as s:
             s.bind(('127.0.0.1', 0))
             return print(s.getsockname()[1])
-    in_app = a.step in ('race', 'stuck', 'offline-app')
-    if (a.step != 'fetch' and not a.out) or (a.step == 'fetch' or in_app) and not a.cache \
+    in_app = a.step in ('race', 'stuck', 'offline-app', 'interrupt', 'resume')
+    if (a.step != 'fetch' and not a.out) or (a.step in ('fetch', 'offline') or in_app) and not a.cache \
             or in_app and not (len(a.paths) == 2 and a.port and a.pid) or a.step == 'seed' and len(a.paths) != 2:
         ap.error(f'{a.step} 的參數不對')
     if a.out:
@@ -590,13 +882,14 @@ def main():
     if a.step == 'fetch':
         fetch(a.cache)
     elif a.step == 'offline':
-        offline(a.out, a.control)
+        offline(a.out, a.cache, a.control)
     elif a.step == 'seed':
         seed(a.paths[0], str(a.paths[1]), a.out)
     else:
         app = App(a)
-        {'race': lambda: race(app, a.expect_crash), 'stuck': lambda: stuck(app), 'offline-app': lambda: offline_app(app)}[a.step]()
-        if not a.expect_crash:
+        {'race': lambda: race(app, a.expect_crash), 'stuck': lambda: stuck(app), 'offline-app': lambda: offline_app(app),
+         'interrupt': lambda: interrupt(app), 'resume': lambda: resume(app)}[a.step]()
+        if not a.expect_crash and a.step != 'interrupt':
             check('最後 app 還在', app.alive())
     sys.exit(1 if failed else 0)
 

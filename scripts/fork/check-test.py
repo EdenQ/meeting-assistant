@@ -510,12 +510,12 @@ class CheckScript(unittest.TestCase):
         return p.returncode, p.stdout + p.stderr
 
     def test_crashed_debug_app_fails_the_item(self):
-        """DEBUG 版自己不見了（fork design §F30.4）：腳本回報通過也要 FAIL、說明寫當掉；還在的照舊；叫它結束時才發現也一樣"""
+        """DEBUG 版自己不見了（fork design §F30.4）：腳本回報通過也要 FAIL、說明寫意外結束或無法確認身分；還在的照舊；叫它結束時才發現也一樣"""
         import re
         text = (ROOT / 'scripts/fork/check.sh').read_text()
         parts = [re.search(rf'^{name}\(\) \{{.*?^\}}$', text, re.M | re.S).group(0) for name in ('item', 'stop_debug')]
-        for body, alive, status, note in (('return 0', 1, 'PASS', ''), ('return 0', 0, 'FAIL', 'DEBUG 版當掉了（pid 123）'),
-                                          ('stop_debug || { NOTE="結束不了"; return 1; }', 0, 'FAIL', 'DEBUG 版當掉了（pid 123）；結束不了')):
+        for body, alive, status, note in (('return 0', 1, 'PASS', ''), ('return 0', 0, 'FAIL', 'DEBUG 版意外結束或無法確認身分（pid 123）'),
+                                          ('stop_debug || { NOTE="結束不了"; return 1; }', 0, 'FAIL', 'DEBUG 版意外結束或無法確認身分（pid 123）；結束不了')):
             with tempfile.TemporaryDirectory() as out:
                 script = '\n'.join(['set -u', f'OUT="{out}"; mkdir -p "$OUT/logs"; ROWS=(); DBG_PID=123; TEST_APP=/x.app; CRASHED=""',
                                     'want() { :; }', f'owned_pid() {{ [ {alive} = 1 ]; }}', 'kill() { echo "不該送訊號"; exit 9; }', *parts,
@@ -523,7 +523,7 @@ class CheckScript(unittest.TestCase):
                 p = subprocess.run(['/bin/bash', '-c', script], capture_output=True, text=True, timeout=20)
             row, pid = p.stdout.strip().splitlines()
             self.assertEqual((row.split('|')[2], row.split('|')[5]), (status, note), p.stdout + p.stderr)
-            self.assertEqual(pid, 'pid=123' if alive else 'pid=', '當掉的 pid 要清掉，下一項不再算一次')
+            self.assertEqual(pid, 'pid=123' if alive else 'pid=', '不在了的 pid 要清掉，下一項不再算一次')
 
     def test_unknown_only_exits_2(self):
         for value in ('999', '', '3,999', 'W'):   # W（上游監看）2026-12-22 拿掉（DF35）

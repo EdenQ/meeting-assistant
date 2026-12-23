@@ -1,35 +1,72 @@
+import CryptoKit
 import Foundation
 
-/// CoreML 模型的檔案齊不齊（fork design §F30.2）。缺 `model.mil` 時 CoreML 不丟錯誤、直接讓 app 當掉，所以載入前一定要先看。
-/// 只用 Foundation，check.sh #30 單獨編譯測試
-enum ForkModelBundle {
-    /// 載入要用到的檔。`metadata.json`、`analytics/` 用不到，FluidAudio 又排在 `model.mil` 前面下載，不列
-    static let parts = ["coremldata.bin", "model.mil", "weights/weight.bin"]
+/// 模型的檔案齊不齊、內容對不對，和安全地換掉壞的（fork design §F30.2）。缺 `model.mil`、或它的內容壞掉時，CoreML 不丟錯誤、
+/// 直接讓 app 當掉（§F30.3 的表），所以交給 CoreML 之前一定要先過 `isIntact`。
+/// 只用系統的框架，check.sh #30 單獨編譯測試
+struct ForkModelBundle {
+    /// 下載回來的檔缺了，或內容不對
+    struct Damaged: Error { let name: String }
 
-    /// `.mlmodelc`：每個檔都在、不是空的，沒有下載到一半的 `.partial`；其他的檔：在、不是空的
-    static func isComplete(_ item: URL) -> Bool {
-        guard item.pathExtension == "mlmodelc" else { return hasContent(item) }
-        guard parts.allSatisfy({ hasContent(item.appendingPathComponent($0)) }) else { return false }
-        let files = FileManager.default.enumerator(atPath: item.path)?.compactMap { $0 as? String } ?? []
-        return !files.contains { $0.hasSuffix(".partial") }
+    /// 載入要用到的檔：相對路徑（`X.mlmodelc/model.mil`、`x.json`）→ SHA-256
+    let sha256: [String: String]
+
+    /// 檔都在、不是空的；只看檔案資訊，給設定頁用
+    func hasFiles(_ item: String, in folder: URL) -> Bool {
+        every(item) { path, _ in
+            let info = try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent(path).path)
+            return info?[.type] as? FileAttributeType == .typeRegular && (info?[.size] as? NSNumber)?.int64Value ?? 0 > 0
+        }
     }
 
-    /// `items` 裡不完整的（包括整個不在的），照給的順序
-    static func incomplete(_ items: [String], in folder: URL) -> [String] {
-        items.filter { !isComplete(folder.appendingPathComponent($0)) }
+    /// 檔都在、內容也對
+    func isIntact(_ item: String, in folder: URL) -> Bool {
+        every(item) { path, expected in
+            guard let data = try? Data(contentsOf: folder.appendingPathComponent(path), options: .mappedIfSafe) else { return false }
+            return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() == expected
+        }
     }
 
-    /// 只刪不完整的那幾個，完整的不動；回傳刪了哪些
-    @discardableResult
-    static func removeIncomplete(_ items: [String], in folder: URL) throws -> [String] {
-        let broken = incomplete(items, in: folder).filter { FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path) }
-        for name in broken { try FileManager.default.removeItem(at: folder.appendingPathComponent(name)) }
-        return broken
+    private func every(_ item: String, _ ok: (String, String) -> Bool) -> Bool {
+        let files = sha256.filter { $0.key == item || $0.key.hasPrefix(item + "/") }
+        return !files.isEmpty && files.allSatisfy(ok)
     }
 
-    private static func hasContent(_ file: URL) -> Bool {
-        var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: file.path, isDirectory: &isDirectory), !isDirectory.boolValue else { return false }
-        return ((try? FileManager.default.attributesOfItem(atPath: file.path))?[.size] as? NSNumber)?.int64Value ?? 0 > 0
+    /// 把 `folder` 裡壞的 `bad` 換成好的。`staging` 是同一個磁碟的暫存資料夾：好的（`good`）複製過去、`download` 補齊、
+    /// 核對內容、`load` 試著載入，全部成功才一個一個換上。在那之前原處都不動，所以中途被關掉、任何一步失敗都不會少檔。
+    /// 下載失敗時暫存留著，下次接著下載；其他情況用完就刪
+    func replace(_ bad: [String], keeping good: [String], in folder: URL, staging: URL,
+                 download: (URL) async throws -> Void, load: (String, URL) throws -> Void) async throws {
+        let fm = FileManager.default
+        let staged = staging.appendingPathComponent(folder.lastPathComponent, isDirectory: true)
+        try fm.createDirectory(at: staged, withIntermediateDirectories: true)
+        for name in bad + good {
+            let copy = staged.appendingPathComponent(name)
+            if isIntact(name, in: staged) { continue }
+            if good.contains(name) {
+                if fm.fileExists(atPath: copy.path) { try fm.removeItem(at: copy) }
+                try fm.copyItem(at: folder.appendingPathComponent(name), to: copy)
+            } else if hasFiles(name, in: staged) {   // 上次留下、內容不對的先刪：下載器看到檔案在就跳過。下載到一半的留著接著下載
+                try fm.removeItem(at: copy)
+            }
+        }
+        try await download(staging)
+        defer { try? fm.removeItem(at: staging) }
+        for name in bad {
+            guard isIntact(name, in: staged) else { throw Damaged(name: name) }
+            try load(name, staged)
+        }
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        for name in bad { try Self.put(staged.appendingPathComponent(name), at: folder.appendingPathComponent(name)) }
+    }
+
+    /// 新舊對調（`RENAME_SWAP`）是一次完成的：任何時候被中斷，原處不是舊的就是新的
+    private static func put(_ new: URL, at place: URL) throws {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: place.path) else { return try fm.moveItem(at: new, to: place) }
+        guard renamex_np(new.path, place.path, UInt32(RENAME_SWAP)) != 0 else { return }
+        let code = errno
+        guard code == ENOTSUP else { throw NSError(domain: NSPOSIXErrorDomain, code: Int(code)) }
+        _ = try fm.replaceItemAt(place, withItemAt: new)   // 不支援對調的磁碟（例如 exFAT）
     }
 }
