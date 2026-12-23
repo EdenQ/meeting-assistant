@@ -67,7 +67,7 @@
   - 也不用「拿掉的行比接點多才要登記」這種折衷：純新增的接點旁邊誤刪同樣行數，還是會放行。
   - 檢查只保證「拿掉的每一行都有人登記過」。登記得對不對、該不該拿掉，仍然靠審查看 manifest 的差異。
 - **登記要跟實際完全一致**：`lines` 列的每一行都要真的被拿掉（之後又加回來就失敗，要一起改登記）；`first` 要跟基準的內容相同；不同功能的範圍不能重疊；整個檔已經在 `files` 裡時不能再列它的 `lines`。同一處的行可以分給不同功能，例如 F27 登記 146-149、後面的功能登記緊接在上面的 140-145。後面的功能把整個檔刪掉時，前面功能在那個檔的 `lines` 一起移除，`files` 記在後面的功能。
-- **零殘留**：`absent` 的每個字樣，在下列範圍都要是 0 筆：`Sources/`、`Package.swift`、`Resources/`、`fork/`、`scripts/`（不含 `scripts/windows/`）、`.github/workflows/`（不含 `release-windows.yml`、`windows.yml`、`windows-gpu-pack.yml`）、`README.md`、`.github/README.md`。比對分大小寫；只看文字檔，git 追蹤的和還沒 add 的檔都看。真的要留的寫進 `absentAllow`（`{"file", "text", "why"}`），用不到的例外也算錯。
+- **零殘留**：`absent` 的每個字樣，在下列範圍都要是 0 筆：`Sources/`、`Package.swift`、`Resources/`、`fork/`、`scripts/`（不含 `scripts/windows/`）、`.github/workflows/`（不含 `release-windows.yml`、`windows.yml`、`windows-gpu-pack.yml`）、`README.md`、`.github/README.md`。比對分大小寫；git 追蹤的和還沒 add 的檔都看。只看文字檔：有 NUL 的當成二進位檔略過，但程式、腳本、設定、說明這類副檔名（`.swift`、`.sh`、`.py`、`.json`、`.xcstrings`、`.plist`、`.yml`、`.md`、`.txt`）一律要看，塞一個 NUL 躲不掉。真的要留的寫進 `absentAllow`（`{"file", "text", "why"}`），用不到的例外也算錯。
 - **怎麼登記**：
   - `--write` **永遠不動 `removed`**：平常更新接點時，不小心刪掉的上游程式不會被順手登記掉。
   - 另外加 `--register-removal <F#> <檔>[:<起>-<迄>] …`：只處理列出來的檔，把還沒登記的行寫進那個功能，並印出每一段的行號和內容給審查看。沒列檔、列資料夾、列萬用字元、F# 不在 manifest、指定的範圍裡有沒被拿掉的行，都拒絕（exit 2），manifest 不變。沒有「全部登記」的選項。整個刪掉的上游檔也用同一個指令，寫進 `files`（不能帶範圍；範圍外的檔一樣可以）。
@@ -76,11 +76,19 @@
 - **輸出**：每個上游檔的表多一欄「登記拿掉」。最後分兩種寫，數量是 0 的不印：
   - 真的拿掉功能的（有 `files` 或 `absent`）各自一段：例如「F27 拿掉上游：程式檔 1 個、其他檔 13 個、11 個檔裡的 97 行；零殘留：13 個字樣都是 0 筆」，下面列出刪掉的檔和每個檔拿掉幾行。
   - 只是把上游的行換成接點的，合起來一行，例如「換成接點的上游行：F2 18、F4 69……」。
-- **比對用 `git diff -U1`，不用 `-U0`**，再用中間沒改的行把同一個 hunk 分成一處一處。另外固定加 `--no-ext-diff --diff-algorithm=myers`，不受本機 `gitconfig`（例如 `diff.algorithm`）影響，本機和 CI 的結果才會一樣。
+- **比對用 `git diff -U1`，不用 `-U0`**，再用中間沒改的行把同一個 hunk 分成一處一處。另外固定加 `--text --no-textconv --no-ext-diff --diff-algorithm=myers --indent-heuristic`，也不把 `GIT_DIFF_OPTS`（會蓋掉 `-U1`）傳給 git，不受本機 `gitconfig`、環境變數、`.gitattributes` 影響，本機和 CI 的結果才會一樣。
   - 原因：刪掉的區塊前後有相同的行（例如都是 `}`）時，git 可以把範圍往上或往下移一行。`-U0` 時 git 會先略過檔尾相同的部分（一次 1024 位元組），切點剛好落在那個 `}` 前面時就報偏一行（`isolation-check-test.py` 的 `same-braces` 照這個條件做，`-U0` 會失敗）：`GuideView.swift` 刪的是 146～149（從註解到 `if` 的結尾），`-U0` 卻報 145～148，把上一個區塊的 `}` 算進來。
   - 實測（git 2.54.0）：換成 histogram 或 patience 演算法沒有用，`-U0` 一樣報 145～148；`-U1` 不管用哪個演算法都報 146～149。照 §F27.2 刪過的複本裡，只有 `GuideView.swift` 的結果不同，其他檔（包括既有的 52 處）完全一樣，所以演算法不改。
   - 緊接的下一段也試過：再刪掉上面企業伺服器的說明（140～145）時，git 報一整段 140～149，F27 的 146～149 和新的 140～145 剛好分開，不重疊。
   - 行號一律以 `--register-removal` 印的為準，不要手算。以後 git 又把某一段移了一行的話，會因為登記不符而失敗，重新登記那一段。
+- **內容不同，就一定要看得出是哪幾行（REV-STATS P2-1，2026-12-23）**：以前檔案有改、但 git 沒列出行（被 `.gitattributes` 標成 `binary`／`-diff`、內容有 NUL、有 textconv）時，會當成「加 0、減 0」通過，沒登記的刪除就漏掉了。檢查範圍裡的檔只有 `.swift`、`.sh`，都當成文字比對。規則：
+  - 有沒有改，由檢查自己拿硬碟上的內容跟基準的 blob 比，不只問 git。git 可能看不到改動：`assume-unchanged`、`skip-worktree`、clean filter、換行轉換（`core.autocrlf`）。
+  - 每個檔都驗算：基準的內容照列出來的行拿掉、加上，要跟硬碟上的內容完全相同。不同就失敗，說明 git 沒有列出這個檔的改動。這時 `--write`、`--register-removal` 都不寫 manifest（分別 exit 1、2）。
+  - 讀 git 的輸出、讀檔都不轉換換行。加的行裡有 CR 就失敗：Swift 把 CR 當成換行，接點註解後面可以藏一行沒標記的程式。
+  - 只改了檔案權限（內容相同）：通過，表裡註明「只改了檔案權限」。
+  - 改名、換類型：照上面的規則，跟行級的比對無關。檔還在硬碟上、但已經從 git 移除（`git rm --cached`、只改大小寫的改名）也算不見了。
+  - 真正的二進位檔（圖示等）不在檢查範圍，換掉不會被擋。
+  - 搬家的偵測（`--find-renames=50%`）不用改：實測標成 `-diff` 的檔搬走又大改，git 算出來的相似度一樣。
 - **既有的 52 處補了登記**：基準到 main `3fbcaaa2`，上游檔有 52 處、145 行被 fork 拿掉或換掉，都是已經審過、有接點的改法。登記到旁邊接點的功能底下，程式不改：F16 11 處、F7 11、F2 9、F17 9、F4 4、F11、F12、F15、F21、F22、F23 各 1；`AudioSources.swift` 有 2 處同時標了 DF5 和 F24，登記在 F24。其中 8 處是多行換成一行（最大的是 `NotesTabs.swift` 的 55 行）。
 - **大改的檔可以由 fork 接管（`ownedFiles`，第一次需要時才實作）**：整頁重寫的上游檔，逐行登記和標記的份量比改動本身還多，審查也看不出重點。這種檔改成登記「由 fork 接管」：
 
@@ -110,6 +118,11 @@
     - 前後都是相同的 `}` 的區塊，登記語意上的範圍（0）；上下兩個功能各登記相鄰的一段（0）。
   - 零殘留：字樣還在（1）；在排除的資料夾裡（0）；用不到的 `absentAllow`（1）。測例用虛構的字樣（例如 `RemovedFoo`）：這支測試也在 F27 的掃描範圍內，寫真的字樣會讓 I1 失敗，也不要為它加例外。
   - 指令：刪了上游的行再跑 `--write`，之後檢查仍然是 1；`--register-removal` 指定檔之後是 0；旁邊是別的功能的接點、沒寫範圍時不登記，檢查仍然是 1；沒列檔、列資料夾、範圍裡有沒被拿掉的行是 2，而且 manifest 不變。
+  - 看不出行的改動（REV-STATS P2-1；拿 `ISOLATION_CHECK` 指到舊版當負對照）：
+    - 同一筆沒登記的刪除，檔被標成 `-diff`、`binary`、自訂 diff driver（`binary=true`、textconv）、內容有 NUL：都是 1，而且要指出是哪幾行；登記了是 0。
+    - git 看不到的改動（`assume-unchanged`、clean filter、`core.autocrlf` 蓋掉的 CRLF）：1；這時 `--write` 不改 manifest。
+    - 接點註解後面藏 CR（1）；`.sh` 裡有 NUL 又有不能出現的字樣（1）；圖片裡有（0）。
+    - 只改權限（0）、改權限又刪行（1）、換掉圖示（0）、從 git 移除但檔還在（1）；使用者的 git 設定、`GIT_DIFF_OPTS` 不影響結果（0）。
   - 接管：manifest 有 `ownedFiles` 是 1（還沒實作）。實作時再補：達到門檻（0）、沒達到（1）、不能接管的檔（1）、設計文件沒寫（1）、接管的檔裡有零殘留的字樣（1）、有聲紋寫入（1）、少了別的功能的接點（1）。
 
 ### F0.4 回歸檢查（`scripts/fork/check.sh`，PLAN-fork-5.0 §8.1、階段 3a）
