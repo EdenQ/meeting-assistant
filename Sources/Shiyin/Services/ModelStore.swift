@@ -247,7 +247,7 @@ final class ModelStore: NSObject {
         diarizerState = .downloading(received: 0, total: 0)
         Task {
             do {
-                _ = try await Diarizer.prepare()
+                try await ForkDiarizerModels.prepareAll()   // MA-FORK(F30)：短句再確認的模型下載不了也要說（上游當成裝好；fork design §F30）
                 diarizerState = .installed
             } catch {
                 diarizerState = .failed(error.localizedDescription)

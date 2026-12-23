@@ -29,7 +29,7 @@ enum SpeakerRecheck {
     /// 模型不在就下載並編譯
     static func prepare() async throws -> MLModel {
         if let model = lock.withLock({ model }) { return model }
-        let models = try await DiarizerModels.downloadIfNeeded(to: modelsDirectory)
+        let models = try await ForkDiarizerModels.recheck()   // MA-FORK(F30)：跟說話者辨識共用一次準備（fork design §F30）
         lock.withLock { model = models.embeddingModel }
         return models.embeddingModel
     }

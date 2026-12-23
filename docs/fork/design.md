@@ -161,7 +161,7 @@ exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒�
 | 27 | F24 只有輸出變了時麥克風的重開 | `scripts/fork/f24-output-restart-check.py --control`（§F24.4）：先離線用 swiftc 把 `ForkOutputRestartPolicy.swift` 跟模擬時間的小程式編在一起（一個、偶爾、一陣、一直變、停 60 秒後、等的時候來了算次數的；`disabled` 做失效對照）；再另外開一次 DEBUG 版，`record-sim` 只錄麥克風，`maoutput fire` 在背景執行緒模擬「只有輸出變了」：1 個照舊馬上重開、每 0.5 秒 30 個時重開 ≤ 10 次、錄音不停、資料回來、沒有提示；`maoutput off`（上游的行為）重開 ≥ 25 次，判成不符。不開麥克風；另外從上游原始碼核對 §F24.3 依賴的先後（讀 UID → 註冊通知、先設 `onInterruption` 再 `start()`），改錯順序的副本要判成不符；等待中停止錄音之後不交給上游（離線用真的 `ForkOutputRestart.swift`、app 內 `record stop`），`stopguard off` 做失效對照 |
 | 28 | F25 開始錄音時先暫停麥克風 | `scripts/fork/f25-start-mic-paused-check.py --control`（§F25.5）：離線用真的 `ForkStartMicPaused.swift` 編成小程式（條件成立時擋成 0、放開後原樣、條件不成立不擋、`debugEarlySamples` 擋成 0；`holdDisabled` 做失效對照）；從上游原始碼核對 `Recorder.begin` 的先後（改錯順序的副本判成不符）；另外開一次 DEBUG 版，`mastartmic setting on|off` 在記憶體蓋過設定、`mastartmic early on` 在 `onStarted` 之前固定先送 0.1 秒，`record-sim` 雙聲道開著：擋住攔到那段（`zeroed` ≥ 1600）、麥克風聲道從 0 秒到 `mic_pauses` 結束前 0.1 秒是 0（判斷本身另用合成 PCM 做對照）、`mic_pauses` 從 0 開始、繼續後有聲音；關著、只錄麥克風照舊；`mastartmic hold off`（開頭漏出、仍從 0 秒暫停）、`mastartmic off` 兩個失效對照 |
 | 29 | F27 使用統計拿掉了 | `scripts/fork/f27-no-usage-stats-check.py`（§F27.6）：`build` 看 release、DEBUG 版的 `Info.plist`、三個語言的字串表、執行檔都沒有統計的東西；`seed` 先放一份昨天有數字的 `usage.json`，DEBUG 版帶 `-usageStats NO` 開著 90 秒後內容、修改時間都不變（`wait`）；換一個新的家目錄，`record-sim` 錄一段、存檔後沒有產生 `usage.json`（`record`）。約 2 分鐘 |
-| 30 | F30 說話者辨識的模型 | `scripts/fork/f30-diarizer-models-check.py --control`（§F30.5）：離線用 swiftc 編 `ForkSingleFlight.swift`、`ForkModelBundle.swift`（只做一次、取消、失敗再試、缺檔的判斷；`disabled` 做失效對照）；再用本機的假 Hugging Face 伺服器開三次 DEBUG 版：下載停在一半時轉錄、取消、重試（`race`），缺檔加上失敗的工作按重試（`stuck`），連不上網路時明確失敗、恢復後再試（`offline`）；每一段錄音檔都不變。第一次跑要下載模型約 28 MB，之後用 check 的快取 |
+| 30 | F30 說話者辨識的模型 | `scripts/fork/f30-diarizer-models-check.py --control`（§F30.5）：離線用 swiftc 編 `ForkSingleFlight.swift`、`ForkModelBundle.swift`（只做一次、取消、失敗再試、缺檔的判斷；`disabled` 做失效對照）；再用本機的假 Hugging Face 伺服器開三次 DEBUG 版：下載停在一半時轉錄、取消、重試（`race`），缺檔加上失敗的工作按重試（`stuck`），連不上網路時明確失敗、恢復後再試（`offline`）；每一段錄音檔都不變。第一次跑要下載模型約 36 MB，之後用 check 的快取 |
 | S | 截圖 | 繁中、英文各開一次 DEBUG 版：示範會議的紀錄、逐字稿分頁（`windowshot`）、設定「錄音」頁（`preview settings recording` 加 `mawindowshot`），加上 #8、#10 的圖，放在輸出資料夾的 `shots/`；狀態一律「需人工」（看條數、色條、「加到提醒事項」、靜音開關、提示列；還沒有基準圖，不做像素比對） |
 | 11 | DF5 | Q：`scripts/fork/tsan-lockedvalue/run.sh`：取出 `Fork/DF5/LockedValue.swift`，用 `-sanitize=thread -O -wmo` 編成小程式（泛型要特化，TSan 才看得到 `LockedValue` 裡的讀寫），15 段 × 2,000 輪、每段有起跑屏障、`TSAN_OPTIONS=history_size=7`。三種各跑 3 次：`locked`（照 AudioSources 用 `@ForkLocked`，裡面是 `LockedValue`）任何一次有競態報告就 FAIL；`plain`（普通屬性）和 `nolock`（同一份 `LockedValue` 把 `lock.withLock` 拿掉）任何一次沒報告就 FAIL（對照無效）（DF5FLAKY，2026-12-10） |
 | 12 | 設定殘留 | Q：開始、結束各 `defaults export com.weiwei.shiyin`（正式 app 的網域），要逐位元組相同；不同時列出哪幾個鍵、FAIL，**保留現值、不改寫也不刪**（分不出是檢查還是使用者同時改的，例如使用者自己移動了主視窗）。DEBUG 版用測試專用的 bundle id（見安全規則），本來就不寫正式網域，所以這一項不靠任何還原。有選 DEBUG 版的項目（5～10、S）時另外核對 `shiyin://` 和 `.shiyin`（`com.weiwei.shiyin.meeting`）的預設處理程式在檢查前後相同：這時處理程式的快照是**必要的**，開始時沒拿到、結束時讀不到都算 FAIL，不會因為缺檔就跳過 |
@@ -2873,7 +2873,7 @@ requirements F30（2026-12-23，tasks DP1）。原因見 CHK27；這裡只寫跟
     2. 不完整的刪掉那一個，呼叫 `ModelHub.download`。它會跳過已經有的檔，只抓缺的。標記不對或沒有標記時不先刪，照 FluidAudio 的規則處理（舊資料夾逐檔核對內容；換版本才整個換掉，而且是列出遠端的檔案之後）。
     3. 再檢查一次，還是不完整就失敗。
     4. 逐一用 `MLModel(contentsOf:)` 載入。設定跟 FluidAudio 一樣：`.all`、`allowLowPrecisionAccumulationOnGPU`，`FBank` 用 `.cpuOnly`。
-    5. 檔案齊全卻載入失敗：把那一個移到暫存資料夾、重新下載、再載入一次。下載不了就移回來，回報原本的錯誤。
+    5. 檔案齊全卻載入失敗：把那一個移到暫存資料夾、重新下載、再載入一次。下載不了就移回來，回報下載不了的原因（連上網路再試就會好，比「格式不正確」有用）。
   - 不用 `OfflineDiarizerModels.load`、`prepareModels`、`DiarizerModels.downloadIfNeeded`：這三個載入失敗時都會刪整個資料夾。
   - 下載不了、下載後還是缺檔，丟 `ForkDiarizerModels.Failure`（中英文訊息）。
   - 載入好的模型留在記憶體，各種設定的 `OfflineDiarizerManager` 用 `initialize(models:)` 共用（推論沒有狀態）。上游在「先填人數」時每次重新載入一份，現在不用。
@@ -2887,8 +2887,9 @@ requirements F30（2026-12-23，tasks DP1）。原因見 CHK27；這裡只寫跟
 | `Diarizer.prepare()` | `manager.prepareModels(directory:)` | `manager.initialize(models: ForkDiarizerModels.diarizer())` |
 | `Diarizer.standardDiarize` 兩處（評估的設定、先填人數） | 同上 | 同上 |
 | `SpeakerRecheck.prepare()` | `DiarizerModels.downloadIfNeeded(to:)` | `ForkDiarizerModels.recheck()` |
+| `ModelStore.prepareDiarizer()` | `Diarizer.prepare()`，之後一律顯示裝好 | `ForkDiarizerModels.prepareAll()`：短句再確認那一個下載不了也顯示失敗，可以再按 |
 
-`Diarizer.prepare()` 裡「順便準備短句再確認，下載不了不擋」那一行照舊。設定、引導、轉錄、重新辨識、語音登錄都經過這 5 處，不用另外接。DEBUG 的 `segment-embed`（不帶第 5 個參數）用自己的資料夾，不在這個範圍。
+`Diarizer.prepare()` 裡「順便準備短句再確認，下載不了不擋」那一行照舊。設定、引導、轉錄、重新辨識、語音登錄都經過這 6 處，不用另外接。DEBUG 的 `segment-embed`（不帶第 5 個參數）用自己的資料夾，不在這個範圍。
 
 ### F30.3 恢復
 
@@ -2905,13 +2906,13 @@ requirements F30（2026-12-23，tasks DP1）。原因見 CHK27；這裡只寫跟
 
 不靠網路快慢：模型由本機的假 Hugging Face 伺服器提供（`REGISTRY_URL`，只在這次啟動的環境變數），伺服器可以把指定的檔**停住**，直到測試放行。
 
-- **模型的來源**：第一次跑從 Hugging Face 下載（約 28 MB），逐檔核對大小和雜湊，放在 check 的快取 `check/diarizer-models/<版本>/`，之後重複用；`--clean-cache` 一起刪。不讀、不寫使用者的模型資料夾。
+- **模型的來源**：第一次跑從 Hugging Face 下載（約 36 MB），逐檔核對大小和雜湊，放在 check 的快取 `check/diarizer-models/<版本>/`，之後重複用；`--clean-cache` 一起刪。不讀、不寫使用者的模型資料夾。
 - **離線**（swiftc 編 `ForkSingleFlight.swift`、`ForkModelBundle.swift`）：同時 20 個只做一次；一個取消、其他照常；全部取消後工作照樣完成；失敗後再試成功；各種缺檔的判斷，和「只刪缺檔的那一個」。`ForkSingleFlight.disabled`（DEBUG）做失效對照：會做 20 次，判成不符。
-- **app 內**，三次啟動：
-  1. `race`：新的家目錄，像引導一樣開始下載，伺服器停住 `Embedding` 的 `model.mil`。這時錄一段、開始轉錄；取消，再按重試；放行，接著停住 `wespeaker_v2` 的 `model.mil`、再放行。app 還在、轉錄完成、每個檔只下載一次。
-  2. `stuck`：把 `wespeaker_v2` 的 `model.mil` 刪掉，轉錄的工作改成「意外結束 2 次」的失敗狀態。重開、按重試：轉錄完成，`model.mil` 補回來（雜湊相同），伺服器只收到 `wespeaker_v2` 的檔，其他模型的 inode、修改時間都沒變。
-  3. `offline`：刪掉 `Embedding` 的 `model.mil`，伺服器關掉（連線被拒）。重新辨識說話者失敗、訊息說模型下載不了，app 還在，其他模型沒被動過；伺服器打開、同一個 app 再試一次就成功。
-  - 每一段前後錄音檔的 SHA-256 都一樣。
+- **app 內**，三次啟動（帶 `-hasCompletedOnboarding`、`-hasSeenGuide`，引導不會自己先開始下載；錄音用系統的合成語音，兩個聲音輪流）：
+  1. `race`：新的家目錄。先在連不上時按下載（失敗、app 還在），伺服器打開後像引導一樣開始下載，伺服器停住 `Embedding` 的 `model.mil`。這時錄一段、開始轉錄；取消，再按重試；放行，接著停住 `wespeaker_v2` 的 `model.mil`、再放行。app 還在、轉錄完成、每個檔只下載一次。
+  2. `stuck`：把 `wespeaker_v2` 的 `model.mil` 刪掉，轉錄的工作改成「意外結束 2 次」的失敗狀態；另外把 `plda-parameters.json` 的內容弄壞（檔案在、讀不起來）。重開，連不上時按下載：失敗，壞的那個檔放回原處。連得上後按重試：轉錄完成，兩個檔都補回來（雜湊相同），伺服器只收到這兩個的要求，其他模型的 inode、修改時間都沒變。
+  3. `offline`：刪掉 `Embedding` 的 `model.mil`，伺服器關掉（連線被拒）。重新辨識說話者失敗、訊息說模型下載不了，app 還在，其他模型沒被動過。伺服器打開、停住 `Embedding` 的 `model.mil`，同一個 app 再試：等下載時取消，馬上離開；再排一次、放行，成功，那個檔只要過一次（取消沒有中斷下載）。
+  - 每一段前後錄音檔的 SHA-256 都一樣；第一次轉錄完成後 app 會壓成 m4a（上游的功能），那一次比長度。
 - **負對照**（會讓 DEBUG 版當掉，所以不放進 check.sh）：`--phase race --expect-crash` 對修正前的版本跑，要看到 app 不見、錄音檔還在。實作時由 Claude 跑一次，結果寫在 commit 訊息。
 - 受影響的既有項目：#5、#16、#17、#26、#27。
 
@@ -3062,4 +3063,4 @@ requirements F30（2026-12-23，tasks DP1）。原因見 CHK27；這裡只寫跟
 | DF34 | 開始錄音時先暫停麥克風（F25）：設定 `maStartMicPaused`（預設關）；只在雙音源、一場錄音開始的那一次。不加接點：在 F24 的 `@ForkMicUID` 第一次讀 UID 時（引擎還沒開）把麥克風音源的 `onSamples` 包一層、先送 0；`ForkStartup` 包 `recorder.onStarted`，先 `setMicPaused(true)` 再放開，之後全是上游的暫停。設定列放在既有的 `ForkRecordingSettingsRows()`（2026-12-16 MS1，使用者選方向 A） | 在 `RecordingWriter` 建立時把 `micMuted` 設成 true（或 `Recorder.begin` 在 `start()` 之前呼叫 `setMicMuted`）：最直接，但要 1 行接點，已經 99，要先整併。只在 `onStarted` 呼叫 `setMicPaused(true)`、不擋：開頭會漏進幾毫秒到零點幾秒（`pending` 裡的麥克風聲音照寫），違反 F25.2。按暫停時把 `pending[0]` 改成 0（MS1 方向 B）：只解決一部分，還會抹掉按下前的聲音，使用者沒選。設定列放在「錄音來源」旁邊：要多一行 SettingsView 的接點 |
 | DF35 | fork 不再合併上游的程式（上游 5.5.1 起是 AGPL，fork 停在 5.5.0 的 MIT 程式），只參考上游的功能描述再決定要不要自己寫（clean-room）；為合併而存在的規則退場（重整方案 A，2026-12-22 使用者決定，ARCH1、ARCH2）：上游監看停掉（§F0.5）；接點不設行數上限，保留「上游檔改動同一行標 `MA-FORK`」、manifest 登記、DEBUG 指令撞名檢查、快捷鍵 ID 檢查，基準固定在 `v5.5.0`；manifest 拿掉合併用的欄位；版本號只加 patch（DF6）；Release 說明不再寫是上游的哪一版（§F13.3）；上游的 `docs/requirements.md`、`design.md`、`tasks.md` 凍結，描述 5.5.0，不再更新（fork 的改變照舊寫在 `docs/fork/`）；本機只留 `refs/upstream-tags/v5.5.0`；官網移除（§F13.4）。其他方案：B1 移除非 Mac 的部分只做官網，Windows 先留著；B2 移除用不到的上游功能，等功能勾選表（FEAT1）出來、使用者挑完再逐項做（tasks）；C 把 `Fork/` 寫回上游的檔不做，大改某個功能時順便收回那個功能的接點 | 照舊保留合併機制：上限 100 行已經用到 99，新功能只能靠整併騰位子、設計越來越迂迴（DF10、DF21、DF28）；監看每天讀 AGPL 的程式。全面合流（C）：2～4 週，很多功能靠「包住上游回呼」的時序，搬回去要重新論證，使用者看不到差別。品牌改成直接寫在原始碼：約 340 處程式、320 條翻譯，加上不能換的名稱要逐一分辨，風險高、收益小，保留建置時替換（DF7） |
 | DF36 | 拿掉上游的程式時，刪掉的檔和行逐一登記在 manifest 的 `removed`（檔用完整路徑，行用基準 v5.5.0 的行號）；從還在的上游檔拿掉或換掉的每一行都要登記，旁邊有接點也一樣；`--write` 不會自動登記，要用 `--register-removal` 逐檔指定；每個功能另外列不能再出現的字樣，由 I1 檢查。大改的檔分層處理：基準的行拿掉 30% 以上而且至少 40 行、規格裡先寫明理由的，可以由 fork 接管（`ownedFiles`），免逐行標記和登記，其他檢查照舊；F28 第一次需要時才實作（§F0.3，2026-12-22，方案 B2 三項共用；分層是統一入口依 REVSPEC-STATS 決定的） | 每個刪除的地方留一行註解當接點：不用改檢查，但企業伺服器牽涉約 30 個檔，原始碼會多一堆只說「這裡拿掉過」的註解，而且一行註解就能放行刪掉任意多行。只有「拿掉的行比接點多」才要登記：既有的只要補 8 處，但接點旁邊誤刪同樣行數還是看不出來。全部逐行登記、不分層：整頁重寫的檔要多幾百條行號和標記，審查看不出重點。只看改了幾處、不看比例就能接管：`AppModel.swift` 這種大檔很容易累積到，核心的檔反而沒人看著。manifest 只列「這個檔允許刪」、沒有門檻：之後在同一個檔誤刪別的上游程式看不出來。把基準換成移除後的 commit：看不出 fork 跟上游 5.5.0 差在哪裡。記刪掉內容的雜湊、不記行號：基準已經固定，行號就對得到內容，審查時也能直接翻到那幾行 |
-| DF37 | 說話者辨識的模型由 fork 自己檢查、載入（F30）：下載還是交給 FluidAudio 的 `ModelHub.download`，但不用它的 `load`、`prepareModels`、`downloadIfNeeded`；所有入口共用一次準備，等待的人取消不影響工作。5 行接點，換掉的上游行登記在 manifest（2026-12-23 使用者要求先修） | 只加一把鎖、照用 FluidAudio 的載入：擋得住同時下載，擋不住下載中斷留下的缺檔，沒有網路時還會刪掉整個資料夾。先檢查缺檔、再照用 FluidAudio 的載入：檔案齊全但載入失敗時（例如記憶體不夠）一樣刪整個資料夾。設 `ModelHub.offlineMode` 擋它刪：是整個 app 共用的開關，會擋到同時在下載的 Nemotron。升級 FluidAudio：要重新評估辨識的準確度，而且要等它改檢查的規則。核對每個檔的雜湊：要把清單寫死在程式裡，升級 FluidAudio 時容易漏改；缺檔才是會當掉的情況，下載時 FluidAudio 已經核對過大小 |
+| DF37 | 說話者辨識的模型由 fork 自己檢查、載入（F30）：下載還是交給 FluidAudio 的 `ModelHub.download`，但不用它的 `load`、`prepareModels`、`downloadIfNeeded`；所有入口共用一次準備，等待的人取消不影響工作。6 行接點，換掉的上游行登記在 manifest（2026-12-23 使用者要求先修） | 只加一把鎖、照用 FluidAudio 的載入：擋得住同時下載，擋不住下載中斷留下的缺檔，沒有網路時還會刪掉整個資料夾。先檢查缺檔、再照用 FluidAudio 的載入：檔案齊全但載入失敗時（例如記憶體不夠）一樣刪整個資料夾。設 `ModelHub.offlineMode` 擋它刪：是整個 app 共用的開關，會擋到同時在下載的 Nemotron。升級 FluidAudio：要重新評估辨識的準確度，而且要等它改檢查的規則。核對每個檔的雜湊：要把清單寫死在程式裡，升級 FluidAudio 時容易漏改；缺檔才是會當掉的情況，下載時 FluidAudio 已經核對過大小 |

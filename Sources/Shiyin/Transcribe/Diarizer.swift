@@ -58,8 +58,7 @@ enum Diarizer {
     private static var manager: OfflineDiarizerManager?
 
     static var isInstalled: Bool {
-        let items = (try? FileManager.default.contentsOfDirectory(atPath: modelsDirectory.path)) ?? []
-        return !items.isEmpty
+        ForkDiarizerModels.isInstalled   // MA-FORK(F30)：檔案齊了才算（上游只看資料夾是不是空的；fork design §F30）
     }
 
     /// 拾音用的設定（design §6.3.2、R34、D92）：
@@ -82,7 +81,7 @@ enum Diarizer {
         if let manager { return manager }
         try FileManager.default.createDirectory(at: modelsDirectory, withIntermediateDirectories: true)
         let manager = OfflineDiarizerManager(config: config())
-        try await manager.prepareModels(directory: modelsDirectory)
+        manager.initialize(models: try await ForkDiarizerModels.diarizer())   // MA-FORK(F30)：共用一次準備、缺檔只補那一個（fork design §F30）
         // 短句再確認的聲紋模型（R34）一起準備好；下載不了不擋說話者辨識
         _ = try? await SpeakerRecheck.prepare()
         self.manager = manager
@@ -139,10 +138,10 @@ enum Diarizer {
         let manager: OfflineDiarizerManager
         if let config {
             manager = OfflineDiarizerManager(config: config)
-            try await manager.prepareModels(directory: modelsDirectory)
+            manager.initialize(models: try await ForkDiarizerModels.diarizer())   // MA-FORK(F30)
         } else if let clustering {
             manager = OfflineDiarizerManager(config: Self.config(clustering: clustering))
-            try await manager.prepareModels(directory: modelsDirectory)
+            manager.initialize(models: try await ForkDiarizerModels.diarizer())   // MA-FORK(F30)
         } else {
             manager = try await prepare()
         }
