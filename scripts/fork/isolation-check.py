@@ -20,8 +20,11 @@ manifest.json 列的 fork 檔要存在、符號要找得到宣告、markers 要�
   python3 scripts/fork/isolation-check.py --root <repo>  # 檢查別的 repo（isolation-check-test.py 的測試資料用）
 上游的檔被搬走、改名、換類型（例如換成連結）都算拿掉：比對一律 --no-renames（改名變成刪舊的、加新的），
 另外直接核對基準裡每個在檢查範圍的上游檔現在還在、還是一般檔。
+內容跟基準不同的檔一定要看得出是哪幾行：強制文字比對，再用基準的內容驗算；對不起來就失敗，不當成「加 0、減 0」。
 """
 import argparse
+import functools
+import hashlib
 import json
 import os
 import re
@@ -39,26 +42,62 @@ SCRIPTS = re.compile(r'^scripts/[^/]+\.(sh|swift)$|^scripts/dev/[^/]+\.(sh|swift
 SKIP_NOTE = '文件、README、CLAUDE.md、翻譯表、Info.plist、圖示、.github 不在檢查範圍（fork design §F0.3）'
 
 
+# GIT_DIFF_OPTS 會蓋掉 -U1；GIT_EXTERNAL_DIFF 會換掉整個 diff
+GIT_ENV = {k: v for k, v in os.environ.items() if k not in ('GIT_DIFF_OPTS', 'GIT_EXTERNAL_DIFF')}
+
+
+def git_bytes(*args):
+    return subprocess.run(['git', '--no-replace-objects', *args], cwd=ROOT, env=GIT_ENV, capture_output=True, check=True).stdout
+
+
+def text_of(data):
+    """不轉換換行（CR 要留著看得到）；不是 UTF-8 的位元組寫成 \\xNN"""
+    return data.decode('utf-8', 'backslashreplace')
+
+
 def git(*args):
-    return subprocess.run(['git', *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    return text_of(git_bytes(*args))
+
+
+@functools.lru_cache(maxsize=None)
+def base_blobs(base):
+    """基準裡的檔 → blob 的 id"""
+    entries = [e.split('\t', 1) for e in git('ls-tree', '-r', '-z', base).split('\0') if e]
+    return {path: meta.split()[2] for meta, path in entries}
 
 
 def upstream_files(base):
-    return set(git('ls-tree', '-r', '--name-only', base).splitlines())
+    return set(base_blobs(base))
 
 
-def changed_files(base):
-    # 跟工作目錄比（還沒 commit、已 stage 的改動也算），不含新增的檔（新增的檔都是 fork 自己的）。
-    # --no-renames：改名一定變成 D（舊路徑）＋ A，舊路徑才會被檢查；T 是換了類型（一般檔換成連結）
-    out = git('diff', '--name-only', '--no-renames', '--diff-filter=MDT', base, '--')
-    return [p for p in out.splitlines() if p]
+def read_bytes(path):
+    with open(os.path.join(ROOT, path), 'rb') as fh:
+        return fh.read()
+
+
+def same_content(base, path):
+    """硬碟上的內容跟基準的 blob 相同。自己算 blob 的 id，不問 git（assume-unchanged、filter、換行轉換會讓 git 看不到改動）"""
+    data, want = read_bytes(path), base_blobs(base)[path]
+    return (hashlib.sha256 if len(want) == 64 else hashlib.sha1)(b'blob %d\0' % len(data) + data).hexdigest() == want
+
+
+def git_changes(base):
+    """{檔: 狀態}，git 認為跟基準不同的檔（還沒 commit、已 stage 的也算），不含新增的檔（新增的檔都是 fork 自己的）。
+    --no-renames：改名一定變成 D（舊路徑）＋ A，舊路徑才會被檢查；M 包括只改權限；T 是換了類型（一般檔換成連結）"""
+    out = git('diff', '--name-status', '-z', '--no-color', '--no-renames', '--no-ext-diff', '--diff-filter=MDT', base, '--').split('\0')
+    return dict(zip(out[1::2], out[::2]))
+
+
+class Unreadable(Exception):
+    """內容跟基準不同，但看不出是哪幾行"""
 
 
 def segments(base, path):
     """回傳一處一處的改動 [(刪掉的 [(基準的行號, 內容)], 加的 [(現在的行號, 內容)])]；中間隔了沒改的行就是另一處。
     -U1 不用 -U0：刪掉的區塊前後有相同的行時，-U0 會把範圍報偏一行（fork design §F0.3）。
-    選項都寫明，不受本機 gitconfig 影響"""
-    out = git('diff', '-U1', '--no-color', '--no-renames', '--no-ext-diff', '--diff-algorithm=myers', base, '--', path)
+    選項都寫明，不受本機 gitconfig、.gitattributes 影響；--text：標成 binary、-diff 或內容有 NUL 的也列出行"""
+    out = git('diff', '-U1', '--text', '--no-textconv', '--no-ext-diff', '--no-color', '--no-renames', '--indent-heuristic',
+              '--diff-algorithm=myers', base, '--', path)
     result, cur, old, new, inside = [], None, 0, 0, False
     for line in out.split('\n'):
         m = re.match(r'^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@', line)
@@ -80,7 +119,23 @@ def segments(base, path):
             cur = None
             old += 1
             new += 1
+    verify(base, path, result)
     return result
+
+
+def verify(base, path, segs):
+    """驗算：基準的內容照 segs 拿掉、加上，要跟硬碟上的內容相同；不同就丟 Unreadable"""
+    def lines(text):
+        out = text.split('\n')
+        return out[:-1] if out[-1] == '' else out
+    before, after = lines('\n'.join(base_lines(base, path))), lines(text_of(read_bytes(path)))
+    minus = dict(x for m, _ in segs for x in m)
+    plus = dict(x for _, p in segs for x in p)
+    kept = iter([t for n, t in enumerate(before, 1) if n not in minus])
+    built = [plus[n] if n in plus else next(kept, None) for n in range(1, len(before) - len(minus) + len(plus) + 1)]
+    if built != after or any(not n <= len(before) or before[n - 1] != t for n, t in minus.items()):
+        raise Unreadable(f'{path}：內容跟基準不同，但 git diff 列出來的行對不起來，看不出改了什麼'
+                         '（可能是 assume-unchanged、skip-worktree、filter 屬性或換行轉換），不能當成沒改')
 
 
 def in_scope(path):
@@ -88,7 +143,7 @@ def in_scope(path):
 
 
 def base_lines(base, path):
-    return git('show', f'{base}:{path}').split('\n')
+    return git('cat-file', 'blob', base_blobs(base)[path]).split('\n')
 
 
 def spans(numbers):
@@ -115,9 +170,9 @@ def hook_code(text):
 
 
 def analyze(base):
-    """回傳 (每個改過的上游檔, 問題, 接點, 不見了的上游檔, {檔: {基準的行號: 內容}}（拿掉、換掉的行）)"""
-    up = upstream_files(base)
-    report, problems, markers, removed = [], [], [], {}
+    """回傳 (每個改過的上游檔, 問題, 接點, 不見了的上游檔, {檔: {基準的行號: 內容}}（拿掉、換掉的行）, 有沒有看不出行的檔)"""
+    up, changes = upstream_files(base), git_changes(base)
+    report, problems, markers, removed, unreadable = [], [], [], {}, False
     # 不靠 diff 的偵測：基準裡在檢查範圍的上游檔，每個都要還在、還是一般檔（不見了的由 check_removed 核對登記）
     gone, changed_type = set(), set()
     for path in sorted(up):
@@ -127,16 +182,24 @@ def analyze(base):
         if os.path.islink(full) or (os.path.exists(full) and not os.path.isfile(full)):
             problems.append(f'{path}：上游的檔換了類型（不是一般檔了）')
             changed_type.add(path)
-        elif not os.path.exists(full):
+        elif not os.path.exists(full) or changes.get(path) == 'D':   # 檔還在、git 裡沒有了：git rm --cached、只改大小寫的改名
             gone.add(path)
-    for path in sorted(changed_files(base)):
-        if path not in up or path in gone or path in changed_type or not in_scope(path):
+    for path in sorted(up):
+        if not in_scope(path) or path in gone or path in changed_type or (path not in changes and same_content(base, path)):
             continue
         added, features, minus_all = 0, {}, {}
-        for minus, plus in segments(base, path):
+        try:
+            segs = segments(base, path)
+        except Unreadable as e:
+            problems.append(str(e))
+            unreadable = True
+            continue
+        for minus, plus in segs:
             added += len(plus)
             minus_all.update(minus)
             for n, text in plus:
+                if '\r' in text:
+                    problems.append(f'{path}:{n}：加的這一行有 CR（Swift 會當成換行，後面的程式不在接點那一行）：{text.strip()[:100]!r}')
                 m = MARKER.search(text)
                 if not m:
                     problems.append(f'{path}:{n}：加的這一行沒有 MA-FORK 標記：{text.strip()[:100]}')
@@ -146,10 +209,12 @@ def analyze(base):
         if minus_all:
             removed[path] = minus_all
         report.append({'file': path, 'kind': 'code' if CODE.match(path) else 'script', 'added': added,
-                       'deleted': len(minus_all), 'features': features})
-    return report, problems, markers, gone, removed
+                       'deleted': len(minus_all), 'features': features, 'note': '' if segs else '只改了檔案權限（內容相同）'})
+    return report, problems, markers, gone, removed, unreadable
 
 
+# 零殘留一定要看的副檔名：裡面有 NUL 也不能當成二進位檔略過
+ALWAYS_TEXT = re.compile(r'\.(swift|sh|py|json|xcstrings|plist|ya?ml|md|txt)$')
 REMOVED_KEYS = {'files', 'lines', 'absent', 'absentAllow'}
 # 零殘留的範圍（fork design §F0.3）：Mac 的原始碼、資源、腳本、workflow、兩份 README
 ABSENT_SCOPE = re.compile(r'^(Sources/|Package\.swift$|Resources/|fork/|scripts/(?!windows/)|'
@@ -202,7 +267,7 @@ def check_removed(manifest, base, gone, removed):
     for path in sorted(gone - set(files_by)):
         problems.append(f'{path}：上游的檔被刪掉、搬走或改名了，沒有登記在 removed.files')
     if files_by:   # 搬家不算刪除
-        out = git('diff', '--name-status', '-z', '--find-renames=50%', '-l0', '--no-ext-diff', '--diff-filter=R', base, '--').split('\0')
+        out = git('diff', '--name-status', '-z', '--no-color', '--find-renames=50%', '-l0', '--no-ext-diff', '--diff-filter=R', base, '--').split('\0')
         for old, new in zip(out[1::3], out[2::3]):
             if old in files_by:
                 problems.append(f'manifest {files_by[old]}.removed.files：{old} 看起來是搬到 {new}，不是刪掉')
@@ -246,15 +311,15 @@ def check_removed(manifest, base, gone, removed):
         for n, fid in listed.items():
             summary[fid]['lines'][path] = summary[fid]['lines'].get(path, 0) + 1
 
-    # 零殘留：git 追蹤的和還沒 add 的檔都看；分大小寫；有 NUL 的當成二進位檔不看
+    # 零殘留：git 追蹤的和還沒 add 的檔都看；分大小寫；有 NUL 的當成二進位檔不看（ALWAYS_TEXT 除外）
     used = set()
     if absent:
         for path in sorted(set(git('ls-files', '-z', '-co', '--exclude-standard').split('\0'))):
             full = os.path.join(ROOT, path)
             if not ABSENT_SCOPE.match(path) or os.path.islink(full) or not os.path.isfile(full):
                 continue
-            data = open(full, 'rb').read()
-            if b'\0' in data:
+            data = read_bytes(path)
+            if b'\0' in data and not ALWAYS_TEXT.search(path):
                 continue
             for fid, word in absent:
                 needle = word.encode('utf-8')
@@ -329,7 +394,10 @@ def register_removal(manifest, base, fid, targets):
         if not in_scope(path) or os.path.islink(full) or not os.path.isfile(full):
             reject(f'{path} 還在，而且不是檢查範圍裡的一般檔')
         have, picked = listed.get(path, {}), {}
-        segs = segments(base, path)
+        try:
+            segs = segments(base, path)
+        except Unreadable as e:
+            reject(str(e))
         gone = {n: text for minus, _ in segs for n, text in minus}
         if want is not None:
             if not want or [n for n in want if n not in gone]:
@@ -388,8 +456,7 @@ def declared(symbol, files):
 
 
 def all_sources():
-    out = git('ls-files', 'Sources')
-    files = [p for p in out.splitlines() if p.endswith('.swift')]
+    files = [p for p in git('ls-files', '-z', 'Sources').split('\0') if p.endswith('.swift')]
     # 還沒 add 的新檔也算
     for dirpath, _, names in os.walk(os.path.join(ROOT, 'Sources', 'Shiyin', 'Fork')):
         for n in names:
@@ -843,7 +910,10 @@ def main():
         if args.write:
             ap.error('--register-removal 不能跟 --write 一起用')
         register_removal(manifest, base, args.register_removal[0], args.register_removal[1:])
-    report, problems, markers, gone, removed = analyze(base)
+    report, problems, markers, gone, removed, unreadable = analyze(base)
+    if args.write and unreadable:   # 那個檔的接點讀不到，寫了會把它們從 manifest 拿掉
+        print('沒有寫 manifest：\n' + '\n'.join('  - ' + p for p in problems))
+        sys.exit(1)
     if args.write:
         write_manifest(manifest, markers)
         manifest = json.load(open(MANIFEST, encoding='utf-8'))
@@ -859,7 +929,7 @@ def main():
     code_total = 0
     for r in report:
         feats = '、'.join(f'{k} {v}' for k, v in sorted(r['features'].items()))
-        print(f'{r["file"]:<48} {r["kind"]:<6} {r["added"]:>4} {r["deleted"]:>4} {per_file.get(r["file"], 0):>8}  {feats}')
+        print(f'{r["file"]:<48} {r["kind"]:<6} {r["added"]:>4} {r["deleted"]:>4} {per_file.get(r["file"], 0):>8}  {feats}{r["note"]}')
         if r['kind'] == 'code':
             code_total += r['added']
     script_total = sum(r['added'] for r in report if r['kind'] == 'script')

@@ -7,6 +7,7 @@
   - 負對照：沒標記的修改、已 stage 的改名（R100）、已 commit 的改名、改名又改內容、刪檔、換成連結（type change）、
     改名的上游腳本 → exit 1
   - 拿掉上游的程式（DF36）：登記檔、行、零殘留、--write、--register-removal、還沒實作的 ownedFiles
+  - git 沒列出行的改動（REV-STATS P2-1）：.gitattributes、NUL、textconv、git 看不到的改動都不能當成沒改
 不碰專案的 repo、不改 git 設定（commit 用 -c 帶名字）。用法：python3 scripts/fork/isolation-check-test.py [-v]
 """
 import json
@@ -73,8 +74,8 @@ def make_base(root):
     return repo
 
 
-def run(repo, *extra):
-    r = subprocess.run([sys.executable, CHECK, '--root', repo, '--base', 'base', *extra], capture_output=True, text=True)
+def run(repo, *extra, **env):
+    r = subprocess.run([sys.executable, CHECK, '--root', repo, '--base', 'base', *extra], capture_output=True, text=True, env={**os.environ, **env})
     return r.returncode, r.stdout + r.stderr
 
 
@@ -293,6 +294,7 @@ def removal_repo(root):
     write(repo, 'Sources/Gone.swift', MOVED)
     write(repo, 'Sources/Only.swift', 'let only = 1\nlet more = 2\n')
     write(repo, 'tools/helper.py', 'print("helper")\n')
+    write(repo, 'Resources/icon.png', 'PNG\0old')
     write(repo, 'tools/other.py', 'print("other")\n')
     write(repo, 'scripts/windows/pack.ps1', '# RemovedFoo\n')
     write(repo, 'docs/fork/manifest.json', json.dumps({'upstream': {'base': {'tag': 'base'}}, 'rules': {}, 'features': {
@@ -476,6 +478,104 @@ def r_register_rejects(repo):
     return bad + expect('別的功能登記過的行', register(repo, 'F2', f'{LINES}:5-6')[:2], (2, False))
 
 
+# ---------- git 沒有列出行的改動（fork design §F0.3、REV-STATS P2-1） ----------
+UNLISTED = f'{LINES}（基準第 5-6 行）：拿掉、換掉了上游的 2 行'
+UNSEEN = f'{LINES}：內容跟基準不同，但 git diff 列出來的行對不起來'
+
+
+def hidden(setup, says, attrs='', config=()):
+    """改 .gitattributes、暫存 repo 自己的 git 設定，再做 setup；輸出要有 says（失敗的原因要對）"""
+    def go(repo):
+        if attrs:
+            write(repo, '.gitattributes', attrs + '\n')
+        for key, value in config:
+            git(repo, 'config', key, value)
+        bad = setup(repo) or []
+        return bad + expect(f'輸出有「{says}」', says in run(repo)[1], True)
+    return go
+
+
+def nul(*listed):
+    """刪 5-6，另一行（接點）裡有 NUL：git 把整個檔當成二進位檔"""
+    return cut({5, 6}, *listed, put={30: 'let v30 = "\0"   // MA-FORK(F2)'})
+
+
+def h_crlf(repo):
+    path = os.path.join(repo, LINES)
+    data = open(path, 'rb').read()
+    with open(path, 'wb') as fh:
+        fh.write(data.replace(b'\n', b'\r\n'))
+
+
+def h_assume_unchanged(repo):
+    git(repo, 'update-index', '--assume-unchanged', LINES)
+    edit(repo, LINES, {5, 6})
+
+
+def h_write_refused(repo):
+    """看不出行的時候 --write、--register-removal 都不能動 manifest（原本的接點不能被拿掉）"""
+    cut((), after={4: HOOK})(repo)
+    git(repo, 'commit', '-qam', 'hook')
+    h_assume_unchanged(repo)
+    before = read(repo, 'docs/fork/manifest.json')
+    bad = expect('--write 的 exit', run(repo, '--write')[0], 1) + expect('manifest 不變', read(repo, 'docs/fork/manifest.json') == before, True)
+    return bad + expect('--register-removal', register(repo, 'F2', LINES)[:2], (2, False))
+
+
+def h_chmod(repo):
+    os.chmod(os.path.join(repo, LINES), 0o755)
+
+
+def h_chmod_and_cut(repo):
+    h_chmod(repo)
+    edit(repo, LINES, {5, 6})
+
+
+def h_user_config(repo):
+    """使用者的 git 設定、GIT_DIFF_OPTS 不影響結果：-U0 會把這個區塊報偏一行"""
+    for key, value in (('diff.context', '0'), ('diff.interHunkContext', '9'), ('diff.algorithm', 'patience'), ('diff.indentHeuristic', 'false'),
+                       ('diff.noprefix', 'true'), ('diff.suppressBlankEmpty', 'true'), ('diff.renames', 'copies'), ('color.ui', 'always')):
+        git(repo, 'config', key, value)
+    cut(set(range(6, 10)), (6, 9), path=BLOCKS)(repo)
+    return expect('GIT_DIFF_OPTS=-u0', run(repo, GIT_DIFF_OPTS='-u0', GIT_EXTERNAL_DIFF='true')[0], 0)
+
+
+def h_moved(repo):
+    """標成 -diff 的檔搬走又大改：照樣認得出是搬家"""
+    mv(repo, 'Sources/Gone.swift', 'Sources/Shiyin/Fork/Moved.swift')
+    moved = read(repo, 'Sources/Shiyin/Fork/Moved.swift').split('\n')
+    write(repo, 'Sources/Shiyin/Fork/Moved.swift', '\n'.join(moved[10:]))
+    removed(repo, files=['Sources/Gone.swift'])
+
+
+HIDDEN_CASES = [
+    ('hidden-text', hidden(cut({5, 6}), UNLISTED), 1),
+    ('hidden-attr-nodiff', hidden(cut({5, 6}), UNLISTED, '*.swift -diff'), 1),
+    ('hidden-attr-binary', hidden(cut({5, 6}), UNLISTED, '*.swift binary'), 1),
+    ('hidden-nul', hidden(nul(), UNLISTED), 1),
+    ('hidden-driver-binary', hidden(cut({5, 6}), UNLISTED, '*.swift diff=q', [('diff.q.binary', 'true')]), 1),
+    ('hidden-driver-textconv', hidden(cut({5, 6}), UNLISTED, '*.swift diff=q', [('diff.q.textconv', 'echo same #')]), 1),
+    ('hidden-driver-command', hidden(cut({5, 6}), UNLISTED, '*.swift diff=q', [('diff.q.command', 'true')]), 1),
+    ('hidden-assume-unchanged', hidden(h_assume_unchanged, UNSEEN), 1),
+    ('hidden-filter', hidden(cut({5, 6}), UNSEEN, '*.swift filter=q', [('filter.q.clean', 'git cat-file blob base:%f')]), 1),
+    ('hidden-crlf', hidden(h_crlf, UNSEEN, config=[('core.autocrlf', 'input')]), 1),
+    ('hidden-write-refused', hidden(h_write_refused, UNSEEN), 1),
+    ('hidden-cr-after-hook', hidden(cut((), after={4: HOOK + '\revil()'}), '加的這一行有 CR'), 1),
+    ('hidden-moved', hidden(h_moved, '看起來是搬到', '*.swift -diff'), 1),
+    ('hidden-rm-cached', hidden(lambda repo: git(repo, 'rm', '-q', '--cached', LINES) and None, '上游的檔被刪掉、搬走或改名了'), 1),
+    ('hidden-chmod-and-cut', hidden(h_chmod_and_cut, UNLISTED), 1),
+    ('hidden-absent-nul', hidden(absent('scripts/fork/x.sh', 'RemovedFoo\0\n'), 'scripts/fork/x.sh:1：還有'), 1),
+    # 正常的情況照樣通過
+    ('shown-attr-nodiff', hidden(cut({5, 6}, (5, 6)), 'PASS', '*.swift -diff'), 0),
+    ('shown-attr-binary', hidden(cut({5, 6}, (5, 6), after={4: HOOK}), 'PASS', '*.swift binary'), 0),
+    ('shown-nul', hidden(nul((5, 6), (30, 30)), 'PASS'), 0),
+    ('shown-chmod', hidden(h_chmod, '只改了檔案權限'), 0),
+    ('shown-icon', hidden(lambda repo: write(repo, 'Resources/icon.png', 'PNG\0new'), 'PASS'), 0),
+    ('shown-absent-image', hidden(absent('Resources/icon.png', 'PNG\0RemovedFoo'), 'PASS'), 0),
+    ('shown-user-config', hidden(h_user_config, 'PASS'), 0),
+]
+
+
 # (名稱, 準備, 預期 exit)；準備可以回傳不符的清單
 REMOVAL_CASES = [
     ('file-registered', files_only(['Sources/Gone.swift'], ['Sources/Gone.swift']), 0),
@@ -524,6 +624,7 @@ REMOVAL_CASES = [
     ('register-other-hook', r_register_other_hook, 1),
     ('register-explicit', r_register_explicit, 0),
     ('register-rejects', r_register_rejects, 1),
+    *HIDDEN_CASES,
 ]
 
 
