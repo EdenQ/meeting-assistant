@@ -72,7 +72,6 @@
         "scripts/make-icon.swift",
         "Resources/AppIcon.icns",
         "Resources/Info.plist",
-        ".github/workflows/release.yml",
         "README.md",
         "docs/images/icon.png"
       ],
@@ -1909,7 +1908,6 @@
         "scripts/build-app.sh",
         "scripts/make-dmg.sh",
         "Resources/Info.plist",
-        ".github/workflows/release.yml",
         "README.md",
         ".github/README.md"
       ],
@@ -2218,13 +2216,14 @@
         "Sources/Shiyin/Fork/Update/ForkUpdateURL.swift",
         "scripts/fork/check-release.sh",
         "scripts/fork/create-release.sh",
+        "scripts/fork/release-draft.py",
+        ".github/workflows/mac-release.yml",
         "scripts/fork/f31-update-url-check.py",
         "scripts/fork/f31-release-check-test.py"
       ],
       "upstreamFiles": [
         "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
         "scripts/export-signing-cert.sh",
-        ".github/workflows/release.yml",
         "README.md",
         ".github/README.md",
         "Resources/Info.plist"

@@ -6,7 +6,7 @@
   - 「關於 MA」、更新說明選段落的接點還在（ShiyinApp 的 ForkAppMenuCommands〔MA-FORK(F0)，裡面放 BrandAboutCommand，fork design §F10.6〕、
     ReleaseNotes 的 Brand.releaseParagraph〔MA-FORK(F7)〕）
   - --app：建好的 app 的 icns、ShiyinIssuesURL 也一樣，Info.plist 有 MABrand
-  - 寫到 repo 的地方都跟 manifest 的 repository 一樣（fork design §F31.3）：Info.plist 的回報網址、release.yml 的更新網址和發布前的檢查、
+  - 寫到 repo 的地方都跟 manifest 的 repository 一樣（fork design §F31.3）：Info.plist 的回報網址、mac-release.yml 的更新網址和發布前的檢查、
     兩份 README 的 Releases 連結和 git clone；--app 有內建更新網址時也是這個 repo 的。要改名：改 manifest，跑這支，照它列的改
 用法：python3 scripts/fork/check-f1.py [--app <App.app>]…
 每一行 PASS／FAIL；有 FAIL 時 exit 1。
@@ -46,11 +46,16 @@ plist = plistlib.loads((ROOT / 'Resources/Info.plist').read_bytes())
 for key, value in F1['infoPlistKeys'].items():
     check(plist.get(key) == value, f'Resources/Info.plist {key} = {value}（{plist.get(key)}）')
 check(plist.get('ShiyinIssuesURL') == f'https://github.com/{REPO}/issues', f'Resources/Info.plist 的 ShiyinIssuesURL 是 {REPO} 的（{plist.get("ShiyinIssuesURL")}）')
-release = '\n'.join(l.split(' #')[0].rstrip() for l in (ROOT / '.github/workflows/release.yml').read_text().splitlines() if not l.lstrip().startswith('#'))
+release = '\n'.join(l.split(' #')[0].rstrip() for l in (ROOT / '.github/workflows/mac-release.yml').read_text().splitlines() if not l.lstrip().startswith('#'))
+# 舊 tag 裡的 release.yml 會直接公開；預設分支有同名的檔，就能手動選舊 tag 執行它（§F31.1）。site、upstream-watch 也是拿掉的
+workflows = {p.name: p.read_text() for p in (ROOT / '.github/workflows').iterdir()}
+check(set(workflows) == {'fork-check.yml', 'mac-release.yml', 'release-windows.yml', 'windows-gpu-pack.yml', 'windows.yml'}, f'.github/workflows 只有現在用的 5 個，沒有 release.yml（{sorted(workflows)}）')
+writers = sorted(n for n, t in workflows.items() if re.search(r'(?m)^\s*(contents:\s*write|permissions:\s*write-all)\b', t))
+check(writers == ['mac-release.yml', 'release-windows.yml', 'windows-gpu-pack.yml'], f'能寫 repo 的 workflow 只有 3 個（{writers}）')
 feeds = re.findall(r'SHIYIN_UPDATE_URL\S* .*|vars\.SHIYIN_UPDATE_URL', release)
-check(feeds == ['SHIYIN_UPDATE_URL: https://github.com/${{ github.repository }}' + FEED], f'release.yml 的更新網址從 github.repository 組出來，不用 vars（{feeds}）')
+check(feeds == ['SHIYIN_UPDATE_URL: https://github.com/${{ github.repository }}' + FEED], f'mac-release.yml 的更新網址從 github.repository 組出來，不用 vars（{feeds}）')
 steps = [release.find(s) for s in ('scripts/make-dmg.sh', 'scripts/fork/check-release.sh out "$GITHUB_REPOSITORY"', 'actions/upload-artifact', 'scripts/fork/create-release.sh out', 'gh release create')]
-check(-1 not in steps and steps == sorted(steps), f'release.yml 建置之後、上傳和建立 Release 之前跑 check-release.sh（{steps}）')
+check(-1 not in steps and steps == sorted(steps), f'mac-release.yml 建置之後、上傳和建立 Release 之前跑 check-release.sh（{steps}）')
 for name in ('README.md', '.github/README.md'):
     text = (ROOT / name).read_text()
     links = re.findall(r'\[Releases\]\((\S+?)\)', text)

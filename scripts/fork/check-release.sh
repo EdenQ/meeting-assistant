@@ -1,5 +1,5 @@
 #!/bin/bash
-# 發布前（和下載回來後）檢查要給人裝的檔（requirements F31.6、fork design §F31.3 第 2 點）。release.yml 在建立 Release 之前跑：不符就不發布。
+# 發布前（和下載回來後）檢查要給人裝的檔（requirements F31.6、fork design §F31.3 第 2 點）。mac-release.yml 在建立 Release 之前跑：不符就不發布。
 # 用法：scripts/fork/check-release.sh <資料夾> <owner/repo>
 #   資料夾裡剛好兩個檔：Shiyin-<版本>.dmg、shiyin-update.json。看的是 DMG 裡的 app，不是建置資料夾的那一份
 #   版本、build 號跟這個 checkout 的 Resources/Info.plist 比；簽章的憑證跟 docs/fork/manifest.json 的 signingCertificateSHA1 比

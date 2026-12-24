@@ -90,7 +90,7 @@ def make_apps(work):
 
 
 def make_out(work, name, app):
-    """跟 release.yml 的 out/ 一樣：DMG 和 shiyin-update.json"""
+    """跟 mac-release.yml 的 out/ 一樣：DMG 和 shiyin-update.json"""
     stage, out = work / 'stage' / name, work / 'out' / name
     out.mkdir(parents=True)
     stage.mkdir(parents=True)

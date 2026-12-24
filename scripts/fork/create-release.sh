@@ -1,5 +1,5 @@
 #!/bin/bash
-# 「打包」（release.yml）的最後一步：建立**草稿** Release（fork design §F31.3 第 2 點）。驗過、使用者同意後才公開（CLAUDE.md「發布的步驟」）。
+# 「打包」（mac-release.yml）的最後一步：建立**草稿** Release（fork design §F31.3 第 2 點）。驗過、使用者同意後才公開（CLAUDE.md「發布的步驟」）。
 # 用法：scripts/fork/create-release.sh <資料夾>   （只在 GitHub Actions 用，要 GH_TOKEN；資料夾是 check-release.sh 檢查過的那一個）
 # 不建立（exit 1）：不是推 v* tag 的事件；遠端的 tag 不見了，或指到的不是這次打包的提交；同一個 tag 已經有 Release（含草稿）；查不到上面任何一項
 set -euo pipefail

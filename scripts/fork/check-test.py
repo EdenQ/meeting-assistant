@@ -5,6 +5,7 @@ source scripts/fork/check-lib.sh，在暫存資料夾放假的 defaults、lsof�
 不讀寫真的設定、不碰任何資料庫、不送訊號。plutil 用系統的（只檢查暫存檔）。
 用法：python3 scripts/fork/check-test.py [-v]；全部符合 exit 0，否則 exit 1。
 """
+import hashlib
 import json
 import os
 import plistlib
@@ -889,14 +890,14 @@ class ForkCheckWorkflow(unittest.TestCase):
 
 
 class ReleaseWorkflow(unittest.TestCase):
-    """.github/workflows/release.yml：只有推 v* tag 才建立 Release，而且只建立草稿（fork design §F31.3 第 2 點）"""
+    """.github/workflows/mac-release.yml：只有推 v* tag 才建立 Release，而且只建立草稿（fork design §F31.3 第 2 點）"""
 
     ENTRIES = {'手動、選 main': ('workflow_dispatch', 'refs/heads/main'), '手動、選 tag': ('workflow_dispatch', 'refs/tags/v5.5.5'), '推 tag': ('push', 'refs/tags/v5.5.5')}
     ALWAYS = {'檢查要發布的檔案', 'actions/upload-artifact'}
     TAG_ONLY = {'確認 tag 跟版本號一致', '更新內容（tag 的說明文字）', '建立草稿 Release', '發布到公開的 releases repo'}
 
     def setUp(self):
-        self.text = (ROOT / '.github/workflows/release.yml').read_text(encoding='utf-8')
+        self.text = (ROOT / '.github/workflows/mac-release.yml').read_text(encoding='utf-8')
 
     @staticmethod
     def steps_run(text, event, ref):
@@ -943,11 +944,137 @@ class ReleaseWorkflow(unittest.TestCase):
 
     def test_only_drafts(self):
         script = (ROOT / 'scripts/fork/create-release.sh').read_text(encoding='utf-8')
-        for name, text in (('release.yml', self.text), ('create-release.sh', script)):
+        for name, text in (('mac-release.yml', self.text), ('create-release.sh', script)):
             commands = [c for c in text.replace('\\\n', ' ').splitlines() if 'gh release ' in c and not c.lstrip().startswith('#')]
             self.assertEqual(len(commands), 1, name)
             self.assertIn('gh release create ', commands[0])
             self.assertIn(' --draft ', commands[0], name)
+
+    def test_one_run_per_tag(self):
+        self.assertRegex(self.text, r'(?m)^concurrency:\n  group: mac-release-\$\{\{ github\.event_name \}\}-\$\{\{ github\.ref \}\}\n  cancel-in-progress: false\n')
+
+    def test_old_tags_do_not_have_this_file(self):
+        """5.5.4 以前的 tag 沒有 mac-release.yml，選了也跑不起來；都有會直接公開的 release.yml（所以不能沿用那個檔名）"""
+        git = lambda *a: subprocess.run(['git', '-C', str(ROOT), *a], capture_output=True, text=True, check=True).stdout.split()
+        old = [t for t in git('tag', '-l', 'v[45].*') if tuple(map(int, t[1:].split('.'))) <= (5, 5, 4)]
+        if not old:
+            self.skipTest('這份 clone 沒有舊 tag（CI 的 checkout）')
+        for t in old:
+            files = git('ls-tree', '--name-only', t, '.github/workflows/')
+            self.assertNotIn('.github/workflows/mac-release.yml', files, t)
+            self.assertIn('.github/workflows/release.yml', files, t)
+
+
+class ReleaseDraft(unittest.TestCase):
+    """scripts/fork/release-draft.py：假的 gh 照網址回 responses 資料夾裡的檔，沒有檔就失敗（AC-16）"""
+
+    GH = '''#!/bin/bash
+[ "$1" = api ] || exit 9
+shift; [ "$1" != --paginate ] || shift
+f="$FAKE/$(printf '%s' "$1" | sed 's/?.*//; s,/,_,g')"
+[ -f "$f" ] || { echo 'HTTP 404' >&2; exit 1; }
+cat "$f"
+'''
+    REPO, COMMIT, OBJECT = 'Example/NewRepo', 'c' * 40, 'a' * 40
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix='release-draft-'))
+        self.addCleanup(shutil.rmtree, self.tmp)
+        (self.tmp / 'bin').mkdir()
+        (self.tmp / 'bin/gh').write_text(self.GH)
+        (self.tmp / 'bin/gh').chmod(0o755)
+        (self.tmp / 'out').mkdir()
+        assets = []
+        for name in ('Shiyin-9.9.9.dmg', 'shiyin-update.json'):
+            (self.tmp / 'out' / name).write_text(name)
+            assets.append({'name': name, 'state': 'uploaded', 'digest': 'sha256:' + hashlib.sha256(name.encode()).hexdigest()})
+        self.release = {'id': 7, 'tag_name': 'v9.9.9', 'draft': True, 'name': '會議助手 9.9.9', 'body': '說明\n第二行', 'assets': assets}
+        self.answer('releases', self.release, {**self.release, 'id': 1, 'tag_name': 'v9.9.8', 'draft': False})
+        self.answer('git/ref/tags/v9.9.9', {'type': 'tag', 'sha': self.OBJECT})
+        self.answer(f'git/tags/{self.OBJECT}', {'type': 'commit', 'sha': self.COMMIT})
+
+    def answer(self, path, *objects):
+        (self.tmp / f'repos/{self.REPO}/{path}'.replace('/', '_')).write_text(''.join(json.dumps(o, ensure_ascii=False) + '\n' for o in objects))
+
+    def tool(self, *a):
+        p = subprocess.run([sys.executable, str(ROOT / 'scripts/fork/release-draft.py'), *map(str, a)], capture_output=True, text=True,
+                           env={**os.environ, 'PATH': f'{self.tmp / "bin"}:/usr/bin:/bin', 'FAKE': str(self.tmp)})
+        return p.returncode, p.stdout + p.stderr
+
+    def record(self, commit=COMMIT):
+        return self.tool('record', self.REPO, 'v9.9.9', commit, self.tmp / 'out', self.tmp / 'record.json')
+
+    def verify(self, *a):
+        return self.tool('verify', self.REPO, self.tmp / 'record.json', *a)
+
+    def refused(self, result, why):
+        self.assertEqual(result[0], 1, result[1])
+        self.assertIn(why, result[1])
+        self.assertNotIn('gh api -X PATCH', result[1])
+
+    def test_record_then_verify(self):
+        self.assertEqual(self.record()[0], 0)
+        code, text = self.verify()
+        self.assertEqual(code, 0, text)
+        self.assertIn('gh api -X PATCH repos/Example/NewRepo/releases/7 -F draft=false -f make_latest=true\n', text)
+
+    def test_lightweight_tag(self):
+        self.answer('git/ref/tags/v9.9.9', {'type': 'commit', 'sha': self.COMMIT})
+        self.assertEqual(self.record()[0], 0)
+
+    def test_record_refuses(self):
+        first, second = self.release['assets']
+        cases = [('有 0 個 Release', {'tag_name': 'v9.9.7'}), ('已經公開了', {'draft': False}), ('跟驗過的不一樣', {'assets': [first]}),
+                 ('跟驗過的不一樣', {'assets': [first, second, {**second, 'name': 'extra.txt'}]}), ('跟驗過的不一樣', {'assets': [first, {**second, 'digest': 'sha256:' + '0' * 64}]}),
+                 ('沒有給 SHA-256', {'assets': [first, {**second, 'digest': None}]}), ('還沒傳完', {'assets': [first, {**second, 'state': 'starter'}]})]
+        for why, change in cases:
+            with self.subTest(why, change=change):
+                (self.tmp / 'record.json').write_text('上一次的')
+                self.answer('releases', {**self.release, **change})
+                self.refused(self.record(), why)
+                self.assertFalse((self.tmp / 'record.json').exists(), '失敗時不能留著上一次的記錄')
+
+    def test_two_drafts(self):
+        self.answer('releases', self.release, {**self.release, 'id': 8})
+        self.refused(self.record(), '有 2 個 Release')
+
+    def test_wrong_commit_or_folder(self):
+        self.refused(self.record('d' * 40), '要是 dddd')
+        (self.tmp / 'out/notes.txt').write_text('x')
+        self.refused(self.record(), '要剛好是')
+        self.assertEqual(self.record('abc')[0], 2)
+
+    def test_verify_refuses_any_change(self):
+        first, second = self.release['assets']
+        self.assertEqual(self.record()[0], 0)
+        for key, change in (('id', {'id': 8}), ('notes', {'body': '改過'}), ('title', {'name': 'x'}), ('files', {'assets': [first, {**second, 'digest': 'sha256:' + '0' * 64}]})):
+            with self.subTest(key):
+                self.answer('releases', {**self.release, **change})
+                self.refused(self.verify(), f'{key} 記的是')
+        self.answer('releases', self.release, {**self.release, 'id': 8})
+        self.refused(self.verify(), '有 2 個 Release')
+        self.answer('releases', self.release)
+        self.answer(f'git/tags/{self.OBJECT}', {'type': 'commit', 'sha': 'd' * 40})
+        self.refused(self.verify(), 'commit 記的是')
+        (self.tmp / f'repos/{self.REPO}/git/ref/tags/v9.9.9'.replace('/', '_')).unlink()
+        self.refused(self.verify(), '查不到')
+
+    def test_cannot_list(self):
+        self.assertEqual(self.record()[0], 0)
+        (self.tmp / f'repos/{self.REPO}/releases'.replace('/', '_')).unlink()
+        self.refused(self.verify(), '查不到')
+        self.refused(self.record(), '查不到')
+        self.refused(self.verify(), '讀不到記錄檔')
+
+    def test_published(self):
+        self.assertEqual(self.record()[0], 0)
+        self.refused(self.verify('--published'), '還是草稿')
+        self.answer('releases', {**self.release, 'draft': False})
+        self.refused(self.verify(), '已經公開了')
+        self.answer('releases/latest', {'id': 1, 'tag_name': 'v9.9.8'})
+        self.refused(self.verify('--published'), 'latest 是 v9.9.8')
+        self.answer('releases/latest', {'id': 7, 'tag_name': 'v9.9.9'})
+        self.assertEqual(self.verify('--published')[0], 0)
 
 
 class CreateRelease(unittest.TestCase):
