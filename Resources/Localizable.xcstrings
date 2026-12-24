@@ -28158,6 +28158,23 @@
         }
       }
     },
+    "說話者辨識的模型壞了，這個磁碟的格式又不能安全地換掉它。請先刪掉「%@」，再下載一次": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "说话者识别的模型坏了，这个磁盘的格式又不能安全地换掉它。请先删掉“%@”，再下载一次"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The speaker recognition model is damaged, and it can’t be replaced safely on this disk’s format. Delete “%@”, then download it again."
+          }
+        }
+      }
+    },
     "說話者辨識選「Nemotron-3」時用，約 190 MB。": {
       "extractionState": "manual",
       "localizations": {

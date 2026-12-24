@@ -464,7 +464,7 @@ i_f30() {   # F30 說話者辨識的模型（fork design §F30.5）：離線；�
     if [ "$phase" != race ] && [ "$phase" != resume ]; then run python3 "$s" seed "$home" "$phase" --out "$OUT/f30" || return 1; fi
     KEEP_HOME="$([ "$phase" = race ] || echo 1)" DBG_EXTRA="$(python3 "$s" launch-args)" DBG_ENV="REGISTRY_URL=http://127.0.0.1:$port" start_debug zh-Hant \
       || { NOTE="DEBUG 版開不起來（${phase}）"; return 1; }
-    run python3 "$s" "${phase/offline/offline-app}" "$HOME_DIR" "$CTL" --out "$OUT/f30" --cache "$models" --port "$port" --pid "$DBG_PID" || c=1
+    run python3 "$s" "${phase/offline/offline-app}" "$HOME_DIR" "$CTL" --out "$OUT/f30" --cache "$models" --port "$port" --pid "$DBG_PID" --app "$TEST_APP" || c=1
     if [ "$phase" = interrupt ] && ! owned_pid "$DBG_PID" "$TEST_APP"; then DBG_PID=""; fi   # 腳本自己結束它的
     stop_debug || { NOTE="DEBUG 版結束不了（${phase}）"; return 1; }
   done

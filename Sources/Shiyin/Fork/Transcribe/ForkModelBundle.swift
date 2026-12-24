@@ -7,6 +7,8 @@ import Foundation
 struct ForkModelBundle {
     /// 下載回來的檔缺了，或內容不對
     struct Damaged: Error { let name: String }
+    /// 原處有壞掉的，磁碟又不支援對調（例如 exFAT）：不能保證換不成時原件還在，所以不換
+    struct CannotSwap: Error {}
 
     /// 載入要用到的檔：相對路徑（`X.mlmodelc/model.mil`、`x.json`）→ SHA-256
     let sha256: [String: String]
@@ -32,26 +34,25 @@ struct ForkModelBundle {
         return !files.isEmpty && files.allSatisfy(ok)
     }
 
-    /// 把 `folder` 裡壞的 `bad` 換成好的。`staging` 是同一個磁碟的暫存資料夾：好的（`good`）複製過去、`download` 補齊、
+    /// 把 `folder` 裡壞的 `bad` 換成好的：在系統給的暫存資料夾備齊（好的 `good` 複製過去，`download` 補其他的），
     /// 核對內容、`load` 試著載入，全部成功才一個一個換上。在那之前原處都不動，所以中途被關掉、任何一步失敗都不會少檔。
-    /// 下載失敗時暫存留著，下次接著下載；其他情況用完就刪
-    func replace(_ bad: [String], keeping good: [String], in folder: URL, staging: URL,
+    /// 暫存資料夾跟 `folder` 同一個磁碟、每次都是新的，結束時只刪這一個；中途被關掉留下的由系統清理
+    func replace(_ bad: [String], keeping good: [String], in folder: URL,
                  download: (URL) async throws -> Void, load: (String, URL) throws -> Void) async throws {
         let fm = FileManager.default
+        let parent = folder.deletingLastPathComponent()
+        try fm.createDirectory(at: parent, withIntermediateDirectories: true)
+        let occupied = bad.contains { fm.fileExists(atPath: folder.appendingPathComponent($0).path) }
+        let place = (fm.fileExists(atPath: folder.path) ? folder : parent).resolvingSymlinksInPath()   // 使用者可能把資料夾連到別的磁碟
+        if occupied, try place.resourceValues(forKeys: [.volumeSupportsSwapRenamingKey]).volumeSupportsSwapRenaming == false {
+            throw CannotSwap()
+        }
+        let staging = try fm.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: place, create: true)
+        defer { try? fm.removeItem(at: staging) }
         let staged = staging.appendingPathComponent(folder.lastPathComponent, isDirectory: true)
         try fm.createDirectory(at: staged, withIntermediateDirectories: true)
-        for name in bad + good {
-            let copy = staged.appendingPathComponent(name)
-            if isIntact(name, in: staged) { continue }
-            if good.contains(name) {
-                if fm.fileExists(atPath: copy.path) { try fm.removeItem(at: copy) }
-                try fm.copyItem(at: folder.appendingPathComponent(name), to: copy)
-            } else if hasFiles(name, in: staged) {   // 上次留下、內容不對的先刪：下載器看到檔案在就跳過。下載到一半的留著接著下載
-                try fm.removeItem(at: copy)
-            }
-        }
+        for name in good { try fm.copyItem(at: folder.appendingPathComponent(name), to: staged.appendingPathComponent(name)) }
         try await download(staging)
-        defer { try? fm.removeItem(at: staging) }
         for name in bad {
             guard isIntact(name, in: staged) else { throw Damaged(name: name) }
             try load(name, staged)
@@ -60,13 +61,10 @@ struct ForkModelBundle {
         for name in bad { try Self.put(staged.appendingPathComponent(name), at: folder.appendingPathComponent(name)) }
     }
 
-    /// 新舊對調（`RENAME_SWAP`）是一次完成的：任何時候被中斷，原處不是舊的就是新的
+    /// 新舊對調（`RENAME_SWAP`）是一次完成的：任何時候被中斷，原處不是舊的就是新的。失敗時原處沒變
     private static func put(_ new: URL, at place: URL) throws {
         let fm = FileManager.default
         guard fm.fileExists(atPath: place.path) else { return try fm.moveItem(at: new, to: place) }
-        guard renamex_np(new.path, place.path, UInt32(RENAME_SWAP)) != 0 else { return }
-        let code = errno
-        guard code == ENOTSUP else { throw NSError(domain: NSPOSIXErrorDomain, code: Int(code)) }
-        _ = try fm.replaceItemAt(place, withItemAt: new)   // 不支援對調的磁碟（例如 exFAT）
+        guard renamex_np(new.path, place.path, UInt32(RENAME_SWAP)) == 0 else { throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno)) }
     }
 }

@@ -12,10 +12,11 @@
   interrupt <SHIYIN_HOME> <shiyinctl>  換壞掉的模型、下載停住時直接結束 app（這支自己送 SIGKILL）：原本的檔還在
   resume  <SHIYIN_HOME> <shiyinctl>   重開後原本的檔還在；換版本時下載失敗、換不上、下載的內容不對，都一個檔沒少；model.mil 是亂碼時不當掉、換好
 
-app 內的幾段都要 --cache --port --pid --out。race 加 --expect-crash 是負對照（對修正前的版本，會讓 DEBUG 版當掉，check.sh 不跑）。
+app 內的幾段都要 --cache --port --pid --app（測試版的 .app）--out。race 加 --expect-crash 是負對照（對修正前的版本，會讓 DEBUG 版當掉，check.sh 不跑）。
 exit 0 通過、1 不符、2 沒辦法跑。
 """
 import argparse
+import atexit
 import base64
 import hashlib
 import json
@@ -46,6 +47,7 @@ MARKER = '.fluidaudio-revision'
 BAD_CORE, BAD_MIL, BAD_MIL2 = 'Embedding.mlmodelc/coremldata.bin', 'Embedding.mlmodelc/model.mil', 'wespeaker_v2.mlmodelc/model.mil'
 HOLD_DIARIZER, HOLD_RECHECK = 'Embedding.mlmodelc/model.mil', 'wespeaker_v2.mlmodelc/model.mil'
 MESSAGE, INCOMPLETE = '說話者辨識的模型下載不了', '說話者辨識的模型下載後還是不完整'
+KEEPSAKE = FOLDER + '-new'   # 假裝是使用者放在旁邊的備份，不能動
 GONE = 'DEBUG 版意外結束或無法確認身分'
 PLDA, BROKEN = 'plda-parameters.json', '{"broken": true}'   # 檔案在、不是空的，內容讀不起來
 EXTRA = {'config.json', 'provenance.json', 'xvector-transform.json'}   # 下載器附帶抓的小檔，app 不用、不搬到原處（§F30.2）
@@ -63,6 +65,11 @@ def check(name, ok, detail=''):
 def stop(reason, code=2):
     print(f'FAIL {reason}', flush=True)
     sys.exit(code)
+
+
+def same_app(pid, app):
+    """這個 pid 還是這個 app 的執行檔（同 check-lib.sh 的 owned_pid）"""
+    return subprocess.run(['ps', '-o', 'comm=', '-p', str(pid)], capture_output=True, text=True).stdout.strip() == f'{app}/Contents/MacOS/Shiyin'
 
 
 def sha256(path):
@@ -212,6 +219,7 @@ func until(_ what: () -> Bool) async { for _ in 0..<500 where !what() { try? awa
             print(String(decoding: try! JSONSerialization.data(withJSONObject: out, options: .sortedKeys), as: UTF8.self))
             return
         }
+        if args[1] == "wait" { try? await Task.sleep(nanoseconds: 60_000_000_000); return }
         if args[1] == "psi" {
             for path in args[2...] { out[URL(fileURLWithPath: path).lastPathComponent] = (try? Plda.pldaPsi(in: URL(fileURLWithPath: path)))?.count ?? -1 }
             print(String(decoding: try! JSONSerialization.data(withJSONObject: out, options: .sortedKeys), as: UTF8.self))
@@ -287,7 +295,7 @@ func until(_ what: () -> Bool) async { for _ in 0..<500 where !what() { try? awa
 
 /// 換檔：download 照 FluidAudio 跳過已經有的檔；what 決定在哪一步出事
 func replace(_ bundle: ForkModelBundle, _ names: [String], _ folder: URL, source: URL, what: String, old: Bool) async -> [String: Any] {
-    let fm = FileManager.default, home = folder.deletingLastPathComponent(), staging = home.appendingPathComponent("new")
+    let fm = FileManager.default, home = folder.deletingLastPathComponent()
     let bad = names.filter { !bundle.isIntact($0, in: folder) }
     let fetched = Counter()
     func fetch(_ target: URL) throws {
@@ -330,8 +338,11 @@ func replace(_ bundle: ForkModelBundle, _ names: [String], _ folder: URL, source
                 }
             }
         } else {
-            try await bundle.replace(bad, keeping: names.filter { !bad.contains($0) }, in: folder, staging: staging,
-                                     download: { try fetch($0.appendingPathComponent(folder.lastPathComponent)) }, load: load)
+            try await bundle.replace(bad, keeping: names.filter { !bad.contains($0) }, in: folder,
+                                     download: {
+                                         FileHandle.standardError.write(Data("staging=\($0.path)\n".utf8))
+                                         try fetch($0.appendingPathComponent(folder.lastPathComponent))
+                                     }, load: load)
         }
         return ["ok": true, "fetched": fetched.value]
     } catch { return ["ok": false, "fetched": fetched.value, "error": "\(error)"] }
@@ -343,61 +354,62 @@ func replace(_ bundle: ForkModelBundle, _ names: [String], _ folder: URL, source
 # ---------------- 離線：換檔 ----------------
 
 def tree(folder):
-    return {str(p.relative_to(folder)): p.read_text() for p in sorted(folder.rglob('*')) if p.is_file()} if folder.exists() else {}
+    return {str(p.relative_to(folder)): p.read_text() for p in sorted(folder.rglob('*'))
+            if p.is_file() and not p.name.startswith('._')} if folder.exists() else {}   # ._：exFAT 上放延伸屬性的
+
+
+NAMES = ['a.mlmodelc', 'b.mlmodelc', 'c.json', 'd.mlmodelc']
+PATHS = [f'{n}/{f}' for n in NAMES if n.endswith('.mlmodelc') for f in FILES] + ['c.json']
+
+
+def swap(exe, home, what, *a, folder=None):
+    folder = folder or home / 'models'
+    p = subprocess.run([str(exe), 'replace', str(home / 'table.json'), str(folder), str(home / 'source'), what, *a],
+                       capture_output=True, text=True, timeout=60)
+    if folder.exists():
+        folder.chmod(0o755)
+    shutil.rmtree(home / 'tmp', ignore_errors=True)   # 下次開 app 會清
+    # 系統的 TemporaryItems 不能列出內容，只能用小程式回報的確切路徑找
+    staged = [Path(l[8:]) for l in p.stderr.splitlines() if l.startswith('staging=')]
+    left = [d for d in staged if d.exists()]
+    for d in left:
+        shutil.rmtree(d)
+    return {**(json.loads(p.stdout) if p.returncode == 0 else {'killed': -p.returncode}), 'staged': len(staged), 'left': len(left)}
+
+
+def swap_home(home, paths, bad):
+    shutil.rmtree(home, ignore_errors=True)
+    for root in ('source', 'models'):
+        for p in paths:
+            f = home / root / p
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(('old ' if root == 'models' and p.split('/')[0] in bad else 'good ') + p)
+    (home / 'table.json').write_text(json.dumps({p: sha256(home / 'source' / p) for p in paths}))
+    return home
 
 
 def swap_checks(exe, work, control):
     """各種出事的時機：原本的檔都還在；接著照常再做一次會成功、不留暫存"""
-    names = ['a.mlmodelc', 'b.mlmodelc', 'c.json', 'd.mlmodelc']
-    paths = [f'{n}/{f}' for n in names if n.endswith('.mlmodelc') for f in FILES] + ['c.json']
-
-    def run(home, what, *a):
-        p = subprocess.run([str(exe), 'replace', str(home / 'table.json'), str(home / 'models'), str(home / 'source'), what, *a],
-                           capture_output=True, text=True, timeout=60)
-        (home / 'models').chmod(0o755)
-        shutil.rmtree(home / 'tmp', ignore_errors=True)   # 下次開 app 會清
-        return json.loads(p.stdout) if p.returncode == 0 else {'killed': -p.returncode}
-
-    def setup(name, paths, bad):
-        home = work / name
-        shutil.rmtree(home, ignore_errors=True)
-        for root in ('source', 'models'):
-            for p in paths:
-                f = home / root / p
-                f.parent.mkdir(parents=True, exist_ok=True)
-                f.write_text(('old ' if root == 'models' and p.split('/')[0] in bad else 'good ') + p)
-        (home / 'table.json').write_text(json.dumps({p: sha256(home / 'source' / p) for p in paths}))
-        return home
-
     def once(what, old=False):
         """(原件還在, 說明)"""
-        bad = names if what == 'revision' else ['b.mlmodelc', 'c.json']
-        home = setup(f'{what}{"-old" if old else ""}', paths, bad)
-        if what == 'leftover':   # 上次留下的暫存：內容不對的；原處是好的、但只下載到一半的
-            for left in ('c.json', 'a.mlmodelc/model.mil'):
-                (home / 'new/models' / left).parent.mkdir(parents=True, exist_ok=True)
-                (home / 'new/models' / left).write_text('junk')
+        home = swap_home(work / f'{what}{"-old" if old else ""}', PATHS, NAMES if what == 'revision' else ['b.mlmodelc', 'c.json'])
         before, inode = tree(home / 'models'), (home / 'models/a.mlmodelc/model.mil').stat().st_ino
-        r = run(home, what, *(['--old'] if old else []))
+        r = swap(exe, home, what, *(['--old'] if old else []))
         kept = tree(home / 'models') == before
-        if what == 'leftover':
-            return r.get('ok') and r['fetched'] == 5 and tree(home / 'models') == tree(home / 'source') and not (home / 'new').exists(), str(r)
         if old:
             return kept, str(r)
-        failed_ = r.get('killed') == 9 if what.startswith('kill') else r.get('ok') is False
-        resume = (home / 'new').exists() == (what in ('kill-download', 'kill-load', 'download', 'revision'))
-        again = run(home, 'ok')
-        fine = again.get('ok') and tree(home / 'models') == tree(home / 'source') and not (home / 'new').exists()
+        killed = what.startswith('kill')
+        failed_ = r.get('killed') == 9 if killed else r.get('ok') is False
+        again = swap(exe, home, 'ok')
+        fine = again.get('ok') and (again['staged'], again['left']) == (1, 0) and tree(home / 'models') == tree(home / 'source')
         same = what == 'revision' or (home / 'models/a.mlmodelc/model.mil').stat().st_ino == inode
-        return kept and failed_ and resume and fine and same, f'{r}；原件還在 {kept}、暫存 {resume}、再做一次 {again}、好的沒動 {same}'
+        return kept and failed_ and (r['staged'], r['left']) == (1, int(killed)) and fine and same, f'{r}；原件還在 {kept}、再做一次 {again}、好的沒動 {same}'
 
     cases = {'kill-download': '下載中 app 被關掉', 'kill-load': '驗證新檔時 app 被關掉', 'readonly': '換上（舊做法：放回）失敗', 'download': '下載失敗',
              'content': '下載的內容不對', 'load': '新的檔載入失敗', 'revision': '換版本，清單拿到、檔案下載失敗'}
     for what, title in cases.items():
         ok, detail = once(what)
         check(f'離線換檔：{title}，原本的檔都在、再試成功', ok, detail)
-    ok, detail = once('leftover')
-    check('離線換檔：上次留下的暫存內容不對，不會用上，好的也不重新下載', ok, detail)
     if control:
         for what, title in cases.items():
             if what != 'download':   # 舊做法這一種本來就會放回去
@@ -405,16 +417,76 @@ def swap_checks(exe, work, control):
                 check(f'離線換檔的負對照：舊做法遇到「{title}」會少檔（判成不符）', not ok, detail)
     many = [f'{n:03}.json' for n in range(400)]
     for _ in range(5):   # 換到一半：結束的時機不固定，沒打中就再來
-        home = setup('kill-swap', many, many)
-        run(home, 'kill-swap')
+        home = swap_home(work / 'kill-swap', many, many)
+        swap(exe, home, 'kill-swap')
         now = tree(home / 'models')
         new = sum(v.startswith('good') for v in now.values())
         if 0 < new < len(many):
             break
     whole = sorted(now) == many and all(v in (f'good {k}', f'old {k}') for k, v in now.items())
-    again = run(home, 'ok')
+    again = swap(exe, home, 'ok')
     check('離線換檔：換到一半 app 被關掉，每一個不是舊的就是新的，再做一次補完', 0 < new < len(many) and whole and again.get('ok')
-          and tree(home / 'models') == tree(home / 'source') and not (home / 'new').exists(), f'{len(many)} 個換了 {new} 個；{again}')
+          and (again['staged'], again['left']) == (1, 0) and tree(home / 'models') == tree(home / 'source'), f'{len(many)} 個換了 {new} 個；{again}')
+
+
+def exfat_checks(exe, unguarded, work):
+    """不支援對調的磁碟：第一次安裝照常；原處有壞的就不下載、不動。經過符號連結（使用者把 models 連到別的磁碟）"""
+    home, image, mount = swap_home(work, PATHS, []), work / 'exfat.dmg', work / 'mnt'
+    mount.mkdir()
+    for a in (['create', '-quiet', '-size', '20m', '-fs', 'ExFAT', '-volname', 'F30TEST', str(image)],
+              ['attach', '-quiet', '-nobrowse', '-mountpoint', str(mount), str(image)]):
+        if subprocess.run(['/usr/bin/hdiutil', *a]).returncode:
+            return check('exFAT 的測試映像', False, f'hdiutil {a[0]} 失敗')
+    try:
+        (mount / 'disk').mkdir()
+        (home / 'link').symlink_to(mount / 'disk')
+        folder = home / 'link/models'
+        (home / 'direct').symlink_to(mount / 'disk/models')   # 模型的資料夾自己就是連結
+
+        def installed(r):
+            return r.get('ok') and tree(folder) == tree(home / 'source') and (r['staged'], r['left']) == (1, 0)
+        r = swap(exe, home, 'ok', folder=folder)
+        check('exFAT：第一次安裝成功、不留暫存', installed(r), str(r))
+        for path in ('b.mlmodelc/model.mil', 'c.json'):
+            (folder / path).write_text('old ' + path)
+        before = tree(folder)
+        for title, at in (('', folder), ('（資料夾自己是連結）', home / 'direct')):
+            r = swap(exe, home, 'ok', folder=at)
+            check(f'exFAT{title}：原處有壞掉的，不下載、說換不了、一個檔都沒變', r.get('ok') is False and 'CannotSwap' in r['error'] and (r['fetched'], r['staged']) == (0, 0)
+                  and tree(folder) == before, str(r))
+        if unguarded:
+            r = swap(unguarded, home, 'ok', folder=folder)
+            check('exFAT 的負對照：拿掉檢查就會白白下載、說不出原因（判成不符）', r.get('ok') is False and 'CannotSwap' not in r['error'] and r['fetched'] > 0, str(r))
+        subprocess.run(['/bin/rm', '-rf', str(folder) + '/'], check=True)   # exFAT 的 ._ 檔會跟著消失，shutil.rmtree 會出錯
+        r = swap(exe, home, 'ok', folder=folder)
+        check('exFAT：刪掉壞的再試就成功', installed(r), str(r))
+    finally:
+        for a in ([], ['-force']):
+            if subprocess.run(['/usr/bin/hdiutil', 'detach', '-quiet', *a, str(mount)]).returncode == 0:
+                break
+            time.sleep(1)
+        gone = not os.path.ismount(mount)
+        check('exFAT 的測試映像已卸載', gone)
+        if gone:
+            image.unlink()
+
+
+def identity_checks(exe, work, control):
+    """中止 app 之前認的是完整路徑：另一個資料夾裡同樣結尾的執行檔不算"""
+    mine, other = work / 'mine.app', work / 'other.app'
+    path = other / 'Contents/MacOS/Shiyin'
+    path.parent.mkdir(parents=True)
+    shutil.copy(exe, path)
+    p = subprocess.Popen([str(path), 'wait'])
+    try:
+        time.sleep(0.5)
+        check('中止前核對完整路徑：別的資料夾裡的不算、自己的算', same_app(p.pid, other) and not same_app(p.pid, mine))
+        if control:
+            exe_ = subprocess.run(['ps', '-o', 'comm=', '-p', str(p.pid)], capture_output=True, text=True).stdout.strip()
+            check('負對照：只看結尾會認錯', exe_.endswith('/Contents/MacOS/Shiyin'))
+    finally:
+        p.kill()
+        p.wait()
 
 
 def table_of(text):
@@ -428,22 +500,29 @@ def offline(out, cache, control):
     source = ROOT / 'Sources/Shiyin/Fork/Transcribe'
     text = (source / 'ForkDiarizerModels.swift').read_text()
     psi = re.search(r'    private static func pldaPsi\(in .*?\n    }\n', text, re.S)   # 這個檔要 FluidAudio 才編得起來，只取這一個函式
-    guard = '        guard psi.count == 128, psi.allSatisfy(\\.isFinite) else { throw CocoaError(.fileReadCorruptFile) }\n'
-    if not psi or guard not in psi.group(0):
+    guards = ('        guard data.count == 512 else { throw CocoaError(.fileReadCorruptFile) }\n', '        guard psi.allSatisfy(\\.isFinite) else { throw CocoaError(.fileReadCorruptFile) }\n')
+    if not psi or any(g not in psi.group(0) for g in guards):
         stop('ForkDiarizerModels.swift 裡找不到 pldaPsi，或它的檢查改了')
     harness = HARNESS.replace('"""PSI"""', 'enum Plda {\n    enum Names { static let pldaParameters = "%s" }\n%s}' % (PLDA, psi.group(0).replace('private ', '')))
-    sources = [str(source / 'ForkSingleFlight.swift'), str(source / 'ForkModelBundle.swift')]
-    builds = {}   # 同時編：正常的、失效對照（psi 不檢查）
-    for name, code in {'harness': harness, **({'nopsi': harness.replace(guard, '')} if control else {})}.items():
+    plain = (source / 'ForkModelBundle.swift').read_text()
+    unguarded = re.sub(r'        if occupied, .*?\n        }\n', '', plain, flags=re.S)
+    if unguarded == plain:
+        stop('ForkModelBundle.swift 裡找不到「磁碟不支援對調」的檢查')
+    nopsi = harness.replace(guards[0], '').replace(guards[1], '').replace('(0..<128)', '(0..<data.count / 4)')
+    builds = {}   # 同時編：正常的；失效對照（psi 不檢查、不看磁碟支不支援對調）
+    for name, code, bundle_ in [('main', harness, plain)] + ([('control', nopsi, unguarded)] if control else []):
         (work / name).mkdir()
         (work / name / 'Harness.swift').write_text(code)   # 有 @main，不能叫 main.swift
-        builds[name] = subprocess.Popen(['swiftc', '-swift-version', '5', '-D', 'DEBUG', '-parse-as-library', '-o', str(work / name / 'run'),
-                                         str(work / name / 'Harness.swift'), *sources], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    for name, b in builds.items():
+        (work / name / 'ForkModelBundle.swift').write_text(bundle_)
+        exe = work / name / 'run'
+        builds[exe] = subprocess.Popen(['swiftc', '-swift-version', '5', '-D', 'DEBUG', '-parse-as-library', '-o', str(exe), str(work / name / 'Harness.swift'),
+                                        str(work / name / 'ForkModelBundle.swift'), str(source / 'ForkSingleFlight.swift')],
+                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    for b in builds.values():
         log = b.communicate()[0]
         if b.returncode:
-            stop(f'離線的小程式編不起來（{name}）：{log[-1500:]}')
-    exe = work / 'harness/run'
+            stop(f'離線的小程式編不起來：{log[-1500:]}')
+    exe, control_exe = [*builds, None][:2]
     models = work / 'models'
 
     def bundle(name, skip=(), **contents):
@@ -495,20 +574,23 @@ def offline(out, cache, control):
         line = next(l for l in text.splitlines(True) if BAD_MIL in l)
         check('離線的負對照：雜湊表少一行、錯一個字都判成不符', table_of(text.replace(line, '')) != real != table_of(text.replace(real[PLDA], real[PLDA][::-1])))
     # PLDA 的 psi
-    def plda(name, values):
+    def plda(name, values, extra=b''):
         (work / 'psi' / name).mkdir(parents=True)
         (work / 'psi' / name / PLDA).write_text(json.dumps({'tensors': {} if values is None else {
-            'psi': {'data_base64': base64.b64encode(struct.pack(f'<{len(values)}f', *values)).decode()}}}))
+            'psi': {'data_base64': base64.b64encode(struct.pack(f'<{len(values)}f', *values) + extra).decode()}}}))
     for name, values in {'ok': [1.0] * 128, 'short': [1.0] * 127, 'nan': [1.0] * 127 + [float('nan')], 'inf': [float('inf')] + [1.0] * 127, 'none': None}.items():
         plda(name, values)
-    cases = [work / 'psi' / n for n in ('ok', 'short', 'nan', 'inf', 'none')]
+    plda('tail', [1.0] * 128, b'xyz')
+    cases = [work / 'psi' / n for n in ('ok', 'short', 'nan', 'inf', 'none', 'tail')]
     d = run('psi', files, *cases)
-    want = {'files': 128, 'ok': 128, 'short': -1, 'nan': -1, 'inf': -1, 'none': -1}
-    check('離線：PLDA 的 psi 要 128 個有限的數', d == want, str(d))
+    want = {'files': 128, 'ok': 128, 'short': -1, 'nan': -1, 'inf': -1, 'none': -1, 'tail': -1}
+    check('離線：PLDA 的 psi 要剛好 512 個位元組、都是有限的數', d == want, str(d))
     if control:
-        d = json.loads(subprocess.run([str(work / 'nopsi/run'), 'psi', str(files), *map(str, cases)], capture_output=True, text=True, timeout=60).stdout)
-        check('離線的負對照：拿掉檢查就收下 127 個、NaN、無限大', d != want and d['short'] == 127 and d['nan'] == d['inf'] == 128, str(d))
+        d = json.loads(subprocess.run([str(control_exe), 'psi', str(files), *map(str, cases)], capture_output=True, text=True, timeout=60).stdout)
+        check('離線的負對照：拿掉檢查就收下 127 個、NaN、無限大、多 3 個位元組', d != want and d['short'] == 127 and d['nan'] == d['inf'] == d['tail'] == 128, str(d))
     swap_checks(exe, work / 'swap', control)
+    exfat_checks(exe, control_exe, work / 'exfat')
+    identity_checks(exe, work / 'identity', control)
     if control:
         d = run('flight', '--disabled')
         check('離線的失效對照：每次各自準備時做 20 次以上（第一條判成不符）', not once(d) and d['together']['made'] >= 20, str(d['together']))
@@ -518,16 +600,32 @@ def offline(out, cache, control):
 
 class App:
     def __init__(self, a):
-        self.home, self.ctl_path, self.pid, self.out = a.paths[0], a.paths[1], a.pid, a.out
+        self.home, self.ctl_path, self.pid, self.app, self.out = a.paths[0], a.paths[1], a.pid, a.app, a.out
         self.hub = Hub(a.cache, a.port)
-        self.folder, self.staging = self.home / FOLDER, self.home / (FOLDER + '-new')
+        self.folder = self.home / FOLDER
+        # app 把這次用的暫存資料夾名稱寫進 log（系統的 TemporaryItems 不能列出內容）
+        temp = subprocess.run(['getconf', 'DARWIN_USER_TEMP_DIR'], capture_output=True, text=True, check=True).stdout.strip()
+        self.temp, self.log = Path(temp, 'TemporaryItems'), self.out / f'{a.step}-log.txt'
+        self.logger = subprocess.Popen(['/usr/bin/log', 'stream', '--level', 'info', '--style', 'compact', '--predicate',
+                                        f'processID == {a.pid} AND subsystem == "com.weiwei.shiyin" AND category == "transcribe"'],
+                                       stdout=self.log.open('w'), stderr=subprocess.DEVNULL)
+        atexit.register(self.logger.kill)
+        time.sleep(2)   # log stream 要一下才接上
 
     def ctl(self, *a):
         subprocess.run([str(self.ctl_path), *map(str, a)], check=True, stdout=subprocess.DEVNULL)
 
     def alive(self):
-        exe = subprocess.run(['ps', '-o', 'comm=', '-p', str(self.pid)], capture_output=True, text=True).stdout.strip()
-        return exe.endswith('/Contents/MacOS/Shiyin')
+        return same_app(self.pid, self.app)
+
+    def staged(self):
+        """這一段用過的暫存資料夾，照順序"""
+        return [self.temp / n for n in re.findall(r'staging (NSIRD_\S+)', self.log.read_text(errors='replace'))]
+
+    def clean(self, at_least=1):
+        """真的用過暫存（log 有名稱），而且都刪掉了"""
+        self.wait('log 的暫存名稱', lambda: len(self.staged()) >= at_least, 5)
+        return len(self.staged()) >= at_least and not [d for d in self.staged() if d.exists()]
 
     def wait(self, what, ok, timeout=60, crash_ok=False):
         """等到 ok() 成立；DEBUG 版不見就馬上停下來，不等到逾時"""
@@ -650,7 +748,9 @@ def race(app, expect_crash):
     if not check(f'背景下載停在 {first}（其他檔都有，模型還不能用）', app.wait('下載停住', lambda: first in hub.asked, 40), f'要了 {hub.asked[-3:]}、其他 {hub.other[:3]}、{app.diarizer()}'):
         return
     name = first.split('/')[0]
-    place = app.folder if expect_crash else app.staging / app.folder.name
+    if not expect_crash:
+        app.wait('log 的暫存名稱', lambda: len(app.staged()) == 2, 5)   # 第一次連不上、這一次
+    place = app.folder if expect_crash else [app.folder.parent, *app.staged()][-1] / app.folder.name
     on_disk = [(place / name / f).is_file() for f in ('coremldata.bin', 'weights/weight.bin', 'model.mil')]
     check('這時的檔案正是修正前會當掉的樣子（有 coremldata.bin、沒有 model.mil）', on_disk == [True, True, False], str(on_disk))
     if not expect_crash:
@@ -684,7 +784,7 @@ def race(app, expect_crash):
     check('引導的下載也完成', app.wait('下載完成', lambda: app.diarizer() == 'installed', 30), app.diarizer())
     twice = sorted({f for f in hub.asked if hub.asked.count(f) > 1 and f not in EXTRA})
     check('每個模型檔只下載一次', not twice and not hub.other, f'共 {len(hub.asked)} 個；重複 {twice}；其他要求 {hub.other[:3]}')
-    check('模型齊全，沒有留下暫存', not complete(app) and not app.staging.exists(), str(complete(app)))
+    check('模型齊全，沒有留下暫存', not complete(app) and app.clean(), str(complete(app)))
     app.wait('錄音檔壓縮', lambda: app.job(meeting, 'compress')['status'] == 'done', 30)   # 轉錄完 app 會把 WAV 壓成 m4a（上游的功能）
     after = app.audio()
     check('轉錄完錄音檔還在、長度一樣', abs(after['seconds'] - before['seconds']) < 0.3, f'{before["seconds"]} → {after["seconds"]} 秒')
@@ -700,6 +800,10 @@ def seed(home, kind, out):
     (folder / target).unlink()
     if kind == 'stuck':
         (folder / PLDA).write_text(BROKEN)
+        (home / KEEPSAKE / folder.name).mkdir(parents=True)
+        (home / KEEPSAKE / folder.name / PLDA).write_text('mine')
+        (home / KEEPSAKE / 'note.txt').write_text('mine')
+        (out / 'keepsake.json').write_text(json.dumps(snapshot(home / KEEPSAKE)))
     rest = {k: v for k, v in snapshot(folder).items() if not k.startswith(target.split('/')[0]) and (kind, k) != ('stuck', PLDA)}
     (out / f'seed-{kind}.json').write_text(json.dumps(rest))
     if kind == 'stuck':
@@ -712,7 +816,7 @@ def seed(home, kind, out):
 
 def repaired(app, kind, *names):
     rest = json.loads((app.out / f'seed-{kind}.json').read_text())
-    check('缺的檔補回來，模型齊全，沒有留下暫存', not complete(app) and not app.staging.exists(), str(complete(app)))
+    check('缺的檔補回來，模型齊全，沒有留下暫存', not complete(app) and app.clean(), str(complete(app)))
     now = app.files()
     changed = [k for k, v in rest.items() if now.get(k) != v]
     check('其他模型的檔都沒被動過（inode、修改時間、內容）', not changed, str(changed[:5]))
@@ -790,6 +894,9 @@ def interrupt(app):
             break
         time.sleep(0.1)
     check('app 結束了', not app.alive())
+    left = [d for d in app.staged() if d.exists()]
+    check('暫存在系統的資料夾裡', len(left) == 1, str([d.name for d in left]))
+    # 不刪：macOS 不讓別的程式刪 app 的暫存（Operation not permitted），由系統清理
     now = app.files()
     check('換到一半被關掉：原本的檔都在原處', now == orig, f'不同 {[k for k in orig if now.get(k) != orig[k]][:5]}')
 
@@ -803,8 +910,7 @@ def resume(app):
     def fails(title, message, *broken, marker=REVISION, during=None):
         """弄壞幾個檔、按下載：要失敗，原處一個檔都沒變"""
         app.folder.mkdir(parents=True, exist_ok=True)
-        shutil.rmtree(app.staging, ignore_errors=True)   # 每一種都從齊全、沒有暫存的開始：上一種留下的好檔會直接拿來用，就不下載了
-        for i in hub.items:
+        for i in hub.items:   # 每一種都從齊全的開始，不受前一種影響
             path = app.folder / i['path']
             if (i['path'] == PLDA or i['path'].split('.mlmodelc/')[0] in USED) and not (path.is_file() and sha256(path) == sha256(hub.files / i['path'])):
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -814,13 +920,14 @@ def resume(app):
             damage(app.folder / name)
         before = app.files()
         hub.asked.clear()
+        n = len(app.staged())
         app.ctl('diarizer')
         if during:
             during()
         failed_ = app.wait('下載失敗', lambda: app.diarizer().startswith('failed'), 60)
         check(f'{title}：說失敗', failed_ and message in app.diarizer() and hub.asked, app.diarizer())
         now = app.files()
-        check(f'{title}：原本的檔一個都沒變', now == before, f'不同 {[k for k in before if now.get(k) != before[k]][:5]}')
+        check(f'{title}：原本的檔一個都沒變、不留暫存', now == before and app.clean(n + 1), f'不同 {[k for k in before if now.get(k) != before[k]][:5]}')
 
     hub.missing = None
     fails('換版本，清單拿到、檔案下載失敗', MESSAGE, 'FBank.mlmodelc/weights/weight.bin', marker='0' * 40)
@@ -837,19 +944,33 @@ def resume(app):
         app.folder.chmod(0o755)
     hub.junk = {BAD_CORE}
     fails('下載回來大小對、內容不對', INCOMPLETE, BAD_CORE)
-    check('下載的內容不對：不留暫存', not app.staging.exists())
     hub.junk = set()
 
-    for name in (BAD_MIL, BAD_MIL2):   # 直接交給 CoreML 會讓 app 當掉
+    # 換版本換到一半：第一組換好、第二組下載不了。兩個 model.mil 都是亂碼，直接交給 CoreML 會讓 app 當掉
+    for name in (BAD_MIL, BAD_MIL2):
         damage(app.folder / name)
-    names = {BAD_MIL.split('/')[0], BAD_MIL2.split('/')[0]}
-    rest = {k: v for k, v in app.files().items() if k.split('/')[0] not in names | {MARKER}}
+    (app.folder / MARKER).write_text('0' * 40 + '\n')
+    first, second = BAD_MIL.split('/')[0], BAD_MIL2.split('/')[0]
+
+    def others():
+        return {k: v for k, v in app.files().items() if k.split('/')[0] not in (first, second, MARKER)}
+
+    def group(name):
+        return {k: v for k, v in app.files().items() if k.startswith(name)}
+    rest, broken = others(), group(second)
+    n = len(app.staged())
     hub.asked.clear()
+    hub.missing = {f'{second}/{f}' for f in FILES}
     app.ctl('diarizer')
-    check('兩個 model.mil 都是亂碼：不當掉、換好', app.wait('裝好', lambda: app.diarizer() == 'installed', 60), app.diarizer())
-    now = app.files()
-    check('只換壞的兩個，其他沒動、沒有留下暫存', not complete(app) and not app.staging.exists() and not [k for k, v in rest.items() if now.get(k) != v]
-          and {f.split('/')[0] for f in hub.asked} - EXTRA == names, f'要了 {sorted({f.split("/")[0] for f in hub.asked})}')
+    check('換版本換到一半：說下載失敗、不當掉', app.wait('下載失敗', lambda: app.diarizer().startswith('failed'), 60) and MESSAGE in app.diarizer(), app.diarizer())
+    check('換版本換到一半：第一組換好，第二組原樣留著，標記沒改，不留暫存', not [f for f in complete(app) if not f.startswith(second)] and group(second) == broken
+          and (app.folder / MARKER).read_text().strip() == '0' * 40 and others() == rest and app.clean(n + 2), str(complete(app)))
+    hub.asked.clear()
+    hub.missing = set()
+    app.ctl('diarizer')
+    check('再試：裝好', app.wait('裝好', lambda: app.diarizer() == 'installed', 60), app.diarizer())
+    check('再試：只補第二組，標記更新，其他沒動，不留暫存', not complete(app) and (app.folder / MARKER).read_text().strip() == REVISION and others() == rest
+          and app.clean(n + 3) and {f.split('/')[0] for f in hub.asked} - EXTRA == {second}, f'要了 {sorted({f.split("/")[0] for f in hub.asked})}')
     meeting, before = app.meeting()['id'], app.audio()
     app.ctl('rediarize', meeting, 'auto')
     check('換好之後重新辨識說話者成功', app.wait('重新辨識', lambda: app.job(meeting, 'rediarize')['status'] == 'done', 60), str(app.job(meeting, 'rediarize').get('error')))
@@ -864,6 +985,7 @@ def main():
     ap.add_argument('--cache', type=Path)
     ap.add_argument('--port', type=int)
     ap.add_argument('--pid', type=int)
+    ap.add_argument('--app', type=Path)
     ap.add_argument('--control', action='store_true')
     ap.add_argument('--expect-crash', action='store_true')
     a = ap.parse_args()
@@ -875,7 +997,7 @@ def main():
             return print(s.getsockname()[1])
     in_app = a.step in ('race', 'stuck', 'offline-app', 'interrupt', 'resume')
     if (a.step != 'fetch' and not a.out) or (a.step in ('fetch', 'offline') or in_app) and not a.cache \
-            or in_app and not (len(a.paths) == 2 and a.port and a.pid) or a.step == 'seed' and len(a.paths) != 2:
+            or in_app and not (len(a.paths) == 2 and a.port and a.pid and a.app) or a.step == 'seed' and len(a.paths) != 2:
         ap.error(f'{a.step} 的參數不對')
     if a.out:
         a.out.mkdir(parents=True, exist_ok=True)
@@ -891,6 +1013,8 @@ def main():
          'interrupt': lambda: interrupt(app), 'resume': lambda: resume(app)}[a.step]()
         if not a.expect_crash and a.step != 'interrupt':
             check('最後 app 還在', app.alive())
+        if a.step in ('stuck', 'offline-app', 'interrupt', 'resume'):
+            check('旁邊使用者自己的資料夾沒有動過', snapshot(app.home / KEEPSAKE) == json.loads((a.out / 'keepsake.json').read_text()))
     sys.exit(1 if failed else 0)
 
 

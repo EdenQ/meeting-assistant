@@ -15,11 +15,13 @@ enum ForkDiarizerModels {
     enum Failure: LocalizedError {
         case download(String)
         case incomplete
+        case cannotSwap(folder: String)
 
         var errorDescription: String? {
             switch self {
             case .download(let reason): String(localized: "說話者辨識的模型下載不了：\(reason)")
             case .incomplete: String(localized: "說話者辨識的模型下載後還是不完整，請稍後再試一次")
+            case .cannotSwap(let folder): String(localized: "說話者辨識的模型壞了，這個磁碟的格式又不能安全地換掉它。請先刪掉「\(folder)」，再下載一次")
             }
         }
     }
@@ -32,10 +34,8 @@ enum ForkDiarizerModels {
     private static let diarizerItems = [Names.segmentationFile, Names.fbankFile, Names.embeddingFile, Names.pldaRhoFile, Names.pldaParameters]
     private static let recheckItem = ModelNames.Diarizer.embeddingFile
     private static var folder: URL { SpeakerRecheck.modelsDirectory }
-    /// 備齊新檔的地方，跟 `folder` 同一個磁碟。不放 `tmp/`：開機會清掉下載到一半的
-    private static var staging: URL { folder.deletingLastPathComponent().appendingPathComponent("speaker-diarization-new", isDirectory: true) }
 
-    /// `Repo.diarizer.revision` 這一版的檔（FluidAudio 0.17.7）。更新 FluidAudio 換了版本要一起改，check.sh #30 會核對
+    /// `Repo.diarizer.revision` 這一版的檔（FluidAudio 0.17.7）。更新 FluidAudio 換了版本要一起改（fork design §F30.7），check.sh #30 會核對
     private static let bundle = ForkModelBundle(sha256: [
         "Segmentation.mlmodelc/analytics/coremldata.bin": "64265f8e7ad41a5f68d630c15288c2499cca5892ad49e20096819cdeac004cdb",
         "Segmentation.mlmodelc/coremldata.bin": "ea51481b8bd3e496ad3cf16f066ddaa37f20e8772eaac76b3393c28de20e06bc",
@@ -86,8 +86,7 @@ enum ForkDiarizerModels {
             _ = try await diarizer()
             try await ensure([recheckItem])
             let models = Recheck(embeddingModel: try model(recheckItem, in: folder))
-            // 兩組都核對過了：清掉下載到一半的暫存，寫上版本標記
-            try? FileManager.default.removeItem(at: staging)
+            // 兩組都核對過了才寫版本標記
             if !revisionMatches { try? Data((Repo.diarizer.revision + "\n").utf8).write(to: marker, options: .atomic) }
             return models
         }
@@ -115,11 +114,17 @@ enum ForkDiarizerModels {
         // 下載器一定會要說話者辨識的那一組，好的都要先放過去才不會重新下載
         let good = (diarizerItems + [recheckItem]).filter { !bad.contains($0) && bundle.isIntact($0, in: folder) }
         do {
-            try await bundle.replace(bad, keeping: good, in: folder, staging: staging,
-                                     download: { try await download(items, to: $0) }, load: tryLoading)
+            try await bundle.replace(bad, keeping: good, in: folder, download: { staging in
+                log.info("diarizer models: staging \(staging.lastPathComponent, privacy: .public)")   // check.sh #30 靠這一行找暫存資料夾
+                try await download(items, to: staging)
+            }, load: tryLoading)
         } catch {
             log.error("diarizer models: not replaced: \(String(describing: error), privacy: .public)")
-            throw error is ForkModelBundle.Damaged ? Failure.incomplete : error
+            switch error {
+            case is ForkModelBundle.Damaged: throw Failure.incomplete
+            case is ForkModelBundle.CannotSwap: throw Failure.cannotSwap(folder: folder.path)
+            default: throw error
+            }
         }
     }
 
@@ -155,10 +160,11 @@ enum ForkDiarizerModels {
         }
         let file = try JSONDecoder().decode(File.self, from: Data(contentsOf: folder.appendingPathComponent(Names.pldaParameters)))
         let data = file.tensors["psi"].flatMap { Data(base64Encoded: $0.data_base64, options: .ignoreUnknownCharacters) } ?? Data()
+        guard data.count == 512 else { throw CocoaError(.fileReadCorruptFile) }
         let psi = data.withUnsafeBytes { bytes in
-            (0..<data.count / 4).map { Double(bytes.loadUnaligned(fromByteOffset: $0 * 4, as: Float.self)) }
+            (0..<128).map { Double(bytes.loadUnaligned(fromByteOffset: $0 * 4, as: Float.self)) }
         }
-        guard psi.count == 128, psi.allSatisfy(\.isFinite) else { throw CocoaError(.fileReadCorruptFile) }
+        guard psi.allSatisfy(\.isFinite) else { throw CocoaError(.fileReadCorruptFile) }
         return psi
     }
 }
