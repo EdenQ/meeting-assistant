@@ -49,7 +49,7 @@ check(plist.get('ShiyinIssuesURL') == f'https://github.com/{REPO}/issues', f'Res
 release = '\n'.join(l.split(' #')[0].rstrip() for l in (ROOT / '.github/workflows/release.yml').read_text().splitlines() if not l.lstrip().startswith('#'))
 feeds = re.findall(r'SHIYIN_UPDATE_URL\S* .*|vars\.SHIYIN_UPDATE_URL', release)
 check(feeds == ['SHIYIN_UPDATE_URL: https://github.com/${{ github.repository }}' + FEED], f'release.yml 的更新網址從 github.repository 組出來，不用 vars（{feeds}）')
-steps = [release.find(s) for s in ('scripts/make-dmg.sh', 'scripts/fork/check-release.sh out "$GITHUB_REPOSITORY"', 'actions/upload-artifact', 'gh release create')]
+steps = [release.find(s) for s in ('scripts/make-dmg.sh', 'scripts/fork/check-release.sh out "$GITHUB_REPOSITORY"', 'actions/upload-artifact', 'scripts/fork/create-release.sh out', 'gh release create')]
 check(-1 not in steps and steps == sorted(steps), f'release.yml 建置之後、上傳和建立 Release 之前跑 check-release.sh（{steps}）')
 for name in ('README.md', '.github/README.md'):
     text = (ROOT / name).read_text()

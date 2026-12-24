@@ -16,8 +16,8 @@ security unlock-keychain -p "$(cat "$DIR/password")" "$KEYCHAIN"
 P12_PASSWORD="$(openssl rand -hex 16)"
 umask 077   # MA-FORK(F31)
 WORK="$(mktemp -d)"
-trap '[ -n "$KEEP" ] || rm -rf "$WORK"' EXIT   # MA-FORK(F31)：匯出、設 secret 失敗或被中斷，都不留下私鑰
-trap 'exit 130' INT; trap 'exit 143' TERM HUP   # MA-FORK(F31)
+trap '[ -n "$KEEP" ] || rm -rf "$WORK"' EXIT   # MA-FORK(F31)：匯出、設 secret 失敗、印不出密碼或被中斷，都不留下私鑰
+trap 'exit 130' INT; trap 'exit 143' TERM HUP; trap 'exit 141' PIPE   # MA-FORK(F31)
 P12="$WORK/shiyin-signing.p12"
 security export -k "$KEYCHAIN" -t identities -f pkcs12 -P "$P12_PASSWORD" -o "$P12"
 
@@ -26,7 +26,7 @@ if [ -n "$REPO" ]; then   # MA-FORK(F31)
   printf '%s' "$P12_PASSWORD" | gh secret set SHIYIN_SIGNING_P12_PASSWORD --repo "$REPO"
   echo "已設定 ${REPO} 的 SHIYIN_SIGNING_P12、SHIYIN_SIGNING_P12_PASSWORD"
 else
-  KEEP=1   # MA-FORK(F31)：給自己保存的，成功才留著
   echo "已匯出：${P12}"
   echo "密碼：${P12_PASSWORD}"
+  KEEP=1   # MA-FORK(F31)：位置和密碼都印成功了才留著
 fi

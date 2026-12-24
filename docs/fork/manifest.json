@@ -2217,6 +2217,7 @@
       "forkFiles": [
         "Sources/Shiyin/Fork/Update/ForkUpdateURL.swift",
         "scripts/fork/check-release.sh",
+        "scripts/fork/create-release.sh",
         "scripts/fork/f31-update-url-check.py",
         "scripts/fork/f31-release-check-test.py"
       ],
@@ -2291,7 +2292,7 @@
         {
           "file": "scripts/export-signing-cert.sh",
           "line": 20,
-          "hook": "trap 'exit 130' INT; trap 'exit 143' TERM HUP"
+          "hook": "trap 'exit 130' INT; trap 'exit 143' TERM HUP; trap 'exit 141' PIPE"
         },
         {
           "file": "scripts/export-signing-cert.sh",
@@ -2300,7 +2301,7 @@
         },
         {
           "file": "scripts/export-signing-cert.sh",
-          "line": 29,
+          "line": 31,
           "hook": "KEEP=1"
         }
       ],

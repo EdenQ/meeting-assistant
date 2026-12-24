@@ -1,6 +1,6 @@
 # 打包拾音（design §12）：
-# - 推 v* 的 tag（例如 v3.0.1）：建置 DMG、建立 GitHub Release
-# - 在 Actions 頁面手動執行：只建置，DMG 放在這次執行的 artifact
+# - 推 v* 的 tag（例如 v3.0.1）：建置 DMG、建立**草稿** Release；驗過、使用者同意後才公開（CLAUDE.md「發布的步驟」）
+# - 在 Actions 頁面手動執行：只建置，DMG 放在這次執行的 artifact；選了 tag 也一樣，不會發布
 #
 # 需要的設定（Settings → Secrets and variables → Actions）：
 #   secrets.SHIYIN_SIGNING_P12 / SHIYIN_SIGNING_P12_PASSWORD  自簽憑證（scripts/export-signing-cert.sh 匯出）；沒有的話會用 ad-hoc 簽，被「檢查要發布的檔案」擋下來
@@ -30,7 +30,7 @@ jobs:
           sw_vers
 
       - name: 確認 tag 跟版本號一致
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')   # MA-FORK(F31)：手動執行也可以選 tag
         run: |
           VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resources/Info.plist)"
           if [ "v${VERSION}" != "${GITHUB_REF_NAME}" ]; then
@@ -54,7 +54,7 @@ jobs:
         run: scripts/ci/import-signing-cert.sh
 
       - name: 更新內容（tag 的說明文字）
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')   # MA-FORK(F31)：手動執行也可以選 tag
         run: |
           git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
           {
@@ -83,20 +83,17 @@ jobs:
           path: out/
           if-no-files-found: error
 
-      - name: 建立 GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: 建立草稿 Release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')   # MA-FORK(F31)：手動執行也可以選 tag
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "${GITHUB_REF_NAME}" out/* \
-            --title "會議助手 ${GITHUB_REF_NAME#v}" \
-            --notes "${SHIYIN_RELEASE_NOTES:-會議助手 ${GITHUB_REF_NAME#v}}"
+        run: scripts/fork/create-release.sh out   # MA-FORK(F31)
 
       - name: 發布到公開的 releases repo
-        if: startsWith(github.ref, 'refs/tags/v') && vars.SHIYIN_RELEASES_REPO != ''
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.SHIYIN_RELEASES_REPO != ''   # MA-FORK(F31)
         env:
           GH_TOKEN: ${{ secrets.SHIYIN_RELEASES_TOKEN }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" out/* --repo "${{ vars.SHIYIN_RELEASES_REPO }}" \
+          gh release create "${GITHUB_REF_NAME}" out/* --repo "${{ vars.SHIYIN_RELEASES_REPO }}" --draft \
             --title "會議助手 ${GITHUB_REF_NAME#v}" \
             --notes "${SHIYIN_RELEASE_NOTES:-會議助手 ${GITHUB_REF_NAME#v}}"
