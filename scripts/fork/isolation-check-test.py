@@ -6,6 +6,8 @@
   - 正對照：沒改、只加 fork 的新檔、加了標記的接點 → exit 0
   - 負對照：沒標記的修改、已 stage 的改名（R100）、已 commit 的改名、改名又改內容、刪檔、換成連結（type change）、
     改名的上游腳本 → exit 1
+  - 拿掉上游的程式（DF36）：登記檔、行、零殘留、--write、--register-removal、還沒實作的 ownedFiles
+  - git 沒列出行的改動（REV-STATS P2-1）：.gitattributes、NUL、textconv、git 看不到的改動都不能當成沒改
 不碰專案的 repo、不改 git 設定（commit 用 -c 帶名字）。用法：python3 scripts/fork/isolation-check-test.py [-v]
 """
 import json
@@ -14,10 +16,28 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 # ISOLATION_CHECK=<別的版本的 isolation-check.py>：拿舊版跑同樣的情境，看舊版漏掉哪些
 CHECK = os.environ.get('ISOLATION_CHECK') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'isolation-check.py')
 VERBOSE = '-v' in sys.argv
+
+
+def each(fn, cases):
+    """每個情境用自己的 repo、互不影響：4 個同時跑，照原本的順序印。fn 回傳 (對不對, 要印的行)；回傳失敗的個數"""
+    failures = 0
+    with ThreadPoolExecutor(4) as pool:
+        for ok, out in pool.map(lambda c: fn(*c), cases):
+            failures += not ok
+            print('\n'.join(out))
+    return failures
+
+
+def details(out, ok, bad=()):
+    """不符（或 -v）時列出檢查報的問題"""
+    if ok and not VERBOSE:
+        return []
+    return ['       ' + l for l in [*bad, *([l for l in out.splitlines() if l.startswith('  - ')] or out.splitlines()[-3:])]]
 
 
 def git(repo, *args):
@@ -54,8 +74,8 @@ def make_base(root):
     return repo
 
 
-def run(repo, *extra):
-    r = subprocess.run([sys.executable, CHECK, '--root', repo, '--base', 'base', *extra], capture_output=True, text=True)
+def run(repo, *extra, **env):
+    r = subprocess.run([sys.executable, CHECK, '--root', repo, '--base', 'base', *extra], capture_output=True, text=True, env={**os.environ, **env})
     return r.returncode, r.stdout + r.stderr
 
 
@@ -244,6 +264,386 @@ VOICE_CASES = [
 ]
 
 
+# ---------- 拿掉上游的程式（fork design §F0.3、DF36） ----------
+# 字樣、檔名都是虛構的：這支測試也在 F27 零殘留的掃描範圍裡，不要寫真的字樣、也不要為它加例外
+LINES = 'Sources/Lines.swift'    # 第 n 行是「let vn = n」，刪哪幾行一看就知道
+BLOCKS = 'Sources/Blocks.swift'  # 前後都是相同的 }（GuideView 的形狀）：6-9 是要拿掉的區塊，3-5 是緊接在上面的另一段
+BLOCKS_TEXT = '''func blocks() {
+    if first { a() }
+    if second {
+        bravo(withTheSameLongArgumentList: true)
+    }
+    // RemovedFoo
+    if third {
+        delta(withTheSameLongArgumentList: true)
+    }
+}
+'''
+# -U0 時 git 先把檔尾相同的部分以 1024 位元組為單位略過，切點落在區塊最後那個 } 前面時，範圍就會往上偏一行：
+# 從那個 } 到檔尾補成 1000 位元組，讓切點落在上一行相同的部分裡
+BLOCKS_TEXT += '// tail ' + '-' * (1000 - len('    }\n}\n// tail \n')) + '\n'
+MOVED = ''.join(f'// moved line {i}: some content that is long enough to be recognised\n' for i in range(30))
+
+
+def removal_repo(root):
+    repo = os.path.join(root, 'removal-base')
+    os.makedirs(repo)
+    git(repo, 'init', '-q', '-b', 'main')
+    write(repo, LINES, ''.join(f'let v{i} = {i}\n' for i in range(1, 41)))
+    write(repo, BLOCKS, BLOCKS_TEXT)
+    write(repo, 'Sources/Gone.swift', MOVED)
+    write(repo, 'Sources/Only.swift', 'let only = 1\nlet more = 2\n')
+    write(repo, 'tools/helper.py', 'print("helper")\n')
+    write(repo, 'Resources/icon.png', 'PNG\0old')
+    write(repo, 'tools/other.py', 'print("other")\n')
+    write(repo, 'scripts/windows/pack.ps1', '# RemovedFoo\n')
+    write(repo, 'docs/fork/manifest.json', json.dumps({'upstream': {'base': {'tag': 'base'}}, 'rules': {}, 'features': {
+        f: {'forkFiles': [], 'symbols': [], 'upstreamFiles': [], 'markers': []} for f in ('F2', 'F3')}}, indent=2) + '\n')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '-q', '-m', 'base')
+    git(repo, 'tag', 'base')
+    return repo
+
+
+def read(repo, path):
+    return open(os.path.join(repo, path), encoding='utf-8').read()
+
+
+def edit(repo, path, drop=(), after=None, put=None):
+    """拿掉基準的 drop 這幾行；after：{行號: 接在後面的文字}；put：{行號: 換成的文字}"""
+    out = []
+    for n, line in enumerate(git(repo, 'show', f'base:{path}').split('\n')[:-1], 1):
+        if put and n in put:
+            out.append(put[n])
+        elif n not in drop:
+            out.append(line)
+        if after and n in after:
+            out.append(after[n])
+    write(repo, path, '\n'.join(out) + '\n')
+
+
+def change(repo, fn):
+    m = json.loads(read(repo, 'docs/fork/manifest.json'))
+    fn(m['features'])
+    write(repo, 'docs/fork/manifest.json', json.dumps(m, indent=2) + '\n')
+
+
+def lines(repo, *items, fid='F2'):
+    """手動寫登記，不靠 --register-removal：(檔, 起, 迄)"""
+    def fn(feats):
+        r = feats[fid].setdefault('removed', {}).setdefault('lines', [])
+        for path, a, b in items:
+            r.append({'file': path, 'base': f'{a}-{b}', 'first': git(repo, 'show', f'base:{path}').split('\n')[a - 1].strip()})
+    change(repo, fn)
+
+
+def removed(repo, fid='F2', **keys):
+    change(repo, lambda feats: feats[fid].setdefault('removed', {}).update(keys))
+
+
+def rm(repo, path):
+    os.remove(os.path.join(repo, path))
+
+
+HOOK = 'forkHook()   // MA-FORK(F2)'
+HOOK3 = 'otherHook()   // MA-FORK(F3)'
+
+
+def files_only(delete, listed, fid='F2'):
+    def setup(repo):
+        for path in delete:
+            rm(repo, path)
+        removed(repo, fid, files=listed)
+    return setup
+
+
+def r_two_features(repo):
+    files_only(['Sources/Gone.swift'], ['Sources/Gone.swift'])(repo)
+    removed(repo, 'F3', files=['Sources/Gone.swift'])
+
+
+def r_moved(repo):
+    mv(repo, 'Sources/Gone.swift', 'Sources/Shiyin/Fork/Moved.swift')
+    removed(repo, files=['Sources/Gone.swift'])
+
+
+def r_dir_instead(repo):
+    rm(repo, 'Sources/Gone.swift')
+    os.makedirs(os.path.join(repo, 'Sources/Gone.swift'))
+    removed(repo, files=['Sources/Gone.swift'])
+
+
+def r_file_and_lines(repo):
+    files_only(['Sources/Gone.swift'], ['Sources/Gone.swift'])(repo)
+    lines(repo, ('Sources/Gone.swift', 1, 2))
+
+
+def cut(drop, *listed, after=None, put=None, path=LINES):
+    """拿掉行、更新接點、登記 listed"""
+    def setup(repo):
+        edit(repo, path, drop, after, put)
+        run(repo, '--write')
+        if listed:
+            lines(repo, *[(path, a, b) for a, b in listed])
+    return setup
+
+
+def r_wrong_first(repo):
+    cut({5, 6}, (5, 6))(repo)
+    change(repo, lambda feats: feats['F2']['removed']['lines'][0].update(first='let v6 = 6'))
+
+
+def r_two_owners(repo):
+    """上下兩個功能各登記相鄰的一段；git 報成一整段"""
+    edit(repo, BLOCKS, set(range(3, 10)))
+    lines(repo, (BLOCKS, 6, 9))
+    lines(repo, (BLOCKS, 3, 5), fid='F3')
+
+
+def r_overlap(repo):
+    r_two_owners(repo)
+    change(repo, lambda feats: feats['F3']['removed']['lines'][0].update(base='3-6'))
+
+
+def r_unknown_key(repo):
+    removed(repo, extra=[])
+
+
+def r_owned(repo):
+    change(repo, lambda feats: feats['F2'].update(ownedFiles=[{'file': LINES, 'why': '測試'}]))
+
+
+def absent(place, text='x RemovedFoo x\n', allow=()):
+    def setup(repo):
+        write(repo, place, text)
+        removed(repo, absent=['RemovedFoo'], absentAllow=[{'file': f, 'text': w, 'why': '測試'} for f, w in allow])
+        # 基準的 Blocks.swift 本來就有這個字樣：拿掉
+        edit(repo, BLOCKS, set(range(6, 10)))
+        lines(repo, (BLOCKS, 6, 9))
+    return setup
+
+
+def register(repo, *args):
+    """跑 --register-removal，回傳 (exit, manifest 有沒有變, 輸出)"""
+    before = read(repo, 'docs/fork/manifest.json')
+    code, out = run(repo, '--register-removal', *args)
+    return code, before != read(repo, 'docs/fork/manifest.json'), out
+
+
+def expect(label, got, want):
+    return [] if got == want else [f'{label}：{got}（預期 {want}）']
+
+
+def r_write_keeps(repo):
+    edit(repo, LINES, {5, 6})
+    code, _ = run(repo, '--write')
+    return expect('--write 也要報錯', code, 1) + expect('removed 沒被寫進去', '"removed"' in read(repo, 'docs/fork/manifest.json'), False)
+
+
+def r_register(repo):
+    edit(repo, LINES, {5, 6, 20})
+    rm(repo, 'Sources/Gone.swift')
+    rm(repo, 'tools/helper.py')
+    code, changed, out = register(repo, 'F2', LINES, 'Sources/Gone.swift', 'tools/helper.py')
+    f = json.loads(read(repo, 'docs/fork/manifest.json'))['features']['F2']
+    bad = expect('exit、有寫', (code, changed), (0, True))
+    bad += expect('範圍', [(e['base'], e['first']) for e in f['removed']['lines']], [('5-6', 'let v5 = 5'), ('20-20', 'let v20 = 20')])
+    bad += expect('整個檔', f['removed']['files'], ['Sources/Gone.swift', 'tools/helper.py'])
+    bad += expect('印出內容給審查看', 'let v6 = 6' in out, True)
+    run(repo, '--write')   # 沒有接點、只有登記的檔不能被 --write 從 upstreamFiles 清掉
+    return bad + expect('upstreamFiles', json.loads(read(repo, 'docs/fork/manifest.json'))['features']['F2']['upstreamFiles'], [LINES])
+
+
+def r_register_other_hook(repo):
+    """旁邊是別的功能的接點：只給檔名時不寫那一段，其他段照寫"""
+    cut({5, 30}, after={4: HOOK3})(repo)
+    code, changed, out = register(repo, 'F2', LINES)
+    got = [e['base'] for e in json.loads(read(repo, 'docs/fork/manifest.json'))['features']['F2']['removed']['lines']]
+    return expect('exit、有寫', (code, changed), (1, True)) + expect('只寫 30', got, ['30-30']) + expect('提示明寫範圍', f'{LINES}:5-5' in out, True)
+
+
+def r_register_explicit(repo):
+    bad = r_register_other_hook(repo)
+    return bad + expect('明寫範圍', register(repo, 'F2', f'{LINES}:5-5')[:2], (0, True))
+
+
+def r_register_rejects(repo):
+    """參數不對：exit 2、manifest 不變（一個不對，其他對的也不寫）"""
+    edit(repo, LINES, {5, 6})
+    bad = []
+    for args in (['F2'], ['F9', LINES], ['F2', 'Sources'], ['F2', 'Sources/'], ['F2', 'Sources/*.swift'], ['F2', f'{LINES}:5-7'], ['F2', f'{LINES}:6-5'],
+                 ['F2', 'Sources/Only.swift'], ['F2', LINES, 'Sources/None.swift'], ['F2', 'tools/other.py']):
+        bad += expect(' '.join(args), register(repo, *args)[:2], (2, False))
+    lines(repo, (LINES, 5, 5), fid='F3')
+    return bad + expect('別的功能登記過的行', register(repo, 'F2', f'{LINES}:5-6')[:2], (2, False))
+
+
+# ---------- git 沒有列出行的改動（fork design §F0.3、REV-STATS P2-1） ----------
+UNLISTED = f'{LINES}（基準第 5-6 行）：拿掉、換掉了上游的 2 行'
+UNSEEN = f'{LINES}：內容跟基準不同，但 git diff 列出來的行對不起來'
+
+
+def hidden(setup, says, attrs='', config=()):
+    """改 .gitattributes、暫存 repo 自己的 git 設定，再做 setup；輸出要有 says（失敗的原因要對）"""
+    def go(repo):
+        if attrs:
+            write(repo, '.gitattributes', attrs + '\n')
+        for key, value in config:
+            git(repo, 'config', key, value)
+        bad = setup(repo) or []
+        return bad + expect(f'輸出有「{says}」', says in run(repo)[1], True)
+    return go
+
+
+def nul(*listed):
+    """刪 5-6，另一行（接點）裡有 NUL：git 把整個檔當成二進位檔"""
+    return cut({5, 6}, *listed, put={30: 'let v30 = "\0"   // MA-FORK(F2)'})
+
+
+def h_crlf(repo):
+    path = os.path.join(repo, LINES)
+    data = open(path, 'rb').read()
+    with open(path, 'wb') as fh:
+        fh.write(data.replace(b'\n', b'\r\n'))
+
+
+def h_assume_unchanged(repo):
+    git(repo, 'update-index', '--assume-unchanged', LINES)
+    edit(repo, LINES, {5, 6})
+
+
+def h_write_refused(repo):
+    """看不出行的時候 --write、--register-removal 都不能動 manifest（原本的接點不能被拿掉）"""
+    cut((), after={4: HOOK})(repo)
+    git(repo, 'commit', '-qam', 'hook')
+    h_assume_unchanged(repo)
+    before = read(repo, 'docs/fork/manifest.json')
+    bad = expect('--write 的 exit', run(repo, '--write')[0], 1) + expect('manifest 不變', read(repo, 'docs/fork/manifest.json') == before, True)
+    return bad + expect('--register-removal', register(repo, 'F2', LINES)[:2], (2, False))
+
+
+def h_chmod(repo):
+    os.chmod(os.path.join(repo, LINES), 0o755)
+
+
+def h_chmod_and_cut(repo):
+    h_chmod(repo)
+    edit(repo, LINES, {5, 6})
+
+
+def h_user_config(repo):
+    """使用者的 git 設定、GIT_DIFF_OPTS 不影響結果：-U0 會把這個區塊報偏一行"""
+    for key, value in (('diff.context', '0'), ('diff.interHunkContext', '9'), ('diff.algorithm', 'patience'), ('diff.indentHeuristic', 'false'),
+                       ('diff.noprefix', 'true'), ('diff.suppressBlankEmpty', 'true'), ('diff.renames', 'copies'), ('color.ui', 'always')):
+        git(repo, 'config', key, value)
+    cut(set(range(6, 10)), (6, 9), path=BLOCKS)(repo)
+    return expect('GIT_DIFF_OPTS=-u0', run(repo, GIT_DIFF_OPTS='-u0', GIT_EXTERNAL_DIFF='true')[0], 0)
+
+
+def h_moved(repo):
+    """標成 -diff 的檔搬走又大改：照樣認得出是搬家"""
+    mv(repo, 'Sources/Gone.swift', 'Sources/Shiyin/Fork/Moved.swift')
+    moved = read(repo, 'Sources/Shiyin/Fork/Moved.swift').split('\n')
+    write(repo, 'Sources/Shiyin/Fork/Moved.swift', '\n'.join(moved[10:]))
+    removed(repo, files=['Sources/Gone.swift'])
+
+
+HIDDEN_CASES = [
+    ('hidden-text', hidden(cut({5, 6}), UNLISTED), 1),
+    ('hidden-attr-nodiff', hidden(cut({5, 6}), UNLISTED, '*.swift -diff'), 1),
+    ('hidden-attr-binary', hidden(cut({5, 6}), UNLISTED, '*.swift binary'), 1),
+    ('hidden-nul', hidden(nul(), UNLISTED), 1),
+    ('hidden-driver-binary', hidden(cut({5, 6}), UNLISTED, '*.swift diff=q', [('diff.q.binary', 'true')]), 1),
+    ('hidden-driver-textconv', hidden(cut({5, 6}), UNLISTED, '*.swift diff=q', [('diff.q.textconv', 'echo same #')]), 1),
+    ('hidden-driver-command', hidden(cut({5, 6}), UNLISTED, '*.swift diff=q', [('diff.q.command', 'true')]), 1),
+    ('hidden-assume-unchanged', hidden(h_assume_unchanged, UNSEEN), 1),
+    ('hidden-filter', hidden(cut({5, 6}), UNSEEN, '*.swift filter=q', [('filter.q.clean', 'git cat-file blob base:%f')]), 1),
+    ('hidden-crlf', hidden(h_crlf, UNSEEN, config=[('core.autocrlf', 'input')]), 1),
+    ('hidden-write-refused', hidden(h_write_refused, UNSEEN), 1),
+    ('hidden-cr-after-hook', hidden(cut((), after={4: HOOK + '\revil()'}), '加的這一行有 CR'), 1),
+    ('hidden-moved', hidden(h_moved, '看起來是搬到', '*.swift -diff'), 1),
+    ('hidden-rm-cached', hidden(lambda repo: git(repo, 'rm', '-q', '--cached', LINES) and None, '上游的檔被刪掉、搬走或改名了'), 1),
+    ('hidden-chmod-and-cut', hidden(h_chmod_and_cut, UNLISTED), 1),
+    ('hidden-absent-nul', hidden(absent('scripts/fork/x.sh', 'RemovedFoo\0\n'), 'scripts/fork/x.sh:1：還有'), 1),
+    # 正常的情況照樣通過
+    ('shown-attr-nodiff', hidden(cut({5, 6}, (5, 6)), 'PASS', '*.swift -diff'), 0),
+    ('shown-attr-binary', hidden(cut({5, 6}, (5, 6), after={4: HOOK}), 'PASS', '*.swift binary'), 0),
+    ('shown-nul', hidden(nul((5, 6), (30, 30)), 'PASS'), 0),
+    ('shown-chmod', hidden(h_chmod, '只改了檔案權限'), 0),
+    ('shown-icon', hidden(lambda repo: write(repo, 'Resources/icon.png', 'PNG\0new'), 'PASS'), 0),
+    ('shown-absent-image', hidden(absent('Resources/icon.png', 'PNG\0RemovedFoo'), 'PASS'), 0),
+    ('shown-user-config', hidden(h_user_config, 'PASS'), 0),
+]
+
+
+# (名稱, 準備, 預期 exit)；準備可以回傳不符的清單
+REMOVAL_CASES = [
+    ('file-registered', files_only(['Sources/Gone.swift'], ['Sources/Gone.swift']), 0),
+    ('file-outside-scope', files_only(['tools/helper.py'], ['tools/helper.py']), 0),
+    ('file-outside-unlisted', files_only(['tools/helper.py'], []), 0),
+    ('file-unregistered', files_only(['Sources/Gone.swift'], []), 1),
+    ('file-still-there', files_only([], ['Sources/Gone.swift']), 1),
+    ('file-now-directory', r_dir_instead, 1),
+    ('file-not-in-base', files_only([], ['Sources/None.swift']), 1),
+    ('file-directory', files_only(['tools/helper.py', 'tools/other.py'], ['tools/']), 1),
+    ('file-glob', files_only(['tools/helper.py', 'tools/other.py'], ['tools/*.py']), 1),
+    ('file-two-features', r_two_features, 1),
+    ('file-moved', r_moved, 1),
+    ('file-and-lines', r_file_and_lines, 1),
+    ('lines-registered', cut({5, 6, 20}, (5, 6), (20, 20)), 0),
+    ('lines-unregistered', cut({5, 6}), 1),
+    ('lines-partly', cut({5, 6, 7}, (5, 6)), 1),
+    ('lines-back-again', cut({5}, (5, 6)), 1),
+    ('lines-wrong-first', r_wrong_first, 1),
+    ('lines-bad-range', cut({5, 6}, (5, 6), (6, 5)), 1),
+    ('lines-overlap', r_overlap, 1),
+    # 緊接在純新增的接點旁邊誤刪：舊版（「同一處有接點就放行」）都會放行
+    ('near-hook-1', cut({5}, after={4: HOOK3}), 1),
+    ('near-hook-many', cut({5, 6, 7, 8}, after={4: HOOK3}), 1),
+    ('near-hook-registered', cut({5}, (5, 5), after={4: HOOK3}), 0),
+    ('swap-1-unregistered', cut((), put={5: HOOK}), 1),
+    ('swap-1', cut((), (5, 5), put={5: HOOK}), 0),
+    ('swap-3-unregistered', cut({6, 7}, put={5: HOOK}), 1),
+    ('swap-3-partly', cut({6, 7}, (6, 7), put={5: HOOK}), 1),
+    ('swap-3', cut({6, 7}, (5, 7), put={5: HOOK}), 0),
+    ('same-braces', cut(set(range(6, 10)), (6, 9), path=BLOCKS), 0),
+    ('same-braces-two-owners', r_two_owners, 0),
+    ('absent-found', absent('Resources/x.txt'), 1),
+    ('absent-readme', absent('README.md'), 1),
+    ('absent-untracked-script', absent('scripts/fork/x.sh'), 1),
+    ('absent-gone', absent('Resources/x.txt', 'removedfoo\n'), 0),
+    ('absent-skipped-dirs', absent('windows/x.cs'), 0),
+    ('absent-skipped-workflow', absent('.github/workflows/windows.yml'), 0),
+    ('absent-workflow', absent('.github/workflows/release.yml'), 1),
+    ('absent-allowed', absent('scripts/fork/x.sh', allow=[('scripts/fork/x.sh', 'RemovedFoo')]), 0),
+    ('absent-allow-unused', absent('windows/x.cs', allow=[('scripts/fork/x.sh', 'RemovedFoo')]), 1),
+    ('unknown-key', r_unknown_key, 1),
+    ('owned-not-yet', r_owned, 1),
+    ('write-keeps-removed', r_write_keeps, 1),
+    ('register', r_register, 0),
+    ('register-other-hook', r_register_other_hook, 1),
+    ('register-explicit', r_register_explicit, 0),
+    ('register-rejects', r_register_rejects, 1),
+    *HIDDEN_CASES,
+]
+
+
+def removal_cases(root):
+    base = removal_repo(root)
+
+    def one(name, setup, expected):
+        repo = os.path.join(root, 'removal-' + name)
+        shutil.copytree(base, repo, symlinks=True)
+        try:
+            bad = setup(repo) or []
+        except (KeyError, ValueError) as e:   # 舊版（ISOLATION_CHECK）沒有 --register-removal
+            bad = [f'準備時出錯：{e!r}']
+        code, out = run(repo)
+        ok = code == expected and not bad and 'Traceback' not in out
+        return ok, [f'{"ok  " if ok else "FAIL"} {name:<24} exit {code}（預期 {expected}）', *details(out, ok, bad)]
+    return each(one, REMOVAL_CASES)
+
+
 def voice_cases(root):
     import importlib.util
     spec = importlib.util.spec_from_file_location('isolation_check', CHECK)
@@ -306,42 +706,33 @@ def main():
     failures = 0
     with tempfile.TemporaryDirectory(prefix='isolation-check-test-') as root:
         base = make_base(root)
-        for name, setup, expected in CASES:
+
+        def plain(name, setup, expected):
             repo = os.path.join(root, name)
             shutil.copytree(base, repo, symlinks=True)
             setup(repo)
             status = git(repo, 'status', '--porcelain').strip().replace('\n', '; ')
             code, out = run(repo)
             ok = code == expected
-            failures += not ok
-            print(f'{"ok  " if ok else "FAIL"} {name:<22} exit {code}（預期 {expected}）  git status: {status or "（乾淨）"}')
-            if VERBOSE or not ok:
-                problems = [l for l in out.splitlines() if l.startswith('  - ')]
-                for line in problems or out.splitlines()[-3:]:
-                    print('       ' + line)
-        for name, upstream, extra, expected in DEBUG_CASES:
+            return ok, [f'{"ok  " if ok else "FAIL"} {name:<22} exit {code}（預期 {expected}）  git status: {status or "（乾淨）"}', *details(out, ok)]
+
+        def debug(name, upstream, extra, expected):
             repo = debug_repo(root, name, upstream, **extra)
             code, out = run(repo)
             ok = code == expected
-            failures += not ok
-            print(f'{"ok  " if ok else "FAIL"} {name:<22} exit {code}（預期 {expected}）')
-            if VERBOSE or not ok:
-                problems = [l for l in out.splitlines() if l.startswith('  - ')]
-                for line in problems or out.splitlines()[-3:]:
-                    print('       ' + line)
-        for name, setup, expected in BASE_CASES:
+            return ok, [f'{"ok  " if ok else "FAIL"} {name:<22} exit {code}（預期 {expected}）', *details(out, ok)]
+
+        def default_base(name, setup, expected):
             repo = os.path.join(root, name)
             shutil.copytree(base, repo, symlinks=True)
             setup(repo)
             r = subprocess.run([sys.executable, CHECK, '--root', repo], capture_output=True, text=True)
             ok = r.returncode == expected
-            failures += not ok
-            print(f'{"ok  " if ok else "FAIL"} {name:<22} exit {r.returncode}（預期 {expected}）')
-            if VERBOSE or not ok:
-                for line in (r.stdout + r.stderr).splitlines()[-3:]:
-                    print('       ' + line)
+            return ok, [f'{"ok  " if ok else "FAIL"} {name:<22} exit {r.returncode}（預期 {expected}）', *details(r.stdout + r.stderr, ok)]
+        failures += each(plain, CASES) + each(debug, DEBUG_CASES) + each(default_base, BASE_CASES)
+        failures += removal_cases(root)
         failures += voice_cases(root)
-    total = len(CASES) + len(DEBUG_CASES) + len(BASE_CASES) + len(VOICE_CASES)
+    total = len(CASES) + len(DEBUG_CASES) + len(BASE_CASES) + len(REMOVAL_CASES) + len(VOICE_CASES)
     print(f'\n{total - failures}/{total} 通過')
     sys.exit(1 if failures else 0)
 

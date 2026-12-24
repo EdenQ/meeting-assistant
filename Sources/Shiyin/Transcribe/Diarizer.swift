@@ -124,7 +124,6 @@ enum Diarizer {
             return standard
         }
         log.info("nemotron: \(combined.speechSeconds.count, privacy: .public) speakers in \(Date().timeIntervalSince(started), format: .fixed(precision: 1), privacy: .public)s")
-        if requested == nil { UsageStats.shared.diarizedWithNemotron() }
         return combined
     }
 

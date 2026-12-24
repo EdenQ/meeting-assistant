@@ -34,11 +34,96 @@
 ### F0.3 接點的規則與檢查（`scripts/fork/isolation-check.py`）
 
 - **接點的範圍就是那一行**：上游檔加的每一行，同一行要有 `MA-FORK(F#)`（`F#` 是 manifest 的功能：F0、F1、F2、F3、F4、F7、DF5）。一個接點要多行時寫成多個標了記號的行，或把內容搬進 Fork/ 只留一行呼叫。
-- 改掉、拿掉上游的行：同一處（同一個 diff hunk）一定要有加上的接點行，等於「這幾行換成接點」；只刪不加的不行。例如 NotesPage 的條列模式整段換成 1 行 `ForkNotesList(…)`、RecordingView 即時逐字稿的一行換成 `LiveLineRow(…)`。
+- 改掉、拿掉上游的行：每一行都要登記在 manifest 的 `removed.lines`，旁邊有接點也一樣（下面「拿掉上游的程式」、DF36）。加進去的行照上一條標接點，例如 NotesPage 的條列模式整段換成 1 行 `ForkNotesList(…)`、RecordingView 即時逐字稿的一行換成 `LiveLineRow(…)`。
 - 上游的檔被搬走、改名、換類型（例如換成連結）都算拿掉上游的檔：比對時不偵測改名（`git diff --no-renames`，改名會變成刪掉舊的、加新的），舊路徑一定會被檢查到。
 - 檢查的範圍：上游 tag（manifest 的 `upstream.base.tag`，固定在 v5.5.0，DF35）裡就有的 `Sources/**/*.swift`、`Package.swift`（程式）和 `scripts/` 底下的 `.sh`、`.swift`（腳本）。程式、腳本加的行數不設上限（2026-12-22 起，DF35；之前上限 100 行，見 DF10）：檢查的輸出照樣列出行數給審查參考。不檢查：文件、README、CLAUDE.md、翻譯表、Info.plist、圖示、`.github`（品牌由 `brand.py` 管，§F7.4；版本號照 DF6）。
 - manifest 要對得上：每個功能的 `forkFiles`、`upstreamFiles` 存在；`symbols` 找得到宣告；`markers`（`file`、`line`、`hook`＝那一行去掉接點註解）跟程式裡實際的接點一致，多的、少的都算錯，只有行號不同時提示用 `--write` 更新。
-- 跑法：`python3 scripts/fork/isolation-check.py`（exit 1 表示有問題，列出每一處）；新增、搬動接點後 `--write` 重寫 manifest 的 `markers`、`upstreamFiles`，再跑一次不加參數的。目前的檔數、行數看檢查的輸出（「上游程式 N 個檔、M 行」），這裡不寫固定的數字（會過期）。`python3 scripts/fork/isolation-check-test.py` 是檢查本身的回歸測試（未標記的修改、已 stage 和已 commit 的改名、刪檔、換類型、DEBUG 指令撞名（§F0.7）都要失敗）。兩支都串在 `scripts/fork/check.sh`（§F0.4）。
+- 跑法：`python3 scripts/fork/isolation-check.py`（exit 1 表示有問題，列出每一處）；新增、搬動接點後 `--write` 重寫 manifest 的 `markers`、`upstreamFiles`，再跑一次不加參數的。目前的檔數、行數看檢查的輸出（「上游程式 N 個檔、M 行」），這裡不寫固定的數字（會過期）。`python3 scripts/fork/isolation-check-test.py` 是檢查本身的回歸測試（未標記的修改、已 stage 和已 commit 的改名、刪檔、換類型、DEBUG 指令撞名（§F0.7）都要失敗；各情境用自己的暫存 repo，4 個同時跑，約 8 秒）。兩支都串在 `scripts/fork/check.sh`（§F0.4）。
+
+**拿掉上游的程式（F27 起，DF36，2026-12-22）**
+
+拿掉、換掉的上游程式要逐一登記在 manifest，沒登記的檢查就失敗。
+
+- **登記的格式**：寫在負責的功能底下（例如 `features.F27.removed`）：
+
+  ```json
+  "removed": {
+    "files": ["Sources/Shiyin/Services/UsageStats.swift"],
+    "lines": [{"file": "Sources/Shiyin/Store/Asking.swift", "base": "255-255", "first": "UsageStats.shared.asked()"}],
+    "absent": ["UsageStats", "ShiyinUsageURL"]
+  }
+  ```
+
+  - `files`：整個刪掉的上游檔，一個檔一筆完整路徑，不收資料夾和萬用字元。
+  - `lines`：從還在的上游檔拿掉的行，**換成接點的也算**。`base` 是**基準版 v5.5.0 的行號**（含頭尾），基準固定在一個 commit，行號不會因為之後改別的地方而變。`first` 是那一段第一行去掉頭尾空白的內容，給人看，也拿來核對行號沒寫錯。
+  - `absent`：拿掉之後不能再出現的字樣（零殘留）。
+- **檔案的檢查**：
+  - 檢查範圍內的上游檔不見了，一定要剛好在一個功能的 `files` 裡。
+  - `files` 的每一筆都要是基準裡的檔，而且現在真的不在了（變成連結、資料夾也不行）。範圍外的檔（`workers/`、`.py`）不強制登記；登記了就一樣核對。
+  - 搬家不算刪除：用 `git diff --find-renames=50%` 再看一次，登記的檔如果被認出是改名（例如搬進 `Fork/`），失敗。50% 是 git 的估計：很短的檔可能剛好像另一個新檔而誤報，搬走後大改的也可能認不出來。誤報時先看新檔的內容，真的不是搬家就改寫新檔，不調低門檻；認不出來的靠審查。
+- **行的檢查**：從還在的上游檔拿掉或換掉的**每一行**都要在 `lines` 裡，沒有例外；少一行就失敗。加的行照舊要標 `MA-FORK`。
+  - 多行換成一行接點時，登記**整段被拿掉的行**，不是只登記多出來的幾行：例如 `ReleaseNotes.swift` 的 3 行換 1 行，登記 24-26。一行換一行也要登記。
+  - 這取代舊規則「同一處有接點就放行」。舊規則有漏洞：在接點旁邊誤刪上游的程式，刪幾行都看不出來。FIXSPEC-STATS 在暫存複本試過，把 `AppModel.swift` 的 `ForkStartup.install(self)` 下面那 1 行上游程式刪掉，舊版檢查 exit 0。
+  - 也不用「拿掉的行比接點多才要登記」這種折衷：純新增的接點旁邊誤刪同樣行數，還是會放行。
+  - 檢查只保證「拿掉的每一行都有人登記過」。登記得對不對、該不該拿掉，仍然靠審查看 manifest 的差異。
+- **登記要跟實際完全一致**：`lines` 列的每一行都要真的被拿掉（之後又加回來就失敗，要一起改登記）；`first` 要跟基準的內容相同；不同功能的範圍不能重疊；整個檔已經在 `files` 裡時不能再列它的 `lines`。同一處的行可以分給不同功能，例如 F27 登記 146-149、後面的功能登記緊接在上面的 140-145。後面的功能把整個檔刪掉時，前面功能在那個檔的 `lines` 一起移除，`files` 記在後面的功能。
+- **零殘留**：`absent` 的每個字樣，在下列範圍都要是 0 筆：`Sources/`、`Package.swift`、`Resources/`、`fork/`、`scripts/`（不含 `scripts/windows/`）、`.github/workflows/`（不含 `release-windows.yml`、`windows.yml`、`windows-gpu-pack.yml`）、`README.md`、`.github/README.md`。比對分大小寫；git 追蹤的和還沒 add 的檔都看。只看文字檔：有 NUL 的當成二進位檔略過，但程式、腳本、設定、說明這類副檔名（`.swift`、`.sh`、`.py`、`.json`、`.xcstrings`、`.plist`、`.yml`、`.md`、`.txt`）一律要看，塞一個 NUL 躲不掉。真的要留的寫進 `absentAllow`（`{"file", "text", "why"}`），用不到的例外也算錯。
+- **怎麼登記**：
+  - `--write` **永遠不動 `removed`**：平常更新接點時，不小心刪掉的上游程式不會被順手登記掉。
+  - 另外加 `--register-removal <F#> <檔>[:<起>-<迄>] …`：只處理列出來的檔，把還沒登記的行寫進那個功能，並印出每一段的行號和內容給審查看。沒列檔、列資料夾、列萬用字元、F# 不在 manifest、指定的範圍裡有沒被拿掉的行，都拒絕（exit 2），manifest 不變。沒有「全部登記」的選項。整個刪掉的上游檔也用同一個指令，寫進 `files`（不能帶範圍；範圍外的檔一樣可以）。
+  - 只給檔名時，寫進去的是「旁邊沒有接點」和「旁邊的接點就是這個功能」的刪除。旁邊是**別的功能**的接點時不寫，印出來要求明寫範圍（其他段照寫，exit 1）：這正是最容易誤刪、也最容易記錯功能的地方。
+  - `write_manifest` 算 `upstreamFiles` 時，除了有接點的檔，也要算進 `removed.lines` 的檔，不然只有刪除、沒有接點的檔會被 `--write` 清掉。
+- **輸出**：每個上游檔的表多一欄「登記拿掉」。最後分兩種寫，數量是 0 的不印：
+  - 真的拿掉功能的（有 `files` 或 `absent`）各自一段：例如「F27 拿掉上游：程式檔 1 個、其他檔 13 個、11 個檔裡的 97 行；零殘留：13 個字樣都是 0 筆」，下面列出刪掉的檔和每個檔拿掉幾行。
+  - 只是把上游的行換成接點的，合起來一行，例如「換成接點的上游行：F2 18、F4 69……」。
+- **比對用 `git diff -U1`，不用 `-U0`**，再用中間沒改的行把同一個 hunk 分成一處一處。另外固定加 `--text --no-textconv --no-ext-diff --diff-algorithm=myers --indent-heuristic`，也不把 `GIT_DIFF_OPTS`（會蓋掉 `-U1`）傳給 git，不受本機 `gitconfig`、環境變數、`.gitattributes` 影響，本機和 CI 的結果才會一樣。
+  - 原因：刪掉的區塊前後有相同的行（例如都是 `}`）時，git 可以把範圍往上或往下移一行。`-U0` 時 git 會先略過檔尾相同的部分（一次 1024 位元組），切點剛好落在那個 `}` 前面時就報偏一行（`isolation-check-test.py` 的 `same-braces` 照這個條件做，`-U0` 會失敗）：`GuideView.swift` 刪的是 146～149（從註解到 `if` 的結尾），`-U0` 卻報 145～148，把上一個區塊的 `}` 算進來。
+  - 實測（git 2.54.0）：換成 histogram 或 patience 演算法沒有用，`-U0` 一樣報 145～148；`-U1` 不管用哪個演算法都報 146～149。照 §F27.2 刪過的複本裡，只有 `GuideView.swift` 的結果不同，其他檔（包括既有的 52 處）完全一樣，所以演算法不改。
+  - 緊接的下一段也試過：再刪掉上面企業伺服器的說明（140～145）時，git 報一整段 140～149，F27 的 146～149 和新的 140～145 剛好分開，不重疊。
+  - 行號一律以 `--register-removal` 印的為準，不要手算。以後 git 又把某一段移了一行的話，會因為登記不符而失敗，重新登記那一段。
+- **內容不同，就一定要看得出是哪幾行（REV-STATS P2-1，2026-12-23）**：以前檔案有改、但 git 沒列出行（被 `.gitattributes` 標成 `binary`／`-diff`、內容有 NUL、有 textconv）時，會當成「加 0、減 0」通過，沒登記的刪除就漏掉了。檢查範圍裡的檔只有 `.swift`、`.sh`，都當成文字比對。規則：
+  - 有沒有改，由檢查自己拿硬碟上的內容跟基準的 blob 比，不只問 git。git 可能看不到改動：`assume-unchanged`、`skip-worktree`、clean filter、換行轉換（`core.autocrlf`）。
+  - 每個檔都驗算：基準的內容照列出來的行拿掉、加上，要跟硬碟上的內容完全相同。不同就失敗，說明 git 沒有列出這個檔的改動。這時 `--write`、`--register-removal` 都不寫 manifest（分別 exit 1、2）。
+  - 讀 git 的輸出、讀檔都不轉換換行。加的行裡有 CR 就失敗：Swift 把 CR 當成換行，接點註解後面可以藏一行沒標記的程式。
+  - 只改了檔案權限（內容相同）：通過，表裡註明「只改了檔案權限」。
+  - 改名、換類型：照上面的規則，跟行級的比對無關。檔還在硬碟上、但已經從 git 移除（`git rm --cached`、只改大小寫的改名）也算不見了。
+  - 真正的二進位檔（圖示等）不在檢查範圍，換掉不會被擋。
+  - 搬家的偵測（`--find-renames=50%`）不用改：實測標成 `-diff` 的檔搬走又大改，git 算出來的相似度一樣。
+- **既有的 52 處補了登記**：基準到 main `3fbcaaa2`，上游檔有 52 處、145 行被 fork 拿掉或換掉，都是已經審過、有接點的改法。登記到旁邊接點的功能底下，程式不改：F16 11 處、F7 11、F2 9、F17 9、F4 4、F11、F12、F15、F21、F22、F23 各 1；`AudioSources.swift` 有 2 處同時標了 DF5 和 F24，登記在 F24。其中 8 處是多行換成一行（最大的是 `NotesTabs.swift` 的 55 行）。
+- **大改的檔可以由 fork 接管（`ownedFiles`，第一次需要時才實作）**：整頁重寫的上游檔，逐行登記和標記的份量比改動本身還多，審查也看不出重點。這種檔改成登記「由 fork 接管」：
+
+  ```json
+  "ownedFiles": [{"file": "Sources/Shiyin/Views/ShareSheet.swift", "why": "拿掉伺服器分享後只剩本機的寄出，版面重寫"}]
+  ```
+
+  - **條件，全部成立才行，由檢查自己核對**：
+    1. 檔在檢查範圍內、在基準裡、還在原來的路徑、還是一般檔。搬走或刪掉不適用。
+    2. 基準的行被拿掉或換掉 **30% 以上，而且至少 40 行**，用現在的檔算。加的行不算：要加新程式就放 `Fork/`。達不到就失敗，改回逐行登記。目前被 fork 改最多的 Swift 檔是 `NotesTabs.swift`，7.1%，離門檻很遠。
+    3. `why` 有寫，而且這個檔列在**那個功能的設計章節（`## F#.`）裡的接管清單**：固定標題「由 fork 接管的上游檔」底下，一個檔一行完整路徑加理由。檢查只讀那一段。很多上游檔的路徑本來就會在別的地方提到，只搜尋整份 `design.md` 分不出「提過」和「核准接管」。
+    4. 一個檔只能由一個功能接管。
+    5. 不在「不能接管」的清單裡：有專門的檢查靠它的接點、原始碼或函式位置，包括 `DebugControl.swift`、`GoldenDump.swift`、`Voiceprints.swift`、`GlobalHotKey.swift`、`AppDatabase.swift`、`AudioSources.swift`、`Recorder.swift`、`Subprocess.swift`、`SpeakerRecheck.swift`、`ShiyinApp.swift`、`ReleaseNotes.swift`。以後有新的檢查指定某個上游檔時，一起加進清單。
+  - **接管只免兩件事**：加的行不用標 `MA-FORK`、拿掉的行不用登記在 `lines`（那個檔原本的 `lines` 一起移除）。
+  - **跟 `--write` 的互動**：`write_manifest` 算 `upstreamFiles` 時，也要算進 `ownedFiles` 的檔，不然沒有接點、沒有 `lines` 的接管檔會被清掉；`--write` 一樣不新增、不修改、不刪除 `ownedFiles`，`--register-removal` 拒絕接管的檔。
+  - **其他照舊**：
+    - 零殘留、`--register-removal` 以外的 manifest 檢查、DEBUG 指令撞名、快捷鍵 ID、F16 聲紋寫入（`check_voice_writes`）都照樣掃接管的檔。實作時 `ownedFiles` 只能在比對上游差異的 `analyze` 裡用，其他檢查不讀它。
+    - 檔裡原本的 `MA-FORK` 標記留著，manifest 的 `markers` 照樣核對：別的功能的接點被刪掉時還是看得出來。
+  - **不能拿來躲登記**：要接管哪些檔、為什麼、估計改幾成，在那個功能的**規格**就要列出來給人審，不能實作到一半為了讓檢查通過才加。登記另外一個 commit。檢查每次都把接管的檔列在輸出裡：基準幾行、拿掉幾行、加幾行、理由。
+  - **什麼時候做**：F27 用不到，這次不實作。`isolation-check.py` 遇到 `ownedFiles` 先當成錯誤（不認得的欄位），避免寫了以為有用。F28 的規格列出真的需要的檔後，才在 F28 的第一個 commit 實作。
+- **回歸測試**（`isolation-check-test.py` 新增；括號是預期的 exit）：
+  - 檔案：登記了而且真的刪了（0）；刪了沒登記（1，既有的 `delete`）；登記了但檔還在（1）；登記的檔不在基準裡（1）；登記資料夾或萬用字元（1）；兩個功能登記同一個檔（1）；登記了但其實是搬進 `Fork/`（1）。
+  - 行：
+    - 登記完整（0）；完全沒登記（1）；只登記一部分（1）；登記後又加回來（1）；`first` 不符（1）；範圍重疊（1）。
+    - 緊接在別的功能的純新增接點旁邊刪 1 行、刪多行，沒登記（都是 1，**舊版都會放行**，拿 `ISOLATION_CHECK` 指到舊版當負對照）；登記了（0）。
+    - 一行換一行、三行換一行：沒登記（1）、登記整段（0）、三行只登記兩行（1）。
+    - 前後都是相同的 `}` 的區塊，登記語意上的範圍（0）；上下兩個功能各登記相鄰的一段（0）。
+  - 零殘留：字樣還在（1）；在排除的資料夾裡（0）；用不到的 `absentAllow`（1）。測例用虛構的字樣（例如 `RemovedFoo`）：這支測試也在 F27 的掃描範圍內，寫真的字樣會讓 I1 失敗，也不要為它加例外。
+  - 指令：刪了上游的行再跑 `--write`，之後檢查仍然是 1；`--register-removal` 指定檔之後是 0；旁邊是別的功能的接點、沒寫範圍時不登記，檢查仍然是 1；沒列檔、列資料夾、範圍裡有沒被拿掉的行是 2，而且 manifest 不變。
+  - 看不出行的改動（REV-STATS P2-1；拿 `ISOLATION_CHECK` 指到舊版當負對照）：
+    - 同一筆沒登記的刪除，檔被標成 `-diff`、`binary`、自訂 diff driver（`binary=true`、textconv）、內容有 NUL：都是 1，而且要指出是哪幾行；登記了是 0。
+    - git 看不到的改動（`assume-unchanged`、clean filter、`core.autocrlf` 蓋掉的 CRLF）：1；這時 `--write` 不改 manifest。
+    - 接點註解後面藏 CR（1）；`.sh` 裡有 NUL 又有不能出現的字樣（1）；圖片裡有（0）。
+    - 只改權限（0）、改權限又刪行（1）、換掉圖示（0）、從 git 移除但檔還在（1）；使用者的 git 設定、`GIT_DIFF_OPTS` 不影響結果（0）。
+  - 接管：manifest 有 `ownedFiles` 是 1（還沒實作）。實作時再補：達到門檻（0）、沒達到（1）、不能接管的檔（1）、設計文件沒寫（1）、接管的檔裡有零殘留的字樣（1）、有聲紋寫入（1）、少了別的功能的接點（1）。
 
 ### F0.4 回歸檢查（`scripts/fork/check.sh`，PLAN-fork-5.0 §8.1、階段 3a）
 
@@ -51,7 +136,7 @@ scripts/fork/check.sh                 # 完整：建置、DEBUG 版實際操作�
 scripts/fork/check.sh --quick         # 只跑靜態的（不建 app、不開 DEBUG 版，約 1～2 分鐘）
 scripts/fork/check.sh --base-app <舊版.app>   # 品牌逐鍵比對的基準（預設：HEAD 之前最近的 fork tag 的 release 建置，見下）
 scripts/fork/check.sh --base-ref v5.0.1        # 基準改用這個 tag 建
-scripts/fork/check.sh --only 3,5,7    # 只跑這幾項（1～16、I1、I2、L、T、S；要用到的建置、DEBUG 版自己會建、會開）
+scripts/fork/check.sh --only 3,5,7    # 只跑這幾項（1～29、I1、I2、L、T、S；要用到的建置、DEBUG 版自己會建、會開）
 scripts/fork/check.sh --out <資料夾>  # 摘要、log、截圖放這裡（預設 $TMPDIR/shiyin-check-<時間>）
 scripts/fork/check.sh --keep          # 留下這次的 app、暫存 SHIYIN_HOME（除錯用）
 scripts/fork/check.sh --clean-cache   # 結束時連建置快取、基準版也刪掉
@@ -59,7 +144,7 @@ scripts/fork/check.sh --clean-cache   # 結束時連建置快取、基準版也�
 
 exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒開始（使用者正在錄音、有別的 DEBUG 版在跑、拿不到開始時的設定快照、參數錯，含 `--only` 有不認得的項目或一項都沒選到）。
 
-`--only` 只收 `1`～`27`、`I1`、`I2`、`L`、`T`、`S`（逗號分隔），有一個不認得就 exit 2。跟 `--quick` 合用時：`--only` 決定跑哪幾項，`--quick` 只讓 3、4 停在靜態的部分（不建 app）；`--only` 選到的非 Q 項目（1、2、5～10、14～16、S）照常建置、開 DEBUG 版，所以 `--quick --only 5` 還是會建 app。摘要是輸出資料夾的 `summary.md`，最後也印在終端機。每一項一列：狀態（PASS／FAIL／SKIP／需人工）、耗時、證據路徑（log、JSON、截圖），細項寫在下面。
+`--only` 只收 `1`～`29`、`I1`、`I2`、`L`、`T`、`S`（逗號分隔），有一個不認得就 exit 2。跟 `--quick` 合用時：`--only` 決定跑哪幾項，`--quick` 只讓 3、4 停在靜態的部分（不建 app）；`--only` 選到的非 Q 項目（1、2、5～10、14～16、S）照常建置、開 DEBUG 版，所以 `--quick --only 5` 還是會建 app。摘要是輸出資料夾的 `summary.md`，最後也印在終端機。每一項一列：狀態（PASS／FAIL／SKIP／需人工）、耗時、證據路徑（log、JSON、截圖），細項寫在下面。
 
 **項目**（編號照 PLAN §8.1；`--quick` 只跑標 Q 的）
 
@@ -88,6 +173,7 @@ exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒�
 | 26 | F23 短句再確認的最低相似度 | `scripts/fork/f23-recheck-floor-check.py --control`（§F23.4）：不開 app。從 `SpeakerRecheck.swift` 取出上游決定要不要改的那個 `guard`（含 fork 的接點），跟 `ForkRecheckFloor.swift` 一起用 swiftc 編成小程式，用固定的聲紋算：最像的人夠像（0.49 比 0.32）照改、最像的人不夠像（會議 44 的 0.226，差距夠）不改、差距不足不改、剛好在下限上照改；`ForkRecheckFloor.disabled`、上游原本的 `guard`（main 的那一行）做失效對照：低相似度那一句會被改，測試要判成不符 |
 | 27 | F24 只有輸出變了時麥克風的重開 | `scripts/fork/f24-output-restart-check.py --control`（§F24.4）：先離線用 swiftc 把 `ForkOutputRestartPolicy.swift` 跟模擬時間的小程式編在一起（一個、偶爾、一陣、一直變、停 60 秒後、等的時候來了算次數的；`disabled` 做失效對照）；再另外開一次 DEBUG 版，`record-sim` 只錄麥克風，`maoutput fire` 在背景執行緒模擬「只有輸出變了」：1 個照舊馬上重開、每 0.5 秒 30 個時重開 ≤ 10 次、錄音不停、資料回來、沒有提示；`maoutput off`（上游的行為）重開 ≥ 25 次，判成不符。不開麥克風；另外從上游原始碼核對 §F24.3 依賴的先後（讀 UID → 註冊通知、先設 `onInterruption` 再 `start()`），改錯順序的副本要判成不符；等待中停止錄音之後不交給上游（離線用真的 `ForkOutputRestart.swift`、app 內 `record stop`），`stopguard off` 做失效對照 |
 | 28 | F25 開始錄音時先暫停麥克風 | `scripts/fork/f25-start-mic-paused-check.py --control`（§F25.5）：離線用真的 `ForkStartMicPaused.swift` 編成小程式（條件成立時擋成 0、放開後原樣、條件不成立不擋、`debugEarlySamples` 擋成 0；`holdDisabled` 做失效對照）；從上游原始碼核對 `Recorder.begin` 的先後（改錯順序的副本判成不符）；另外開一次 DEBUG 版，`mastartmic setting on|off` 在記憶體蓋過設定、`mastartmic early on` 在 `onStarted` 之前固定先送 0.1 秒，`record-sim` 雙聲道開著：擋住攔到那段（`zeroed` ≥ 1600）、麥克風聲道從 0 秒到 `mic_pauses` 結束前 0.1 秒是 0（判斷本身另用合成 PCM 做對照）、`mic_pauses` 從 0 開始、繼續後有聲音；關著、只錄麥克風照舊；`mastartmic hold off`（開頭漏出、仍從 0 秒暫停）、`mastartmic off` 兩個失效對照 |
+| 29 | F27 使用統計拿掉了 | `scripts/fork/f27-no-usage-stats-check.py`（§F27.6）：`build` 看 release、DEBUG 版的 `Info.plist`、三個語言的字串表、執行檔都沒有統計的東西；`seed` 先放一份昨天有數字的 `usage.json`，DEBUG 版帶 `-usageStats NO` 開著 90 秒後內容、修改時間都不變（`wait`）；換一個新的家目錄，`record-sim` 錄一段、存檔後沒有產生 `usage.json`（`record`）。約 2 分鐘 |
 | S | 截圖 | 繁中、英文各開一次 DEBUG 版：示範會議的紀錄、逐字稿分頁（`windowshot`）、設定「錄音」頁（`preview settings recording` 加 `mawindowshot`），加上 #8、#10 的圖，放在輸出資料夾的 `shots/`；狀態一律「需人工」（看條數、色條、「加到提醒事項」、靜音開關、提示列；還沒有基準圖，不做像素比對） |
 | 11 | DF5 | Q：`scripts/fork/tsan-lockedvalue/run.sh`：取出 `Fork/DF5/LockedValue.swift`，用 `-sanitize=thread -O -wmo` 編成小程式（泛型要特化，TSan 才看得到 `LockedValue` 裡的讀寫），15 段 × 2,000 輪、每段有起跑屏障、`TSAN_OPTIONS=history_size=7`。三種各跑 3 次：`locked`（照 AudioSources 用 `@ForkLocked`，裡面是 `LockedValue`）任何一次有競態報告就 FAIL；`plain`（普通屬性）和 `nolock`（同一份 `LockedValue` 把 `lock.withLock` 拿掉）任何一次沒報告就 FAIL（對照無效）（DF5FLAKY，2026-12-10） |
 | 12 | 設定殘留 | Q：開始、結束各 `defaults export com.weiwei.shiyin`（正式 app 的網域），要逐位元組相同；不同時列出哪幾個鍵、FAIL，**保留現值、不改寫也不刪**（分不出是檢查還是使用者同時改的，例如使用者自己移動了主視窗）。DEBUG 版用測試專用的 bundle id（見安全規則），本來就不寫正式網域，所以這一項不靠任何還原。有選 DEBUG 版的項目（5～10、S）時另外核對 `shiyin://` 和 `.shiyin`（`com.weiwei.shiyin.meeting`）的預設處理程式在檢查前後相同：這時處理程式的快照是**必要的**，開始時沒拿到、結束時讀不到都算 FAIL，不會因為缺檔就跳過 |
@@ -2385,7 +2471,7 @@ requirements F21。上游 5.7.0（AGPL）也修了這個問題；fork 不看、�
   - **不重複：** 題目已經在排隊中或執行中的 `revise` 裡（同一題文字）就不再排。
   - **確認、略過：** 照上游馬上 `resolveReviewItems`；另外把它們的題目文字記進**執行中那個 `revise`** 的 payload（`RevisePayload` 以外的欄位 `maConfirmed`、`maDismissed`，上游解碼時忽略）。那個工作做完時（見下面），fork 依題目文字再從紀錄拿掉一次：整理工具用的是開始時的紀錄，存回時這些題目會跑回來。
   - **要改內容的回答：** 排一個新的 `revise`（`db.enqueue`，跟上游同一個方法），照 id 排在前一個後面；整理工具一次一個，所以前一個做完才開始、讀的是前一個存回的紀錄。
-  - 提示「已排在目前的修正之後，完成後接著處理」（新字串，l10n）；其餘跟上游一樣（`reviewFinished`、匿名統計），回 true（畫面清掉這幾題的回答）。
+  - 提示「已排在目前的修正之後，完成後接著處理」（新字串，l10n）；其餘跟上游一樣（`reviewFinished`；匿名統計那一行由 F27 拿掉），回 true（畫面清掉這幾題的回答）。
 - **修正中的題目（接點 2）：** `linkReviewItems` 裡 `let asked = Set(payload.answers.map(\.question))` 改成 `let asked = ForkReviewQueue.asked(meeting.id, payload)`：最新那個 `revise` 的題目，加上這場其他排隊中、執行中的 `revise` 的題目和 `maConfirmed`、`maDismissed`。上游只看最新一個，排了兩個時前一個的題目會又出現（可以再答一次）。
 - **做完時再拿掉確認、略過：** `ForkReviewQueue.install`（`ForkStartup`）包住 `runner.onFinished`（跟 F20 包 `GlobalHotKey.onMic` 一樣）：`revise` 做完或失敗時，payload 有 `maConfirmed`、`maDismissed` 就依題目文字（`MeetingNotes.questionKey`）從現在的紀錄拿掉，再呼叫上游原本的 `onFinished`。`onFinished` 在 `JobRunner.execute` 裡、下一個工作開始之前同步呼叫，所以下一個 `revise` 讀到的紀錄已經拿掉了。被取消的工作不會呼叫 `onFinished`：題目回到待確認（跟上游取消時一樣）。
 - **model、資料庫從哪裡讀：** `install` 記下的 model（弱參照）和它的 `db`；`asked` 在 `MeetingDetail` 裡呼叫，用 `LockedValue` 存的資料庫參照，不跨執行緒碰 model。
@@ -2650,6 +2736,123 @@ requirements F25（tasks MS1）。上游 v6.0.0 有類似的設定，上游 5.5.
 - 模擬錄音（`FileSource`）自己送第一段的時間看解碼多快，不一定早於 `onStarted`（2026-12-16 第一次跑：擋成 0 的有 1600 個樣本），所以 app 內用 `mastartmic early on` 固定先送一段；真的麥克風由使用者實測（2026-12-17 通過）。
 - 其他：I1（接點維持 99）、#7（暫停麥克風的錄音）、#27（F24 同一個屬性包裝）、#12、L（介面文字）。
 
+## F27. 移除匿名使用統計（F27，DF36）
+
+requirements F27（2026-12-22 實作，tasks ST1）。上游的設計在 §30（R40）。檔案和行數以 main `3fbcaaa2` 為準；行號是基準 v5.5.0 的，跟 manifest 登記的一致。
+
+### F27.1 現況
+
+- `UsageStats` 只往外送、不影響別的功能：呼叫的地方都不看它的結果，也沒有別的檔用它的型別或分類函式。
+- 有沒有作用看統計網址。release 版讀 `Info.plist` 的 `ShiyinUsageURL`，原始碼裡是空的，建置時由 `SHIYIN_USAGE_URL` 填入。`EdenQ/Shiyin` 的 repository variables 只有 `SHIYIN_UPDATE_URL`，沒有這一個（2026-12-22 用 `gh variable list` 看過），所以 fork 的版本從來沒有累計、沒有送、沒有顯示。
+- 使用者這台 Mac 上沒有 `usage.json`，`com.weiwei.shiyin` 也沒有 `usageStats` 這個鍵（同一天看過）。
+
+### F27.2 要改的地方
+
+**整個刪掉的上游檔**（登記在 `removed.files`，共 14 個）：
+
+- `Sources/Shiyin/Services/UsageStats.swift`（489 行）
+- `scripts/dev/fake-usage-server.py`
+- `workers/usage/` 的 12 個檔：`.gitignore`、`worker.js`、`schema.sql`、`wrangler.toml`、8 支 `migrate-*.sql`（antigravity、enterprise、languages、qwen、review、shares、summarize-errors、summarize-other）
+
+**從上游檔拿掉的行**（11 個檔、22 處、95 行；加上下面換成接點的 2 行，`removed.lines` 一共登記 24 處、97 行）：
+
+| 檔 | 基準的行 | 內容 |
+|---|---|---|
+| `Debug/DebugControl.swift` | 1307-1313 | 指令 `usageurl`、`usage`、`usageage`、`usagesend` |
+| `Services/Importer.swift` | 112-113 | 匯入成功 |
+| `Services/JobRunner.swift` | 386、398-413、442、505-508 | `countUsage` 的呼叫和整個函式；轉錄完成的統計；`transcribe` 開頭的 `let startedAt`（只有統計用到，留著會有「沒用到」的編譯警告） |
+| `Store/AppModel.swift` | 602-603、1103、1129、1749-1751 | 啟動的排程、錄音失敗、錄音完成、待確認送出 |
+| `Store/Asking.swift` | 255 | 提問完成 |
+| `Store/Shares.swift` | 111、202、336 | 分享、停止分享、匯入分享 |
+| `Transcribe/Diarizer.swift` | 127 | 用了 Nemotron-3 |
+| `Views/GuideView.swift` | 146-149 | 「資料與隱私」的那一條，從註解到 `if` 的結尾（第 145 行的 `}` 是上面企業伺服器說明的，要留） |
+| `Views/SettingsView.swift` | 1456、1485-1492、1536-1538、1546-1576 | 狀態變數、「一般」最下面的區塊、`.sheet`、`UsageStatsSheet`（連前面的空行 1546，不然檔尾會多一個空行） |
+| `scripts/build-app.sh` | 40-43 | 把網址寫進 `Info.plist` |
+| `scripts/make-dmg.sh` | 5 | 用法的註解 |
+
+**換成接點的行**（標 `MA-FORK(F27)`，2 行，都在 `Views/SettingsView.swift`，也要登記）：
+
+- 88：`SettingsPage` 的搜尋關鍵字拿掉「匿名使用統計」，那一行還有「重建搜尋索引」要留。
+- 1448：`AdvancedSettings` 的註解拿掉「匿名統計」。
+
+**不在接點檢查範圍的檔**：
+
+- `Resources/Info.plist`：拿掉 `ShiyinUsageURL`。要跟 `build-app.sh` 那 4 行同一個 commit：`PlistBuddy` 的 `Set` 遇到沒有的鍵會失敗。
+- `.github/workflows/release.yml`：拿掉第 8 行的說明和「建置 DMG」的 `SHIYIN_USAGE_URL`。GitHub 上沒有設這個變數，不用改 repo 設定。
+- `Resources/Localizable.xcstrings`：少 7 條，跑 `scripts/dev/l10n.py check` 會自動刪：「匿名使用統計」「分享匿名使用統計」「重設匿名 ID」「已重設匿名 ID」「詳細…」、設定和使用說明的兩句長說明。「詳細…」只有這裡用到；「完成」別處還在用，留著。
+- `fork/brand-allow.txt`：拿掉 `UsageStats.swift` 那一行（用不到的條目 `check-sources` 會報錯）。
+- `README.md` 的「使用統計」那一列改成「不送，app 裡沒有這個功能」；英文的 `.github/README.md` 同一列（`Usage statistics`）改成「None; the app has no such feature」。
+- `docs/fork/manifest.json`：加 `F27`（含 `removed`）。
+
+**fork 自己的檔**：`Sources/Shiyin/Fork/Review/ForkReviewQueue.swift` 拿掉 `submitReview` 裡的 `UsageStats.shared.reviewed(…)`。其他 fork 的檔、`scripts/fork/` 的檢查都沒用到。
+
+**留著的**（容易被當成只給統計用）：
+
+- `FailureCause` 和 `LLMError.failed` 的 `cause`：失敗的 log 摘要還在用。
+- `OpenAICompatibleAPI.isLocal`：設定頁還在用。
+- `Shares.swift` 裡 `importShare` 的參數 `viaLink`：拿掉統計後沒人讀，但不改上游函式的簽章（§F0.1），移除企業伺服器時整段會刪。
+- `GoldenDump.swift`、`shared/golden/`：沒有統計的內容。標準答案裡的 `usage` 是雲端帳號的用量（分鐘、次數），是另一個東西，所以標準答案**不用更新**。
+
+### F27.3 對 Windows 的影響
+
+`windows/`、`release-windows.yml`、`scripts/windows/pack.ps1` 不動，Windows 自己的統計程式留著。fork 不發布 Windows 版，下面兩點只記下來，不處理：
+
+- **翻譯表**：Windows 直接內嵌 Mac 的 `Localizable.xcstrings`。少了那 7 條之後，Windows 英文介面的統計頁會顯示中文，`l10n.py windows-check` 會列出缺英文。Mac 這邊留不住這幾條：`l10n.py` 會刪掉 Swift 沒用到的鍵。以後要恢復 Windows 版時，從 git 歷史取回英文，用 `windows-apply` 寫進 `Windows.xcstrings`。`windows.yml` 只在推到 `windows` 分支，或 PR 改到 `windows/`、`shared/` 等路徑時才跑，F27 不會觸發。
+- **`workers/usage/`、`fake-usage-server.py`**：Windows 送的格式跟 Mac 一樣，用的是同一個後台；但 `windows/` 的建置和測試都不讀這些檔，只有 `UsageStats.cs` 的一句註解和 `design-windows.md` 提到。後台部署在上游作者的網域和帳號，刪掉 repo 裡的程式不影響它，fork 也沒有能力部署。**建議刪**：需要時從 git 歷史拿。
+
+### F27.4 舊資料
+
+- `SHIYIN_HOME/usage.json` 和設定鍵 `usageStats` 都**不自動刪**，也不加清理的程式：
+  - app 不再讀，留著沒有作用；檔案只有隨機的安裝 ID 和幾天的次數，沒有會議內容。
+  - 資料夾和設定跟上游的拾音共用。使用者換回上游的版本時，`usageStats` 代表他關掉過統計，刪掉會變回預設的開。
+  - 為了一個幾乎不會存在的檔去刪使用者資料夾裡的東西，不值得冒險。
+- 自己想清的話：刪掉 `~/Library/Application Support/Shiyin/usage.json`，執行 `defaults delete com.weiwei.shiyin usageStats`。Release 說明不寫，因為這個功能在 fork 從來沒出現過。
+
+### F27.5 零殘留的字樣（`removed.absent`）
+
+`UsageStats`、`usageStats`、`countUsage`、`ShiyinUsageURL`、`SHIYIN_USAGE_URL`、`usage.weibuilds.com`、`usage.json`、`workers/usage`、`fake-usage-server`、`匿名使用統計`、`匿名統計`、`匿名使用统计`、`匿名 ID`。
+
+- 範圍照 §F0.3。`docs/`、`windows/` 不在範圍；上游凍結的文件會一直提到這些字。
+- `absentAllow` 只有 `scripts/fork/f27-no-usage-stats-check.py`：它要找 `UsageStats`、`usage.json`、`ShiyinUsageURL`、`usageStats`。`check.sh` 自己不寫這些字：啟動參數由這支的 `launch-args` 印出來。
+- 兩份 README 用「使用統計」「Usage statistics」，不在清單裡。
+- `isolation-check-test.py` 的測例用虛構字樣（§F0.3），不加例外。
+
+### F27.6 驗證
+
+每一項跑什麼、誰跑（AC 是 REVSPEC-STATS 的驗收案例編號，結果要求見 requirements F27 的驗收）：
+
+| 案例 | 看什麼 | 怎麼跑 | 誰 |
+|---|---|---|---|
+| AC-1 | 登記和零殘留都符合；輸出列出 F27 拿掉 14 個檔、11 個檔裡的 97 行，13 個字樣都是 0 筆 | I1、I2（quick，CI 也跑） | 自動 |
+| AC-2 | 接點旁邊的刪除沒登記時新版失敗、舊版放行（刪 1 行和刪多行都試） | I2；`ISOLATION_CHECK` 指到舊版再跑一次 | 自動；舊版那次由 Claude 跑、結果寫在 commit 訊息 |
+| AC-3 | 沒登記、又加回來、`first` 不符、搬家都失敗；`--write` 不登記；`--register-removal` 給錯時不改 manifest | I2 | 自動 |
+| AC-4 | release 和 DEBUG 版的建置結果沒有殘留；`JobRunner.swift` 沒有新的編譯警告 | #1、L、#29 的第 1 步 | 自動 |
+| AC-5 | 舊的 `usage.json` 不讀、不改，沒有時也不產生；對舊版會失敗 | #29 的第 2、3 步 | 自動；負對照由 Claude 跑一次 |
+| AC-6 | 跟上一版逐鍵比，差異只有「只有舊版」的 7 條字串（三個語言各一份）和 `ShiyinUsageURL` | #3，結果會是「需人工」 | Codex 看 `brand-compare.txt` |
+| AC-7 | 其他功能照舊；標準答案不更新就要過 | 完整的 check.sh，特別看 5（錄音到轉錄）、17（重新辨識說話者）、18、19 和 25（匯入）、23（`ForkReviewQueue`） | Codex |
+| AC-8 | 設定「一般」、使用說明的中英文畫面；設定搜尋「統計」沒有結果 | 隔離的 DEBUG 版，`shiyinctl preview settings general`、`open guide`、`windowshot` | Claude |
+| AC-9 | 正式版的同樣兩個畫面跟之前一樣 | 更新後看一眼 | 使用者 |
+
+**#29 `f27-no-usage-stats-check.py`**（新，完整模式）：
+
+1. 建置結果：#1 建的 release、DEBUG 版，`Info.plist` 沒有 `ShiyinUsageURL`；`en`、`zh-Hant`、`zh-Hans` 的 `Localizable.strings` 沒有那 7 個鍵（認法：有「匿名」兩個字的 6 條，和「詳細…」；別的字串都沒用到這兩個字）；執行檔的位元組裡沒有 `UsageStats`、`usage.json`。release 版真正抓得到的是 `UsageStats`：`usage.json` 這種短字串在最佳化後編進指令裡，拿掉之前的 release 版也搜不到（DEBUG 版搜得到）。
+2. 執行中，各用新的暫存 `SHIYIN_HOME`：
+   - 先放一份 `usage.json`，DEBUG 版帶 `-usageStats NO` 啟動，等 90 秒，檔案的 SHA-256 和修改時間都不變。
+     - 內容要是舊版 `UsageStats.Store` 讀得懂的：`installId`（UUID）、`days`（昨天，次數不是 0）、`sent`（空陣列），三個鍵都要有。
+     - 修改時間先設成一天前，重寫時一定看得出來。日期用跑的當天算，不寫死：舊版只留最近 4 天。
+   - 不放檔案，`record-sim` 錄一段、存檔後，資料夾裡沒有 `usage.json`。
+3. 負對照（實作時跑一次，結果寫在 commit 訊息）：對拿掉之前的 DEBUG 版跑，第 1 步，以及第 2 步「先放一份 `usage.json`」那一半，都要失敗（沒放檔案那一半在舊版也不會產生，因為 DEBUG 版沒有網址就不累計）。舊版在統計關掉時，啟動 60 秒後會清空還沒送的資料、重寫 `usage.json`，不需要有統計網址。除了檔案變了，還要看到 `days` 變成空的，才確定走的是這條路。
+
+- **等待**：#29 會讓完整模式多約 2 分鐘。等的時候在 log 先印「等 90 秒，確認舊的 usage.json 沒有被改」，之後每 15 秒印一次剩幾秒。`check.sh` 的 `item` 沒有設逾時，不會被中途結束；quick 和 CI 不跑這一項。
+- `check-lib.sh` 的 `validate_only`、`check.sh` 的 DEBUG 項目清單、`check-test.py` 都要加上 29。
+
+### F27.7 實作順序
+
+分兩個 commit，審查時分得開：
+
+1. **檢查的規則**：`isolation-check.py`、它的測試、既有 52 處的登記。`ownedFiles` 不在這次做（§F0.3）。app 的程式不動，I1 要 PASS。
+2. **移除統計**：§F27.2 全部、#29、manifest 的 `F27`，README 和 `docs/fork/` 裡「還沒實作」的字樣一起改。
+
 ## F-DB. 資料庫規則（PLAN-fork-5.0 §6）
 
 ### F-DB.1 規則
@@ -2746,6 +2949,7 @@ requirements F25（tasks MS1）。上游 v6.0.0 有類似的設定，上游 5.5.
 | 上游 5.5 的紀錄卡片（R127、R128、§101、§102） | 條列頁照 F4，帶入正在播放的底色、時間點的顏色規則（§F4.4 的 5.5.1 段） |
 | 上游 5.5 的聲紋可以不學（R130、§104） | 改名防呆照使用者在改名視窗的選擇（§F12 的 5.5.1 段）；人物頁 fork 的「聲音特徵」在上游的會議列表後面，跟上游每場的聲音圖示並存 |
 | 上游 5.1 的 migration `v16`（`documents.at`） | 放在 `ForkMigrations.register` 前（§F-DB.1）；已跑過 fork migration 的資料庫之後補跑 `v16`，兩者無關 |
+| §30（R40）匿名使用統計，和其他節提到統計的地方：§31.3（R41.7）、§34.5（R47.1）、§36（R52.2）、§61.1（R86）、R63.7、R87.4、§99.4（R125.10） | fork 整個拿掉（F27、§F27）：這些節裡「記統計」的部分不適用，同一節的其他行為照上游。§61.1 的失敗種類（`FailureCause`）留著，log 還在用 |
 
 ## DF. fork 的決策紀錄
 
@@ -2786,3 +2990,4 @@ requirements F25（tasks MS1）。上游 v6.0.0 有類似的設定，上游 5.5.
 | DF33 | 只有輸出變了的麥克風重開（F24）由 fork 在通知交給上游之前做退避：每個麥克風音源 60 秒內前 3 次馬上、第 4 次等 1 秒、之後 2 秒（上限），等的時候的通知併成一次、不延後；交給上游後 0.3 秒內的重複通知不另外排。不加接點：DF5 的 `@ForkLocked var deviceUID`（2 行）改成 `@ForkMicUID`，鎖照舊，上游 `start()` 一開始讀 UID 時（還沒註冊通知）把 `onInterruption` 換成 fork 的閉包（2026-12-15 UF2）。REV-UF2：#27 從上游原始碼核對這個接法依賴的先後（P2）；停止錄音時包住的 `recorder.onFinished` 讓閘門失效（P3） | 在 `Recorder.scheduleRestart` 改等待時間：最直接，但要 1 行接點，已經 99，要先整併；整併的候選（DF10 列的）都要改上游的寫法或測不到。錄音開始後（包 `recorder.onStarted`）用 `Mirror` 讀 `Recorder` 的 private `sources` 再換 `onInterruption`：引擎已經在跑，跟 AVAudioEngine 執行緒的讀取有資料競態。超過次數就不接回（或照算次數的節奏等 2、4、8…30 秒）：麥克風停太久、會出「一直在重新連接」的提示，違反 F24.4。上限 3 秒以上：看門狗 3 秒沒資料就提示、當成斷線重開（算次數）。把麥克風改成直接開真的輸入裝置（不用預設輸入＋輸出的聚合裝置），輸出變了引擎就不會停：根本解，但改變上游跟著系統預設的行為（換預設麥克風要另外聽），要真的麥克風才測得到，風險大，留給之後 |
 | DF34 | 開始錄音時先暫停麥克風（F25）：設定 `maStartMicPaused`（預設關）；只在雙音源、一場錄音開始的那一次。不加接點：在 F24 的 `@ForkMicUID` 第一次讀 UID 時（引擎還沒開）把麥克風音源的 `onSamples` 包一層、先送 0；`ForkStartup` 包 `recorder.onStarted`，先 `setMicPaused(true)` 再放開，之後全是上游的暫停。設定列放在既有的 `ForkRecordingSettingsRows()`（2026-12-16 MS1，使用者選方向 A） | 在 `RecordingWriter` 建立時把 `micMuted` 設成 true（或 `Recorder.begin` 在 `start()` 之前呼叫 `setMicMuted`）：最直接，但要 1 行接點，已經 99，要先整併。只在 `onStarted` 呼叫 `setMicPaused(true)`、不擋：開頭會漏進幾毫秒到零點幾秒（`pending` 裡的麥克風聲音照寫），違反 F25.2。按暫停時把 `pending[0]` 改成 0（MS1 方向 B）：只解決一部分，還會抹掉按下前的聲音，使用者沒選。設定列放在「錄音來源」旁邊：要多一行 SettingsView 的接點 |
 | DF35 | fork 不再合併上游的程式（上游 5.5.1 起是 AGPL，fork 停在 5.5.0 的 MIT 程式），只參考上游的功能描述再決定要不要自己寫（clean-room）；為合併而存在的規則退場（重整方案 A，2026-12-22 使用者決定，ARCH1、ARCH2）：上游監看停掉（§F0.5）；接點不設行數上限，保留「上游檔改動同一行標 `MA-FORK`」、manifest 登記、DEBUG 指令撞名檢查、快捷鍵 ID 檢查，基準固定在 `v5.5.0`；manifest 拿掉合併用的欄位；版本號只加 patch（DF6）；Release 說明不再寫是上游的哪一版（§F13.3）；上游的 `docs/requirements.md`、`design.md`、`tasks.md` 凍結，描述 5.5.0，不再更新（fork 的改變照舊寫在 `docs/fork/`）；本機只留 `refs/upstream-tags/v5.5.0`；官網移除（§F13.4）。其他方案：B1 移除非 Mac 的部分只做官網，Windows 先留著；B2 移除用不到的上游功能，等功能勾選表（FEAT1）出來、使用者挑完再逐項做（tasks）；C 把 `Fork/` 寫回上游的檔不做，大改某個功能時順便收回那個功能的接點 | 照舊保留合併機制：上限 100 行已經用到 99，新功能只能靠整併騰位子、設計越來越迂迴（DF10、DF21、DF28）；監看每天讀 AGPL 的程式。全面合流（C）：2～4 週，很多功能靠「包住上游回呼」的時序，搬回去要重新論證，使用者看不到差別。品牌改成直接寫在原始碼：約 340 處程式、320 條翻譯，加上不能換的名稱要逐一分辨，風險高、收益小，保留建置時替換（DF7） |
+| DF36 | 拿掉上游的程式時，刪掉的檔和行逐一登記在 manifest 的 `removed`（檔用完整路徑，行用基準 v5.5.0 的行號）；從還在的上游檔拿掉或換掉的每一行都要登記，旁邊有接點也一樣；`--write` 不會自動登記，要用 `--register-removal` 逐檔指定；每個功能另外列不能再出現的字樣，由 I1 檢查。大改的檔分層處理：基準的行拿掉 30% 以上而且至少 40 行、規格裡先寫明理由的，可以由 fork 接管（`ownedFiles`），免逐行標記和登記，其他檢查照舊；F28 第一次需要時才實作（§F0.3，2026-12-22，方案 B2 三項共用；分層是統一入口依 REVSPEC-STATS 決定的） | 每個刪除的地方留一行註解當接點：不用改檢查，但企業伺服器牽涉約 30 個檔，原始碼會多一堆只說「這裡拿掉過」的註解，而且一行註解就能放行刪掉任意多行。只有「拿掉的行比接點多」才要登記：既有的只要補 8 處，但接點旁邊誤刪同樣行數還是看不出來。全部逐行登記、不分層：整頁重寫的檔要多幾百條行號和標記，審查看不出重點。只看改了幾處、不看比例就能接管：`AppModel.swift` 這種大檔很容易累積到，核心的檔反而沒人看著。manifest 只列「這個檔允許刪」、沒有門檻：之後在同一個檔誤刪別的上游程式看不出來。把基準換成移除後的 commit：看不出 fork 跟上游 5.5.0 差在哪裡。記刪掉內容的雜湊、不記行號：基準已經固定，行號就對得到內容，審查時也能直接翻到那幾行 |

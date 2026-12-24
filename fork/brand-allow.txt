@@ -15,7 +15,6 @@ Sources/Shiyin/MCP/MCPTools.swift | Couldn't read Shiyin's meetings: \(error.loc
 
 # 不該換的識別：資料夾 ~/Library/Application Support/Shiyin、User-Agent、更新時暫存的 bundle 名稱
 Sources/Shiyin/Services/Paths.swift | Shiyin
-Sources/Shiyin/Services/UsageStats.swift | Shiyin/\(Self.appVersion)
 Sources/Shiyin/Services/Updater.swift | Shiyin.app
 
 # 品牌接點本身：Brand.names 會加上 fork 名稱

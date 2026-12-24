@@ -108,7 +108,6 @@ extension AppModel {
             created = id
             try await EnterpriseShares.upload(id, file: file, bytes: bytes) { [weak self] value in Task { @MainActor in self?.shareProgress = value } }
             try db.recordShare(meetingId, server: server, shareId: id)
-            UsageStats.shared.shareEvent("shared")
         } catch {
             if let created { Task { try? await EnterpriseShares.stop(created) } }
             if !(error is CancellationError) { errorMessage = error.localizedDescription }
@@ -199,7 +198,6 @@ extension AppModel {
             return
         }
         try? db.forgetShare(server: server, shareId: id)
-        UsageStats.shared.shareEvent("stopped")
         shareDetails[meetingId] = nil
         noticeMessage = String(localized: "已停止分享")
     }
@@ -333,7 +331,6 @@ extension AppModel {
         }
         try? FileManager.default.removeItem(at: file)
         await EnterpriseShares.imported(link, version: downloaded)
-        UsageStats.shared.shareEvent(viaLink ? "linkImported" : "imported")
         if !replacing.isEmpty { moveToTrash(replacing) }
         reload()
         showTrash = false

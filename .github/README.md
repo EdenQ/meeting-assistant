@@ -103,7 +103,7 @@ Without `make-signing-cert.sh --trust` the app is signed ad hoc, and macOS may a
 | AI tools reading meetings (only when turned on) | Meeting content you ask about in an AI tool is handled by that tool; read-only |
 | Voice prints | Voice features (numbers, not audio) stay in the local database, are never uploaded or put in exported packages; you can view, delete or turn them off |
 | Report a problem | Opens this repo's Issues in your browser only when you click "Report on GitHub"; you review and send it yourself, with no meeting content |
-| Usage statistics | None |
+| Usage statistics | None; the app has no such feature |
 | API keys | Stored in the macOS Keychain, never in files or logs |
 | Live translation | Uses macOS's built-in translation on this Mac; translations are stored locally |
 | Send by email | Meeting Assistant only prepares the attachments and opens your mail app; you choose the recipients and send it |
