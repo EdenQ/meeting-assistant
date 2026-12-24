@@ -320,7 +320,7 @@ exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒�
 - 所以 workflow 在 `check.sh --quick` 後面加「編譯診斷（失敗時）」：`if: failure()`，只在 job 已經失敗、而且摘要裡 L 是 FAIL（或沒有摘要）時，用跟 `l10n.py` 完全一樣的指令（同樣的 scratch path、`--target Shiyin`、`-emit-localized-strings`）再編一次，輸出存成 `$RUNNER_TEMP/swift-build.log`，在 log 印出含 `error:` 的行（最多 200 行）和最後 300 行。這一步不會讓失敗的 job 變綠（job 早就失敗了），也不寫進 job summary；log 檔一起放進 artifact。
 - 本機和 runner 的 Swift 版本可能不同（2026-11-23 第一次推送：runner 是 Xcode 26.6／Swift 6.3.3／macOS 26.7.2，本機是 Xcode 27.2／Swift 6.4.2），本機編得過不代表 runner 編得過；有 FAIL 時先看這一步的錯誤。
 
-**測試**：`check-test.py` 的 `ForkCheckWorkflow` 做靜態檢查。
+**測試**：`check-test.py` 的 `ForkCheckWorkflow` 做靜態檢查；`release.yml`（「打包」）的是 `ReleaseWorkflow`、`CreateRelease`（§F31.8 AC-4）。
 
 - 觸發條件、`contents: read`、工作層級沒有權限。
 - action 都鎖 SHA，沒有 secret、`GITHUB_TOKEN`、寫入、`gh issue`、`git push`。
@@ -3256,7 +3256,7 @@ curl -fLO https://github.com/$R/releases/latest/download/Shiyin-5.5.5.dmg
 | AC-1 | #31：清掉舊網址。(1) 純函式照 §F31.3 的表逐列測：前後空白、換行、大小寫、`localhost`、舊 repo 的別的路徑、DEBUG 加正式 bundle id 不動。(2) DEBUG 版的測試 bundle id 複本真的啟動三次：**a** `Info.plist` 寫入新的更新網址（跟正式 DMG 一樣；DEBUG 版原本是空的，不寫就測不到這條路），先存舊網址 → 設定的鍵不見了（不是空字串），`state` 的更新網址是新的，log 有那一行；**b** 內建網址留空（本機建的版本）→ 換成新網址；**c** 存自己的網址 → 不動、沒有 log。(3) 負對照：拿掉呼叫，a、b 會失敗。使用者正式的設定前後不變 | Claude，A1 |
 | AC-2 | #4：manifest 的 `repository` 改成別的名字，會列出每一個不一致的地方 | Claude，A1 |
 | AC-3 | I1：把舊網址加回 README 或 `Sources/`，會失敗 | Claude，A1 |
-| AC-4 | `check-release.sh`：用同一張憑證簽的 app 做的 DMG 通過。各自失敗：臨時簽章、更新網址空的、更新網址或回報網址是別的 repo、版本不同、build 號不同、json 的 SHA-256 或版本不對、少一個檔。`.app` 是連結、bundle id 不對、少一個檔也一樣。失敗後沒有留下掛載的磁碟；查不到掛載、卸載不了、暫存刪不掉、輸出沒有人收，都不是 exit 0。`export-signing-cert.sh`：用假的 `security`、`gh` 測匯出失敗、設 secret 失敗、沒給 repo、印不出位置和密碼，都沒有留下 `.p12`，輸出沒有密碼（不碰真的憑證）。**發布的條件**（`check-test.py`，#T）：手動選 main、手動選 tag、推 tag 三種入口，只有最後一種會跑發布的步驟；`create-release.sh` 用真的 git、假的 `gh` 測：tag 被移走、不見了、事件不對、已經有草稿、查不到清單都不建立 | Claude，A1 |
+| AC-4 | `check-release.sh`：用同一張憑證簽的 app 做的 DMG 通過。各自失敗：臨時簽章、更新網址空的、更新網址或回報網址是別的 repo、版本不同、build 號不同、json 的 SHA-256 或版本不對、少一個檔、`.app` 是連結、bundle id 不對。失敗後沒有留下掛載的磁碟；查不到掛載、卸載不了、暫存刪不掉、輸出沒有人收，都不是 exit 0。`export-signing-cert.sh`：用假的 `security`、`gh` 測匯出失敗、設 secret 失敗、沒給 repo、印不出位置和密碼，都沒有留下 `.p12`，輸出沒有密碼（不碰真的憑證）。**發布的條件**（`check-test.py`，#T）：手動選 main、手動選 tag、推 tag 三種入口，只有最後一種會跑發布的步驟；`create-release.sh` 用真的 git、假的 `gh` 測：tag 被移走、不見了、事件不對、已經有草稿、查不到清單都不建立 | Claude，A1 |
 | AC-5 | 新 repo 的 Release。**公開前（C2）**：是草稿、剛好兩個檔、說明正確；下載回來跑 `check-release.sh` 通過；用使用者 5.5.4 的 designated requirement 驗也通過。**公開後（C4）**：不是草稿、是 latest、tag 指到版本提交；不登入從 `releases/latest/download/` 下載的兩個檔，跟 C2 的逐位元組相同 | Claude，C2、C4 |
 | AC-6 | **舊 repo 發布之前**先證明新的更新網址能用：隔離的 DEBUG 版複本（版本改成 5.5.4、測試 bundle id、暫存的 `SHIYIN_HOME`），`checkupdate` 要看到 5.5.5，不安裝。**公開前（C2）**：`setupdateurl` 指到本機的伺服器（`python3 -m http.server --bind 127.0.0.1`，放 C2 下載的兩個檔）；草稿不在 `releases/latest`，這時還不能用新 repo 的網址。**公開後（C4）**：`setupdateurl` 設新 repo 真正的網址再看一次 | Claude，C2、C4 |
 | AC-7 | 不登入下載新、舊 repo 的 `releases/latest/download/` 兩個檔，逐位元組相同，版本都是 5.5.5；兩邊的 `v5.5.5` 指到同一個提交 | Claude，D2 |
