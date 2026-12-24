@@ -220,6 +220,10 @@ func until(_ what: () -> Bool) async { for _ in 0..<500 where !what() { try? awa
             return
         }
         if args[1] == "wait" { try? await Task.sleep(nanoseconds: 60_000_000_000); return }
+        if args[1] == "message" {
+            print(Plda.Failure.cannotSwap(names: Array(args[3...]), folder: args[2]).errorDescription ?? "")
+            return
+        }
         if args[1] == "psi" {
             for path in args[2...] { out[URL(fileURLWithPath: path).lastPathComponent] = (try? Plda.pldaPsi(in: URL(fileURLWithPath: path)))?.count ?? -1 }
             print(String(decoding: try! JSONSerialization.data(withJSONObject: out, options: .sortedKeys), as: UTF8.self))
@@ -296,7 +300,7 @@ func until(_ what: () -> Bool) async { for _ in 0..<500 where !what() { try? awa
 /// 換檔：download 照 FluidAudio 跳過已經有的檔；what 決定在哪一步出事
 func replace(_ bundle: ForkModelBundle, _ names: [String], _ folder: URL, source: URL, what: String, old: Bool) async -> [String: Any] {
     let fm = FileManager.default, home = folder.deletingLastPathComponent()
-    let bad = names.filter { !bundle.isIntact($0, in: folder) }
+    let broken = names.filter { !bundle.isIntact($0, in: folder) }, bad = what == "one" ? Array(broken.prefix(1)) : broken
     let fetched = Counter()
     func fetch(_ target: URL) throws {
         for (n, path) in bundle.sha256.keys.sorted().enumerated() {
@@ -308,6 +312,10 @@ func replace(_ bundle: ForkModelBundle, _ names: [String], _ folder: URL, source
             fetched.add()
             try fm.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
             if what == "content" { try Data("junk".utf8).write(to: to) } else { try fm.copyItem(at: source.appendingPathComponent(path), to: to) }
+        }
+        if what == "locked" {
+            try Data().write(to: target.appendingPathComponent("locked"))
+            try fm.setAttributes([.immutable: true], ofItemAtPath: target.appendingPathComponent("locked").path)
         }
     }
     func load(_ name: String, _ from: URL) throws {   // 像 CoreML：內容不對就丟錯誤
@@ -345,7 +353,10 @@ func replace(_ bundle: ForkModelBundle, _ names: [String], _ folder: URL, source
                                      }, load: load)
         }
         return ["ok": true, "fetched": fetched.value]
-    } catch { return ["ok": false, "fetched": fetched.value, "error": "\(error)"] }
+    } catch {
+        let e = error as? ForkModelBundle.CannotSwap
+        return ["ok": false, "fetched": fetched.value, "error": "\(error)", "names": e?.names ?? [], "folder": e?.folder ?? ""]
+    }
 }
 """PSI"""
 '''
@@ -373,8 +384,9 @@ def swap(exe, home, what, *a, folder=None):
     staged = [Path(l[8:]) for l in p.stderr.splitlines() if l.startswith('staging=')]
     left = [d for d in staged if d.exists()]
     for d in left:
+        subprocess.run(['/usr/bin/chflags', '-R', 'nouchg', str(d)])
         shutil.rmtree(d)
-    return {**(json.loads(p.stdout) if p.returncode == 0 else {'killed': -p.returncode}), 'staged': len(staged), 'left': len(left)}
+    return {**(json.loads(p.stdout) if p.returncode == 0 else {'killed': -p.returncode}), 'staged': len(staged), 'left': len(left), 'dirs': [d.name for d in staged]}
 
 
 def swap_home(home, paths, bad):
@@ -415,6 +427,17 @@ def swap_checks(exe, work, control):
             if what != 'download':   # 舊做法這一種本來就會放回去
                 ok, detail = once(what, old=True)
                 check(f'離線換檔的負對照：舊做法遇到「{title}」會少檔（判成不符）', not ok, detail)
+    home = swap_home(work / 'locked', PATHS, ['c.json'])
+    r = swap(exe, home, 'locked')
+    name, log = (r['dirs'] or ['-'])[0], ''
+    for _ in range(5):   # log 要一下才查得到
+        log = subprocess.run(['/usr/bin/log', 'show', '--last', '1m', '--style', 'compact', '--predicate', f'subsystem == "com.weiwei.shiyin" AND eventMessage CONTAINS "{name}"'],
+                             capture_output=True, text=True).stdout
+        if 'not removed' in log:
+            break
+        time.sleep(1)
+    check('離線換檔：暫存刪不掉時照樣換好，log 有一條', r.get('ok') and tree(home / 'models') == tree(home / 'source') and r['left'] == 1 and log.count('not removed') == 1,
+          f'{r}；{log.strip().splitlines()[-1:]}')
     many = [f'{n:03}.json' for n in range(400)]
     for _ in range(5):   # 換到一半：結束的時機不固定，沒打中就再來
         home = swap_home(work / 'kill-swap', many, many)
@@ -460,6 +483,38 @@ def exfat_checks(exe, unguarded, work):
         subprocess.run(['/bin/rm', '-rf', str(folder) + '/'], check=True)   # exFAT 的 ._ 檔會跟著消失，shutil.rmtree 會出錯
         r = swap(exe, home, 'ok', folder=folder)
         check('exFAT：刪掉壞的再試就成功', installed(r), str(r))
+
+        # 模型的資料夾自己是連結：照訊息做一遍，和照舊的訊息做（負對照）
+        link, target = home / 'direct', mount / 'disk/models'
+
+        def follow(how):
+            """(裝在原本的位置、連結還在、好的沒動, 說明)"""
+            subprocess.run(['/bin/rm', '-rf', str(target), str(mount / 'moved'), str(link)], check=True)
+            link.symlink_to(target)
+            for p in PATHS:
+                (target / p).parent.mkdir(parents=True, exist_ok=True)
+                (target / p).write_text(('old ' if p in ('b.mlmodelc/model.mil', 'c.json') else 'good ') + p)
+                os.utime(target / p, (1_700_000_000, 1_700_000_000))   # 重新下載的不會是這個時間
+            one, r = swap(exe, home, 'one', folder=link), swap(exe, home, 'ok', folder=link)
+            told = r['names'] == one['names'] == ['b.mlmodelc', 'c.json'] and not Path(r['folder']).is_symlink() and os.path.samefile(r['folder'], target)
+            if how == 'message':
+                (mount / 'moved').mkdir()
+                for n in r['names']:
+                    os.rename(Path(r['folder']) / n, mount / 'moved' / n)
+            else:
+                subprocess.run(['/bin/rm', '-rf', str({'link': link, 'folder': target}[how])], check=True)
+            again = swap(exe, home, 'ok', folder=link)
+            same = all((target / p).exists() and (target / p).stat().st_mtime == 1_700_000_000 for p in PATHS if p.split('/')[0] in ('a.mlmodelc', 'd.mlmodelc'))
+            placed, linked = tree(target) == tree(home / 'source'), link.is_symlink() and os.readlink(link) == str(target)
+            if link.exists() and not link.is_symlink():
+                shutil.rmtree(link)
+            return bool(told and again.get('ok') and placed and linked and same), f'說 {r["names"]} {told}；再試 {again.get("ok")} {again.get("error", "")[:90]}、裝在原本的位置 {placed}、連結還在 {linked}、好的沒動 {same}'
+        ok, detail = follow('message')
+        check('exFAT（資料夾自己是連結）：照訊息移走壞掉的再下載，裝在原本的位置、連結還在、好的沒動', ok, detail)
+        if unguarded:
+            for how, title in (('link', '畫面上的連結'), ('folder', '連到的資料夾')):
+                ok, detail = follow(how)
+                check(f'exFAT 的負對照：照舊的訊息刪掉{title}（判成不符）', not ok, detail)
     finally:
         for a in ([], ['-force']):
             if subprocess.run(['/usr/bin/hdiutil', 'detach', '-quiet', *a, str(mount)]).returncode == 0:
@@ -503,7 +558,10 @@ def offline(out, cache, control):
     guards = ('        guard data.count == 512 else { throw CocoaError(.fileReadCorruptFile) }\n', '        guard psi.allSatisfy(\\.isFinite) else { throw CocoaError(.fileReadCorruptFile) }\n')
     if not psi or any(g not in psi.group(0) for g in guards):
         stop('ForkDiarizerModels.swift 裡找不到 pldaPsi，或它的檢查改了')
-    harness = HARNESS.replace('"""PSI"""', 'enum Plda {\n    enum Names { static let pldaParameters = "%s" }\n%s}' % (PLDA, psi.group(0).replace('private ', '')))
+    failure = re.search(r'    enum Failure: LocalizedError \{\n.*?\n    }\n', text, re.S)
+    if not failure:
+        stop('ForkDiarizerModels.swift 裡找不到 Failure')
+    harness = HARNESS.replace('"""PSI"""', 'enum Plda {\n    enum Names { static let pldaParameters = "%s" }\n%s%s}' % (PLDA, failure.group(0), psi.group(0).replace('private ', '')))
     plain = (source / 'ForkModelBundle.swift').read_text()
     unguarded = re.sub(r'        if occupied, .*?\n        }\n', '', plain, flags=re.S)
     if unguarded == plain:
@@ -588,6 +646,9 @@ def offline(out, cache, control):
     if control:
         d = json.loads(subprocess.run([str(control_exe), 'psi', str(files), *map(str, cases)], capture_output=True, text=True, timeout=60).stdout)
         check('離線的負對照：拿掉檢查就收下 127 個、NaN、無限大、多 3 個位元組', d != want and d['short'] == 127 and d['nan'] == d['inf'] == d['tail'] == 128, str(d))
+    said = [subprocess.run([str(exe), 'message', '/Volumes/X/models', *n], capture_output=True, text=True, timeout=60).stdout.strip() for n in (['a.mlmodelc'], ['a.mlmodelc', 'c.json'])]
+    check('離線：換不了的訊息有實際的位置、每一個要移走的，說資料夾和連結留著', '「/Volumes/X/models」，只移走裡面的 a.mlmodelc，資料夾和連結都留著' in said[0]
+          and '只移走裡面的 a.mlmodelc、c.json，資料夾' in said[1], said[1])
     swap_checks(exe, work / 'swap', control)
     exfat_checks(exe, control_exe, work / 'exfat')
     identity_checks(exe, work / 'identity', control)

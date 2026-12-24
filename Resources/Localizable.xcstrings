@@ -28158,19 +28158,19 @@
         }
       }
     },
-    "說話者辨識的模型壞了，這個磁碟的格式又不能安全地換掉它。請先刪掉「%@」，再下載一次": {
+    "說話者辨識的模型有壞掉的，這個磁碟的格式又不能安全地換掉它。請打開「%@」，只移走裡面的 %@，資料夾和連結都留著，再下載一次": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "说话者识别的模型坏了，这个磁盘的格式又不能安全地换掉它。请先删掉“%@”，再下载一次"
+            "value": "说话者识别的模型有坏掉的，这个磁盘的格式又不能安全地换掉它。请打开“%@”，只移走里面的 %@，文件夹和链接都留着，再下载一次"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The speaker recognition model is damaged, and it can’t be replaced safely on this disk’s format. Delete “%@”, then download it again."
+            "value": "Some speaker recognition model files are damaged, and they can’t be replaced safely on this disk’s format. Open “%@” and move out only %@. Keep the folder and any link to it, then download again."
           }
         }
       }

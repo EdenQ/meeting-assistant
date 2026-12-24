@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import os
 
 /// 模型的檔案齊不齊、內容對不對，和安全地換掉壞的（fork design §F30.2）。缺 `model.mil`、或它的內容壞掉時，CoreML 不丟錯誤、
 /// 直接讓 app 當掉（§F30.3 的表），所以交給 CoreML 之前一定要先過 `isIntact`。
@@ -7,8 +8,11 @@ import Foundation
 struct ForkModelBundle {
     /// 下載回來的檔缺了，或內容不對
     struct Damaged: Error { let name: String }
-    /// 原處有壞掉的，磁碟又不支援對調（例如 exFAT）：不能保證換不成時原件還在，所以不換
-    struct CannotSwap: Error {}
+    /// 原處有壞掉的，磁碟又不支援對調（例如 exFAT）：不能保證換不成時原件還在，所以不換。
+    /// `folder` 是解開連結後的實際位置，`names` 是裡面所有內容不對的（不只這一次要換的），使用者移走它們就能重新下載
+    struct CannotSwap: Error { let names: [String]; let folder: String }
+
+    private static let log = Logger(subsystem: "com.weiwei.shiyin", category: "transcribe")
 
     /// 載入要用到的檔：相對路徑（`X.mlmodelc/model.mil`、`x.json`）→ SHA-256
     let sha256: [String: String]
@@ -45,10 +49,17 @@ struct ForkModelBundle {
         let occupied = bad.contains { fm.fileExists(atPath: folder.appendingPathComponent($0).path) }
         let place = (fm.fileExists(atPath: folder.path) ? folder : parent).resolvingSymlinksInPath()   // 使用者可能把資料夾連到別的磁碟
         if occupied, try place.resourceValues(forKeys: [.volumeSupportsSwapRenamingKey]).volumeSupportsSwapRenaming == false {
-            throw CannotSwap()
+            let names = Set(sha256.keys.map { String($0.prefix { $0 != "/" }) }).sorted()
+            throw CannotSwap(names: names.filter { fm.fileExists(atPath: folder.appendingPathComponent($0).path) && !isIntact($0, in: folder) },
+                             folder: place.path)
         }
         let staging = try fm.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: place, create: true)
-        defer { try? fm.removeItem(at: staging) }
+        defer {
+            do { try fm.removeItem(at: staging) } catch {
+                let e = error as NSError
+                Self.log.error("diarizer models: staging \(staging.lastPathComponent, privacy: .public) not removed: \(e.domain, privacy: .public) \(e.code)")
+            }
+        }
         let staged = staging.appendingPathComponent(folder.lastPathComponent, isDirectory: true)
         try fm.createDirectory(at: staged, withIntermediateDirectories: true)
         for name in good { try fm.copyItem(at: folder.appendingPathComponent(name), to: staged.appendingPathComponent(name)) }

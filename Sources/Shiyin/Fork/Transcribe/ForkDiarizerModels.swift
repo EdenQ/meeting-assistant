@@ -15,13 +15,14 @@ enum ForkDiarizerModels {
     enum Failure: LocalizedError {
         case download(String)
         case incomplete
-        case cannotSwap(folder: String)
+        case cannotSwap(names: [String], folder: String)
 
         var errorDescription: String? {
             switch self {
             case .download(let reason): String(localized: "說話者辨識的模型下載不了：\(reason)")
             case .incomplete: String(localized: "說話者辨識的模型下載後還是不完整，請稍後再試一次")
-            case .cannotSwap(let folder): String(localized: "說話者辨識的模型壞了，這個磁碟的格式又不能安全地換掉它。請先刪掉「\(folder)」，再下載一次")
+            case .cannotSwap(let names, let folder):
+                String(localized: "說話者辨識的模型有壞掉的，這個磁碟的格式又不能安全地換掉它。請打開「\(folder)」，只移走裡面的 \(names.joined(separator: String(localized: "、")))，資料夾和連結都留著，再下載一次")
             }
         }
     }
@@ -122,7 +123,7 @@ enum ForkDiarizerModels {
             log.error("diarizer models: not replaced: \(String(describing: error), privacy: .public)")
             switch error {
             case is ForkModelBundle.Damaged: throw Failure.incomplete
-            case is ForkModelBundle.CannotSwap: throw Failure.cannotSwap(folder: folder.path)
+            case let e as ForkModelBundle.CannotSwap: throw Failure.cannotSwap(names: e.names, folder: e.folder)
             default: throw error
             }
         }
