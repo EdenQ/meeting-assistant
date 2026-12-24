@@ -32,10 +32,10 @@
 - build 號從 31 起單調遞增，fork 的發布只加 patch。
 - 發布的步驟（每一版都一樣，fork design §F31.3 第 2 點；`<repo>` 一律寫 `EdenQ/meeting-assistant`）：
   1. 版本提交推到 main，fork-check 綠燈；Release 說明給使用者看過。
-  2. 使用者同意後推 `vX.Y.Z` tag。「打包」通過 `check-release.sh` 才建立**草稿** Release，這時還沒有人拿得到。
-  3. `gh release download vX.Y.Z -R <repo> -D <空的資料夾>`，跑 `scripts/fork/check-release.sh <資料夾> <repo>`，核對說明。不對就照 §F31.7「公開之前重做」，版本號可以重用。
-  4. 使用者同意後公開：先看 tag 指到版本提交，再 `gh release edit vX.Y.Z -R <repo> --draft=false --latest --verify-tag`。
-  5. 馬上驗公開後的結果：不登入從 `releases/latest/download/` 下載兩個檔，跟第 3 步的逐位元組相同；`gh release view` 是 latest、不是草稿。
+  2. 使用者同意後推 `vX.Y.Z` tag。「打包」通過 `check-release.sh` 才建立**草稿** Release，這時還沒有人拿得到。手動試包一律 `gh workflow run mac-release.yml -R <repo> --ref main`；5.5.4 以前的 tag 不重推、不選來執行（tag 裡的舊 `release.yml` 會直接公開），`release.yml` 這個檔名不要加回來。
+  3. `gh release download vX.Y.Z -R <repo> -D <空的資料夾>`，跑 `scripts/fork/check-release.sh <資料夾> <repo>`，核對說明，再用 `scripts/fork/release-draft.py record` 記下草稿。不對就照 §F31.7「公開之前重做」，版本號可以重用。
+  4. `scripts/fork/release-draft.py verify <repo> <記錄檔>` 通過、使用者同意後，執行它印出來的公開指令（用草稿的 ID）。
+  5. 馬上驗公開後的結果：不登入從 `releases/latest/download/` 下載兩個檔，跟第 3 步的逐位元組相同；`release-draft.py verify <repo> <記錄檔> --published` 通過。
   6. 公開之後才發現問題：不刪 Release、不移動 tag、不重用版本號，修好出下一版。
 - Release 說明照下面「發布新版的說明文字」，標題寫「會議助手 X.Y.Z」，不寫是上游的哪一版（2026-12-22 起，F26.4）。
 
@@ -96,7 +96,7 @@ scripts/dev/make-third-party-licenses.sh   # 更新套件版本後重跑：產�
 scripts/dev/l10n.py apply <翻譯.json>   # 寫入英文翻譯：{"中文鍵": "English"}，複數用 {"one": …, "other": …}
 scripts/make-signing-cert.sh     # 建立自簽憑證；加 --trust 信任它（要使用者輸入登入密碼）
 scripts/export-signing-cert.sh --to-github <owner/repo>   # 把自簽憑證設成 GitHub Actions 的 secrets（私鑰會離開電腦，要使用者同意）
-# CI：.github/workflows/release.yml，推 v* tag 就建置並建立草稿 Release（驗過、使用者同意才公開，見「發布的步驟」）；手動執行只產出 artifact
+# CI：.github/workflows/mac-release.yml，推 v* tag 就建置並建立草稿 Release（驗過、使用者同意才公開，見「發布的步驟」）；手動執行只產出 artifact
 swiftc scripts/dev/shiyinctl.swift -o ~/Library/Caches/ShiyinBuild/shiyinctl
 ~/Library/Caches/ShiyinBuild/shiyinctl state /tmp/s.json      # 讀狀態；其他指令見 Sources/Shiyin/Debug/DebugControl.swift
 open -g "build/Meeting Assistant.app"
