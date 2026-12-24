@@ -244,7 +244,7 @@ class Lib(unittest.TestCase):
     # ---------- P3-1 --only ----------
     def test_only_validation(self):
         for value, want in (('999', 2), ('', 2), (',', 2), ('3,999', 2), ('3 5', 2), ('3,I1,S', 0),
-                            (',3,5,', 0), ('T', 0), ('13', 0), ('14', 0), ('15', 0), ('16', 0), ('17', 0), ('18', 0), ('19', 0), ('20', 0), ('21', 0), ('22', 0), ('23', 0), ('24', 0), ('25', 0), ('26', 0), ('27', 0), ('28', 0), ('29', 0), ('30', 2)):
+                            (',3,5,', 0), ('T', 0), ('13', 0), ('14', 0), ('15', 0), ('16', 0), ('17', 0), ('18', 0), ('19', 0), ('20', 0), ('21', 0), ('22', 0), ('23', 0), ('24', 0), ('25', 0), ('26', 0), ('27', 0), ('28', 0), ('29', 0), ('30', 0), ('31', 2)):
             code, msg = self.call('validate_only', value)
             self.assertEqual(code, want, f'--only {value!r}：{msg}')
 
@@ -509,6 +509,22 @@ class CheckScript(unittest.TestCase):
                                capture_output=True, text=True, timeout=60)
         return p.returncode, p.stdout + p.stderr
 
+    def test_crashed_debug_app_fails_the_item(self):
+        """DEBUG 版自己不見了（fork design §F30.4）：腳本回報通過也要 FAIL、說明寫意外結束或無法確認身分；還在的照舊；叫它結束時才發現也一樣"""
+        import re
+        text = (ROOT / 'scripts/fork/check.sh').read_text()
+        parts = [re.search(rf'^{name}\(\) \{{.*?^\}}$', text, re.M | re.S).group(0) for name in ('item', 'stop_debug')]
+        for body, alive, status, note in (('return 0', 1, 'PASS', ''), ('return 0', 0, 'FAIL', 'DEBUG 版意外結束或無法確認身分（pid 123）'),
+                                          ('stop_debug || { NOTE="結束不了"; return 1; }', 0, 'FAIL', 'DEBUG 版意外結束或無法確認身分（pid 123）；結束不了')):
+            with tempfile.TemporaryDirectory() as out:
+                script = '\n'.join(['set -u', f'OUT="{out}"; mkdir -p "$OUT/logs"; ROWS=(); DBG_PID=123; TEST_APP=/x.app; CRASHED=""',
+                                    'want() { :; }', f'owned_pid() {{ [ {alive} = 1 ]; }}', 'kill() { echo "不該送訊號"; exit 9; }', *parts,
+                                    f'fake() {{ {body}; }}', 'item 5 名稱 fake >/dev/null; echo "${ROWS[0]}"; echo "pid=$DBG_PID"'])
+                p = subprocess.run(['/bin/bash', '-c', script], capture_output=True, text=True, timeout=20)
+            row, pid = p.stdout.strip().splitlines()
+            self.assertEqual((row.split('|')[2], row.split('|')[5]), (status, note), p.stdout + p.stderr)
+            self.assertEqual(pid, 'pid=123' if alive else 'pid=', '不在了的 pid 要清掉，下一項不再算一次')
+
     def test_unknown_only_exits_2(self):
         for value in ('999', '', '3,999', 'W'):   # W（上游監看）2026-12-22 拿掉（DF35）
             code, msg = self.run_check('--quick', '--only', value)
@@ -664,15 +680,15 @@ class CacheLocation(unittest.TestCase):
         code, msg = self.run_check(empty)
         self.assertEqual(code, 0, msg)
         self.assertTrue((empty / '.ma-check-cache').is_file())
-        # 有標記的：--clean-cache 只刪 scratch、scratch-base、base，別的留著
+        # 有標記的：--clean-cache 只刪 scratch、scratch-base、base、diarizer-models，別的留著
         marked = self.tmp / 'marked-cache'
-        for d in ('base/v1', 'scratch', 'scratch-base', 'other'):
+        for d in ('base/v1', 'scratch', 'scratch-base', 'diarizer-models', 'other'):
             (marked / d).mkdir(parents=True)
         (marked / '.ma-check-cache').write_text('')
         (marked / 'other/keep.txt').write_text('keep')
         code, msg = self.run_check(marked, '--clean-cache')
         self.assertEqual(code, 0, msg)
-        for d in ('base', 'scratch', 'scratch-base'):
+        for d in ('base', 'scratch', 'scratch-base', 'diarizer-models'):
             self.assertFalse((marked / d).exists(), d)
         self.assertTrue((marked / 'other/keep.txt').exists())
         self.assertTrue((marked / '.ma-check-cache').exists())

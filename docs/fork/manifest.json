@@ -2110,6 +2110,103 @@
           }
         ]
       }
+    },
+    "F30": {
+      "title": "說話者辨識的模型只準備一次、缺檔只補那一個（下載中轉錄不當機；沒有網路時不刪完整的模型）",
+      "requirements": "docs/fork/requirements.md F30",
+      "design": "docs/fork/design.md §F30、DF37",
+      "forkFiles": [
+        "Sources/Shiyin/Fork/Transcribe/ForkSingleFlight.swift",
+        "Sources/Shiyin/Fork/Transcribe/ForkModelBundle.swift",
+        "Sources/Shiyin/Fork/Transcribe/ForkDiarizerModels.swift",
+        "scripts/fork/f30-diarizer-models-check.py"
+      ],
+      "upstreamFiles": [
+        "Sources/Shiyin/Services/ModelStore.swift",
+        "Sources/Shiyin/Transcribe/Diarizer.swift",
+        "Sources/Shiyin/Transcribe/SpeakerRecheck.swift"
+      ],
+      "symbols": [
+        "ForkDiarizerModels",
+        "ForkDiarizerModels.isInstalled",
+        "ForkDiarizerModels.diarizer",
+        "ForkDiarizerModels.recheck",
+        "ForkDiarizerModels.prepareAll"
+      ],
+      "keywords": [],
+      "settingsKeys": [],
+      "debugCommands": [],
+      "migrations": [],
+      "tables": [],
+      "markers": [
+        {
+          "file": "Sources/Shiyin/Services/ModelStore.swift",
+          "line": 250,
+          "hook": "try await ForkDiarizerModels.prepareAll()"
+        },
+        {
+          "file": "Sources/Shiyin/Transcribe/Diarizer.swift",
+          "line": 61,
+          "hook": "ForkDiarizerModels.isInstalled"
+        },
+        {
+          "file": "Sources/Shiyin/Transcribe/Diarizer.swift",
+          "line": 84,
+          "hook": "manager.initialize(models: try await ForkDiarizerModels.diarizer())"
+        },
+        {
+          "file": "Sources/Shiyin/Transcribe/Diarizer.swift",
+          "line": 141,
+          "hook": "manager.initialize(models: try await ForkDiarizerModels.diarizer())"
+        },
+        {
+          "file": "Sources/Shiyin/Transcribe/Diarizer.swift",
+          "line": 144,
+          "hook": "manager.initialize(models: try await ForkDiarizerModels.diarizer())"
+        },
+        {
+          "file": "Sources/Shiyin/Transcribe/SpeakerRecheck.swift",
+          "line": 32,
+          "hook": "let models = try await ForkDiarizerModels.recheck()"
+        }
+      ],
+      "checks": [
+        "scripts/fork/check.sh --only 1,30,I1"
+      ],
+      "removed": {
+        "lines": [
+          {
+            "file": "Sources/Shiyin/Services/ModelStore.swift",
+            "base": "250-250",
+            "first": "_ = try await Diarizer.prepare()"
+          },
+          {
+            "file": "Sources/Shiyin/Transcribe/Diarizer.swift",
+            "base": "61-62",
+            "first": "let items = (try? FileManager.default.contentsOfDirectory(atPath: modelsDirectory.path)) ?? []"
+          },
+          {
+            "file": "Sources/Shiyin/Transcribe/Diarizer.swift",
+            "base": "85-85",
+            "first": "try await manager.prepareModels(directory: modelsDirectory)"
+          },
+          {
+            "file": "Sources/Shiyin/Transcribe/Diarizer.swift",
+            "base": "143-143",
+            "first": "try await manager.prepareModels(directory: modelsDirectory)"
+          },
+          {
+            "file": "Sources/Shiyin/Transcribe/Diarizer.swift",
+            "base": "146-146",
+            "first": "try await manager.prepareModels(directory: modelsDirectory)"
+          },
+          {
+            "file": "Sources/Shiyin/Transcribe/SpeakerRecheck.swift",
+            "base": "32-32",
+            "first": "let models = try await DiarizerModels.downloadIfNeeded(to: modelsDirectory)"
+          }
+        ]
+      }
     }
   },
   "brand": {

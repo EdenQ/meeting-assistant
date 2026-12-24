@@ -441,9 +441,18 @@ def ctl(*a):
     subprocess.run([str(args.ctl), *map(str, a)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def crashed():
+    """有給 --pid 時：那個 DEBUG 版還在不在（fork design §F30.4）"""
+    exe = subprocess.run(['ps', '-o', 'comm=', '-p', str(args.pid)], capture_output=True, text=True).stdout.strip() if args.pid else None
+    return exe is not None and not exe.endswith('/Contents/MacOS/Shiyin')
+
+
 def wait(pred, timeout=30):
     end = time.monotonic() + timeout
     while time.monotonic() < end:
+        if crashed():   # 不等到逾時：後面的每一條都會因此不符，看不出原因
+            check('DEBUG 版還開著', False, f'DEBUG 版意外結束或無法確認身分（pid {args.pid}）')
+            sys.exit(1)
         try:
             if pred():
                 return True

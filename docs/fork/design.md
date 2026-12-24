@@ -136,7 +136,7 @@ scripts/fork/check.sh                 # 完整：建置、DEBUG 版實際操作�
 scripts/fork/check.sh --quick         # 只跑靜態的（不建 app、不開 DEBUG 版，約 1～2 分鐘）
 scripts/fork/check.sh --base-app <舊版.app>   # 品牌逐鍵比對的基準（預設：HEAD 之前最近的 fork tag 的 release 建置，見下）
 scripts/fork/check.sh --base-ref v5.0.1        # 基準改用這個 tag 建
-scripts/fork/check.sh --only 3,5,7    # 只跑這幾項（1～29、I1、I2、L、T、S；要用到的建置、DEBUG 版自己會建、會開）
+scripts/fork/check.sh --only 3,5,7    # 只跑這幾項（1～30、I1、I2、L、T、S；要用到的建置、DEBUG 版自己會建、會開）
 scripts/fork/check.sh --out <資料夾>  # 摘要、log、截圖放這裡（預設 $TMPDIR/shiyin-check-<時間>）
 scripts/fork/check.sh --keep          # 留下這次的 app、暫存 SHIYIN_HOME（除錯用）
 scripts/fork/check.sh --clean-cache   # 結束時連建置快取、基準版也刪掉
@@ -144,7 +144,7 @@ scripts/fork/check.sh --clean-cache   # 結束時連建置快取、基準版也�
 
 exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒開始（使用者正在錄音、有別的 DEBUG 版在跑、拿不到開始時的設定快照、參數錯，含 `--only` 有不認得的項目或一項都沒選到）。
 
-`--only` 只收 `1`～`29`、`I1`、`I2`、`L`、`T`、`S`（逗號分隔），有一個不認得就 exit 2。跟 `--quick` 合用時：`--only` 決定跑哪幾項，`--quick` 只讓 3、4 停在靜態的部分（不建 app）；`--only` 選到的非 Q 項目（1、2、5～10、14～16、S）照常建置、開 DEBUG 版，所以 `--quick --only 5` 還是會建 app。摘要是輸出資料夾的 `summary.md`，最後也印在終端機。每一項一列：狀態（PASS／FAIL／SKIP／需人工）、耗時、證據路徑（log、JSON、截圖），細項寫在下面。
+`--only` 只收 `1`～`30`、`I1`、`I2`、`L`、`T`、`S`（逗號分隔），有一個不認得就 exit 2。跟 `--quick` 合用時：`--only` 決定跑哪幾項，`--quick` 只讓 3、4 停在靜態的部分（不建 app）；`--only` 選到的非 Q 項目（1、2、5～10、14～16、S）照常建置、開 DEBUG 版，所以 `--quick --only 5` 還是會建 app。摘要是輸出資料夾的 `summary.md`，最後也印在終端機。每一項一列：狀態（PASS／FAIL／SKIP／需人工）、耗時、證據路徑（log、JSON、截圖），細項寫在下面。
 
 **項目**（編號照 PLAN §8.1；`--quick` 只跑標 Q 的）
 
@@ -174,6 +174,7 @@ exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒�
 | 27 | F24 只有輸出變了時麥克風的重開 | `scripts/fork/f24-output-restart-check.py --control`（§F24.4）：先離線用 swiftc 把 `ForkOutputRestartPolicy.swift` 跟模擬時間的小程式編在一起（一個、偶爾、一陣、一直變、停 60 秒後、等的時候來了算次數的；`disabled` 做失效對照）；再另外開一次 DEBUG 版，`record-sim` 只錄麥克風，`maoutput fire` 在背景執行緒模擬「只有輸出變了」：1 個照舊馬上重開、每 0.5 秒 30 個時重開 ≤ 10 次、錄音不停、資料回來、沒有提示；`maoutput off`（上游的行為）重開 ≥ 25 次，判成不符。不開麥克風；另外從上游原始碼核對 §F24.3 依賴的先後（讀 UID → 註冊通知、先設 `onInterruption` 再 `start()`），改錯順序的副本要判成不符；等待中停止錄音之後不交給上游（離線用真的 `ForkOutputRestart.swift`、app 內 `record stop`），`stopguard off` 做失效對照 |
 | 28 | F25 開始錄音時先暫停麥克風 | `scripts/fork/f25-start-mic-paused-check.py --control`（§F25.5）：離線用真的 `ForkStartMicPaused.swift` 編成小程式（條件成立時擋成 0、放開後原樣、條件不成立不擋、`debugEarlySamples` 擋成 0；`holdDisabled` 做失效對照）；從上游原始碼核對 `Recorder.begin` 的先後（改錯順序的副本判成不符）；另外開一次 DEBUG 版，`mastartmic setting on|off` 在記憶體蓋過設定、`mastartmic early on` 在 `onStarted` 之前固定先送 0.1 秒，`record-sim` 雙聲道開著：擋住攔到那段（`zeroed` ≥ 1600）、麥克風聲道從 0 秒到 `mic_pauses` 結束前 0.1 秒是 0（判斷本身另用合成 PCM 做對照）、`mic_pauses` 從 0 開始、繼續後有聲音；關著、只錄麥克風照舊；`mastartmic hold off`（開頭漏出、仍從 0 秒暫停）、`mastartmic off` 兩個失效對照 |
 | 29 | F27 使用統計拿掉了 | `scripts/fork/f27-no-usage-stats-check.py`（§F27.6）：`build` 看 release、DEBUG 版的 `Info.plist`、三個語言的字串表、執行檔都沒有統計的東西；`seed` 先放一份昨天有數字的 `usage.json`，DEBUG 版帶 `-usageStats NO` 開著 90 秒後內容、修改時間都不變（`wait`）；換一個新的家目錄，`record-sim` 錄一段、存檔後沒有產生 `usage.json`（`record`）。約 2 分鐘 |
+| 30 | F30 說話者辨識的模型 | `scripts/fork/f30-diarizer-models-check.py --control`（§F30.5）：離線用 swiftc 編 `ForkSingleFlight.swift`、`ForkModelBundle.swift`（只做一次、取消、失敗再試、缺檔和內容的判斷、換檔途中被中斷或失敗時原件還在；`disabled` 和舊的換檔做法做失效對照），核對雜湊表；再用本機的假 Hugging Face 伺服器開五次 DEBUG 版：下載停在一半時轉錄、取消、重試（`race`），缺檔加上失敗的工作按重試（`stuck`），連不上網路時明確失敗、恢復後再試（`offline`），換檔途中結束 app（`interrupt`）、重開後各種失敗原件都還在、內容壞掉的不會當掉（`resume`）；每一段錄音檔都不變。第一次跑要下載模型約 36 MB，之後用 check 的快取 |
 | S | 截圖 | 繁中、英文各開一次 DEBUG 版：示範會議的紀錄、逐字稿分頁（`windowshot`）、設定「錄音」頁（`preview settings recording` 加 `mawindowshot`），加上 #8、#10 的圖，放在輸出資料夾的 `shots/`；狀態一律「需人工」（看條數、色條、「加到提醒事項」、靜音開關、提示列；還沒有基準圖，不做像素比對） |
 | 11 | DF5 | Q：`scripts/fork/tsan-lockedvalue/run.sh`：取出 `Fork/DF5/LockedValue.swift`，用 `-sanitize=thread -O -wmo` 編成小程式（泛型要特化，TSan 才看得到 `LockedValue` 裡的讀寫），15 段 × 2,000 輪、每段有起跑屏障、`TSAN_OPTIONS=history_size=7`。三種各跑 3 次：`locked`（照 AudioSources 用 `@ForkLocked`，裡面是 `LockedValue`）任何一次有競態報告就 FAIL；`plain`（普通屬性）和 `nolock`（同一份 `LockedValue` 把 `lock.withLock` 拿掉）任何一次沒報告就 FAIL（對照無效）（DF5FLAKY，2026-12-10） |
 | 12 | 設定殘留 | Q：開始、結束各 `defaults export com.weiwei.shiyin`（正式 app 的網域），要逐位元組相同；不同時列出哪幾個鍵、FAIL，**保留現值、不改寫也不刪**（分不出是檢查還是使用者同時改的，例如使用者自己移動了主視窗）。DEBUG 版用測試專用的 bundle id（見安全規則），本來就不寫正式網域，所以這一項不靠任何還原。有選 DEBUG 版的項目（5～10、S）時另外核對 `shiyin://` 和 `.shiyin`（`com.weiwei.shiyin.meeting`）的預設處理程式在檢查前後相同：這時處理程式的快照是**必要的**，開始時沒拿到、結束時讀不到都算 FAIL，不會因為缺檔就跳過 |
@@ -188,8 +189,9 @@ exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒�
 - 建置：`build-app.sh` 的複本，`APP` 在這次的暫存資料夾（`~/Library/Caches/ShiyinBuild/check/run-<時間>/`），`SCRATCH` 是 check 自己的建置快取 `~/Library/Caches/ShiyinBuild/check/scratch`；不碰 `~/Library/Caches/ShiyinBuild/app`（使用者可能拿它錄音）、不跑 `--install`。`shiyinctl` 也編到暫存資料夾。
 - DEBUG 版用**測試專用的 bundle id**（`com.weiwei.shiyin.macheck`）：建好的 DEBUG 版（#3、#4 檢查的那一份不動）複製一份到 `run-<時間>/debug-test/`，Info.plist 的 `CFBundleIdentifier` 換成測試 id、拿掉 `CFBundleURLTypes`（`shiyin://`）、`CFBundleDocumentTypes`、`UTExportedTypeDeclarations`（`.shiyin`、`meeting-ids`），再 ad-hoc 重簽。AppKit 存的視窗位置、`preview settings` 記住的頁面、其他 `UserDefaults.standard` 都寫進測試網域，不碰正式 app 的設定；系統的 `shiyin://`、`.shiyin` 處理程式也不會被測試版搶走（開 DEBUG 版後核對候選的 app 裡沒有測試版，結束後預設處理程式跟開始前相同）。換 id 不影響檢查要用的東西：控制通道是固定名稱的 distributed notification（`com.weiwei.shiyin.debug`，`shiyinctl` 照用）、`SHIYIN_HOME` 是環境變數、啟動參數是這次執行的 argument domain；寫死 `com.weiwei.shiyin` 的其他地方是 log subsystem、DispatchQueue 名稱、鑰匙圈 service（DEBUG 預設不讀）、UTType 名稱、`Notification.Name`，都跟偏好設定網域無關。結束時（含失敗、Ctrl-C）先 `lsregister -u` 取消登記測試版，再刪測試網域（`defaults delete com.weiwei.shiyin.macheck`、`~/Library/Preferences`、`HTTPStorages`、`Caches`、`Saved Application State`、`WebKit` 底下那個 id 的檔）；刪之前核對 id 不是正式的。
 - DEBUG 版：暫存 `SHIYIN_HOME`，`open -g -n --env SHIYIN_HOME=…`，參數 `-ApplePersistenceIgnoreState YES -llmProvider none -autoSummarize NO -correctTranscript NO -debugQuietPrompts YES -recordingIsland NO -mcpEnabled NO -autoCheckUpdates NO -muteHotKey YES`（設定只在這次執行有效）；啟動後用 `lsof` 確認開的是暫存的資料庫，開到正式資料庫就結束 app、FAIL。錄音島關掉：上游 5.0 的 DEBUG `state` 在島出現時寫不出 JSON。結束用 `kill`（TERM，10 秒後 KILL），不用 `quit`：正常結束會把視窗位置寫進共用設定。
+- DEBUG 版自己不見了算失敗：那一項 FAIL，說明寫「DEBUG 版意外結束或無法確認身分」（§F30.4）。
 - 不送按鍵、不用 System Events、不用 AX：畫面一律 `windowshot`、`mawindowshot`（app 自己畫）。
-- 結束（含失敗、Ctrl-C）時結束自己的 DEBUG 版、刪掉這次的暫存資料夾（app、home、`shiyinctl`）；輸出資料夾留著（摘要和證據）。建置快取和基準版留著給下次用（`--clean-cache` 才刪）。
+- 結束（含失敗、Ctrl-C）時結束自己的 DEBUG 版、刪掉這次的暫存資料夾（app、home、`shiyinctl`）；輸出資料夾留著（摘要和證據）。建置快取、基準版和 #30 的模型留著給下次用（`--clean-cache` 才刪）。
 
 **失敗一律不放行**（check.sh 是安全防線：判斷不了的情況算失敗，不算通過）
 
@@ -866,7 +868,7 @@ CREATE INDEX speaker_tags_meeting ON speaker_tags(meeting_id);
   - 每種情況 `maisland mode`／`simulate` 之後等 1 秒（大於 0.5 秒的 Timer），用 `maisland screens` 輸出的 `island` 核對：島的 `frame` 整個在 `expected` 螢幕的 `frame` 裡（水平置中在那個螢幕或瀏海的中間）；`notch` 等於那個螢幕的 `notch`。
   - 情況：`builtin`（有內建螢幕時在內建螢幕）、`follow`（`pick` 是 null、在 `upstream` 螢幕，跟上游算的一樣）、`mainWindow` 模擬主視窗在每一個螢幕、模擬主視窗關著（用記下的）、記下的清掉（退到上游）、`builtin` 加模擬沒有內建螢幕（退到主視窗的螢幕；主視窗關著又沒記下時退到上游）。
   - 只接一個螢幕的電腦：「每一個螢幕」只有一個，照樣核對退路；這台的螢幕數寫進證據。
-  - 最後 `maisland simulate off`；不停止錄音（停止後的轉錄會在暫存的 `SHIYIN_HOME` 下載、編譯說話者辨識的模型，跟 F11 無關，2026-11-23 在 CoreML 編譯時當掉過一次），錄音中的 DEBUG 版由 check.sh 結束。
+  - 最後 `maisland simulate off`；不停止錄音（停止後的轉錄會在暫存的 `SHIYIN_HOME` 下載、編譯說話者辨識的模型，跟 F11 無關，2026-11-23 在 CoreML 編譯時當掉過一次；原因可能就是缺檔的模型，F30 修好了），錄音中的 DEBUG 版由 check.sh 結束。
   - 一律用 `maisland screens` 核對島的位置（5.1.2 起帶入上游 4c3a8d3，錄音島開著時 `state` 不會再讓 DEBUG 版當掉，但 `state` 沒有螢幕的資料）。
 - 截圖：`mawindowshot <輸出> island` 拍內建螢幕（瀏海）、外接螢幕（膠囊）的樣子各一張，放進證據（需要時看）。
 - 使用者在電腦前（acceptance-mac 場次 7）：真的切換操作螢幕、闔上筆電、全螢幕的會議 app。
@@ -2853,6 +2855,132 @@ requirements F27（2026-12-22 實作，tasks ST1）。上游的設計在 §30（
 1. **檢查的規則**：`isolation-check.py`、它的測試、既有 52 處的登記。`ownedFiles` 不在這次做（§F0.3）。app 的程式不動，I1 要 PASS。
 2. **移除統計**：§F27.2 全部、#29、manifest 的 `F27`，README 和 `docs/fork/` 裡「還沒實作」的字樣一起改。
 
+## F30. 說話者辨識的模型只準備一次、缺檔只補那一個（F30，DF37）
+
+requirements F30（2026-12-23，tasks DP1）。原因見 CHK27；這裡只寫跟設計有關的。FluidAudio 0.17.7。
+
+### F30.1 原因
+
+- 兩組模型放在同一個資料夾 `models/fluidaudio/speaker-diarization/`：說話者辨識用 4 個（`Segmentation`、`FBank`、`Embedding`、`PldaRho`）加 `plda-parameters.json`，短句再確認用 `wespeaker_v2`（FluidAudio 會另外帶 `pyannote_segmentation`，app 沒用到）。
+- 每個 `.mlmodelc` 有 5 個檔，下載的順序是 `analytics/coremldata.bin`、`weights/weight.bin`、`coremldata.bin`、`metadata.json`、`model.mil`。
+- FluidAudio 的 `ModelHub.loadModels` 只看資料夾在不在，載入前只看 `coremldata.bin`。少了 `model.mil` 時，CoreML 不丟錯誤，直接存取到空的位址（SIGSEGV）。
+- 上游沒有擋同時準備：`Diarizer.prepare()`、有人數時另開的 `prepareModels`、`SpeakerRecheck.prepare()` 各自下載、載入。
+- 版本標記 `.fluidaudio-revision` 在下載**之前**就寫好，所以下載中斷後留下的資料夾看起來是好的，不會補。
+- 另外，`OfflineDiarizerManager.prepareModels` 第一次失敗（包括沒有網路）就刪掉整個資料夾再試一次。
+
+### F30.2 做法
+
+程式在 `Fork/Transcribe/`，分三個檔，前兩個只用系統的框架（Foundation；`ForkModelBundle` 另外用 CryptoKit 算 SHA-256）、可以單獨編譯測試：
+
+- **`ForkSingleFlight<Value>`**：同一時間只跑一次。
+  - `value(_ make:)`：做好過就直接回傳；正在做就加入等待；都沒有就開一個獨立的 `Task` 去做。
+  - 工作不屬於任何一個等待的人。等待的人取消時只有他自己丟 `CancellationError`、馬上離開；就算全部的人都取消，工作照樣做完（下載了就留著）。
+  - 失敗時，在等的人都收到同一個錯誤，然後清掉；下一次呼叫重新開始。
+- **`ForkModelBundle`**：檢查、換上檔案。拿一張表（相對路徑 → SHA-256）：每個 `.mlmodelc` 4 個檔（`metadata.json` 載入用不到，不列），加上 `plda-parameters.json`，共 21 個。
+  - `hasFiles`：表裡的檔都在、不是空的。只看檔案資訊，給設定頁用。
+  - `isIntact`：內容也跟表一樣。載入前一定要過這一關；6 個模型全部算完約 0.06 秒，每次開 app 只算一次。
+  - `replace`：換掉壞的那幾個（下面的步驟 2～4）。
+- **`ForkDiarizerModels`**：接起來。
+  - `diarizer()` 回傳說話者辨識那一組（`OfflineDiarizerModels`），`recheck()` 回傳短句再確認那一個，各有一個 `ForkSingleFlight`。`recheck()` 先等 `diarizer()` 成功才開始，所以同一個資料夾不會有兩個下載。
+  - 準備一組的步驟：
+    1. 這一組的 `isIntact` 都過：不連網路，跳到 5。不看版本標記：內容對就是這一版。
+    2. 原處有壞掉的、磁碟又不支援對調（`volumeSupportsSwapRenaming` 是 false，例如 exFAT）：直接失敗，不下載、不動原處。原處沒有東西的（第一次安裝）照常。
+       `CannotSwap` 帶著解開連結後的實際資料夾，和表裡所有「在、但內容不對」的項目（兩組一起列，使用者移一次就好）。訊息請使用者只移走這些項目，資料夾和連結都留著：刪掉連結會裝到別的地方，刪掉連到的資料夾會裝不起來（REV3-DIARPREP）。
+       然後在系統給的替換用暫存資料夾（`FileManager.url(for: .itemReplacementDirectory, appropriateFor:)`）備齊：好的從原處複製（APFS 的 clone，不佔空間），`ModelHub.download` 到這裡，它會跳過已經有的、只抓缺的。原處不動。
+    3. 核對新下載的內容，再試著載入一次。
+    4. 逐一換上：`renamex_np` 的 `RENAME_SWAP` 把新舊對調，一次完成，中途被中斷時原處不是舊的就是新的；原處沒有就直接搬過去。不用 `replaceItemAt`：它出錯時原件可能在別的位置，要另外寫復原。
+    5. 從原處逐一用 `MLModel(contentsOf:)` 載入。設定跟 FluidAudio 一樣：`.all`、`allowLowPrecisionAccumulationOnGPU`，`FBank` 用 `.cpuOnly`。
+  - 暫存資料夾每次都是新的，名稱由系統取，跟模型在同一個磁碟（`models` 或模型的資料夾自己是符號連結時，先解開連結再看是哪個磁碟；2026-12-23 用 exFAT 映像實測）。不管成功或失敗，結束時刪掉這一次建的；不找、不重用、不刪別的資料夾。刪不掉時（例如磁碟中途拔掉）不影響結果，寫一條 log（error，只有資料夾名稱和錯誤代碼）。中途被關掉留下的 app 不找，由系統清理（一次最多約 30 MB，留下好幾次時沒有總量上限；開機磁碟的在系統的暫存資料夾裡，外接磁碟的在那個磁碟的 `.TemporaryItems`，什麼時候清由系統決定）。裡面只有複本、新下載的和換下來的舊檔，隨時可以刪。資料夾的名稱寫進 log（info），check.sh #30 靠它確認有沒有刪掉：系統的 `TemporaryItems` 不能列出內容。
+  - 代價是整次失敗之後再試要從頭下載（同一次裡斷線，FluidAudio 會接著下載）。以前留著下次用，就要認出哪個是自己的、內容新不新，不值得為 30 MB 做。
+  - 下載器每次還會抓 3 個 app 不用的小檔（`config.json`、`provenance.json`、`xvector-transform.json`，共約 190 KB）。它們不搬到原處，所以每次換檔會再抓一次；為了省這一點多留一份狀態不划算。
+  - 版本標記只給設定頁的「已下載」用（FluidAudio 的格式，退回舊版的 app 也看得懂），要兩組都核對過才寫，標記已經對就不寫。兩組模型和標記都對時，不寫、不刪任何東西；模型都對但標記缺了或不對，只補寫標記。
+  - 內容對卻載入不了（例如記憶體不夠）：回報系統的錯誤，不刪、不重新下載，因為抓回來的一樣。
+  - `plda-parameters.json` 的 psi 要剛好 512 個位元組（128 個 Float32）、都是有限的數；不然 FluidAudio 會默默改用全部是 1 的值。
+  - `prepareAll()`（引導、設定頁）直接等 `recheck()`，它會先準備說話者辨識那一組。不經過 `Diarizer.prepare()`：那裡會先試一次短句再確認、失敗不說，再試就連續等兩輪。
+  - 不用 `OfflineDiarizerModels.load`、`prepareModels`、`DiarizerModels.downloadIfNeeded`：這三個載入失敗時都會刪整個資料夾。
+  - 下載不了、下載後還是缺檔或內容不對、磁碟換不了，丟 `ForkDiarizerModels.Failure`（中英文訊息）。
+  - 載入好的模型留在記憶體，各種設定的 `OfflineDiarizerManager` 用 `initialize(models:)` 共用（推論沒有狀態）。上游在「先填人數」時每次重新載入一份，現在不用。
+  - 少了 `prepareModels` 最後的暖機（FluidAudio 內部的，外面叫不到）：第一次辨識慢一點，結果一樣。
+
+**接點**（標 `MA-FORK(F30)`，上游的行登記在 manifest 的 `F30.removed`）：
+
+| 檔 | 上游 5.5.0 的寫法 | 改成 |
+|---|---|---|
+| `Diarizer.isInstalled` | 資料夾不是空的 | `ForkDiarizerModels.isInstalled`（兩組的檔都在、標記對） |
+| `Diarizer.prepare()` | `manager.prepareModels(directory:)` | `manager.initialize(models: ForkDiarizerModels.diarizer())` |
+| `Diarizer.standardDiarize` 兩處（評估的設定、先填人數） | 同上 | 同上 |
+| `SpeakerRecheck.prepare()` | `DiarizerModels.downloadIfNeeded(to:)` | `ForkDiarizerModels.recheck()` |
+| `ModelStore.prepareDiarizer()` | `Diarizer.prepare()`，之後一律顯示裝好 | `ForkDiarizerModels.prepareAll()`：短句再確認那一個下載不了也顯示失敗，可以再按 |
+
+`Diarizer.prepare()` 裡「順便準備短句再確認，下載不了不擋」那一行照舊。設定、引導、轉錄、重新辨識、語音登錄都經過這 6 處，不用另外接。DEBUG 的 `segment-embed`（不帶第 5 個參數）用自己的資料夾，不在這個範圍。
+
+### F30.3 恢復
+
+- 缺檔的人：下一次準備時走步驟 2。被標成失敗的工作按「重試」是新的一筆工作，意外結束的次數從 0 算。
+- 錄音檔：錄音在轉錄開始前就已經存好，轉錄只讀不寫。
+- 沒有網路：步驟 2 失敗，在等的人都收到錯誤。轉錄照上游 `TranscriptionPipeline` 的做法記 log、繼續，這場沒有說話者；`rediarize` 的工作失敗，訊息寫原因。不完整的那個留在原處、不載入，下次有網路時換掉。
+
+**換到一半停下來**（步驟 4 一個一個換，兩組也分開換）：每個模型不是舊的就是新的，原處可能新舊都有。這不影響使用：載入前逐檔核對，不是這一版的不會載入；下次只補還沒換的。更新 FluidAudio 時見 §F30.7。
+
+**內容壞掉的 `.mlmodelc`**（檔案在、不是空的）：2026-12-23 用小程式一個一個弄壞再載入（macOS 27.3，`.all`）：
+
+| 壞掉的檔 | CoreML 的反應 |
+|---|---|
+| `coremldata.bin`、`analytics/coremldata.bin` | 丟錯誤 |
+| `weights/weight.bin` | 多半丟錯誤；`Embedding` 整個變成 0 時 SIGSEGV；只壞中間一小段時照樣載入（結果會錯，沒有任何提示） |
+| `model.mil` | `Embedding`、`wespeaker_v2`、`Segmentation`、`PldaRho` 直接 SIGSEGV；`FBank`（`.cpuOnly`）丟錯誤 |
+| `metadata.json` | 照樣載入 |
+
+SIGSEGV 沒辦法用 `catch` 擋，所以要在交給 CoreML 之前核對內容。核對過之後再被別的程式改掉、或 CoreML 自己的問題，擋不住。
+
+### F30.4 check.sh 偵測當機
+
+- 這次的 DEBUG 版自己不見了算失敗。`item` 做完每一項後核對 `DBG_PID` 還是這次的 app；不是就讓那一項 FAIL，說明寫「DEBUG 版意外結束或無法確認身分」（`ps` 讀不到也會走到這裡，不能一口咬定是當掉）。`stop_debug` 遇到同樣情況也回報失敗；以前只印一行「已經不是這次的 DEBUG 版」、照樣算通過。
+- `f24-output-restart-check.py`（#27）等待時有給 `--pid` 就核對程序還在，不在就停下來報同一句，不等到逾時。
+
+### F30.5 驗證（check.sh 第 30 項，`scripts/fork/f30-diarizer-models-check.py`）
+
+不靠網路快慢：模型由本機的假 Hugging Face 伺服器提供（`REGISTRY_URL`，只在這次啟動的環境變數），伺服器可以把指定的檔**停住**，直到測試放行。
+
+- **模型的來源**：第一次跑從 Hugging Face 下載（約 36 MB），逐檔核對大小和雜湊，放在 check 的快取 `check/diarizer-models/<版本>/`，之後重複用；`--clean-cache` 一起刪。不讀、不寫使用者的模型資料夾。
+- **離線**（swiftc 編 `ForkSingleFlight.swift`、`ForkModelBundle.swift`）：同時 20 個只做一次；一個取消、其他照常；全部取消後工作照樣完成；失敗後再試成功；各種缺檔、內容不對的判斷。`ForkSingleFlight.disabled`（DEBUG）做失效對照：會做 20 次，判成不符。
+- **離線換檔**：同一支小程式用真的 `ForkModelBundle.replace` 跑下面幾種狀況，每次都核對原本的檔還在、內容沒變，然後照常再做一次要成功、暫存要清掉：下載中被 SIGKILL、驗證中被 SIGKILL、換上失敗（資料夾設成不能改）、下載失敗、下載的內容不對、新的載入失敗。沒有被 SIGKILL 的，結束時不留暫存。換到一半被 SIGKILL：每一個不是舊的就是新的。負對照是小程式裡的舊做法（先把原件搬到開機會清的暫存、下載不了再搬回去；版本不符時先清空），同樣的狀況要判成不符。
+- **不支援對調的磁碟**：`hdiutil` 建一個 exFAT 映像（放在輸出資料夾、不出現在 Finder，測完卸載、刪掉）。原處沒有東西：裝得起來、不留暫存。原處有壞的：失敗、沒有開始下載、一個檔都沒變；刪掉原處再試就成功。模型的資料夾自己是連到 exFAT 的符號連結時也一樣，而且照訊息做一遍：從錯誤拿出位置和項目，移走後再試，要裝在連到的地方、連結還在、其他項目沒動過；只要求換其中一個時，也要列出全部壞掉的。負對照照舊的訊息做（刪掉連結；刪掉連到的資料夾），兩種都要判成不符。負對照：拿掉那個檢查的版本會先下載才失敗、說不出原因，判成不符。
+- **訊息**：從 `ForkDiarizerModels.swift` 取出 `Failure` 編進小程式，核對文字裡有實際的位置和每一個項目。
+- **暫存刪不掉**：下載時在暫存裡放一個鎖住的檔。換檔照樣成功，而且系統的 log 有那一條。
+- **app 的身分**：中止 app 之前核對完整的執行檔路徑。用另一個資料夾裡同樣結尾的執行檔測：完整路徑不符就不算；只看結尾的舊判斷會認錯（對照）。
+- **雜湊表**：從 `ForkDiarizerModels.swift` 讀出來，跟核對過的測試模型逐檔比；少一個、錯一個都不符。更新 FluidAudio 換了模型版本卻忘記改表時，這裡和 app 內的幾段都會失敗。
+- **app 內**，五次啟動（帶 `-hasCompletedOnboarding`、`-hasSeenGuide`，引導不會自己先開始下載；錄音用系統的合成語音，兩個聲音輪流）：
+  1. `race`：新的家目錄。先在連不上時按下載（失敗、app 還在），伺服器打開後像引導一樣開始下載，伺服器停住 `Embedding` 的 `model.mil`。這時錄一段、開始轉錄；取消，再按重試；放行，接著停住 `wespeaker_v2` 的 `model.mil`、再放行。app 還在、轉錄完成、每個檔只下載一次（下載器附帶的 3 個小檔不算）。
+  2. `stuck`：把 `wespeaker_v2` 的 `model.mil` 刪掉，轉錄的工作改成「意外結束 2 次」的失敗狀態；另外把 `plda-parameters.json` 的內容弄壞（檔案在、讀不起來）。重開，連不上時按下載：失敗，壞的那個檔還在原處。連得上後按重試：轉錄完成，兩個檔都補回來（雜湊相同），伺服器只收到這兩個的要求，其他模型的 inode、修改時間都沒變。這一段先在模型旁邊放一個 `speaker-diarization-new/`（假裝是使用者的備份），到最後一段都要原封不動。
+  3. `offline`：刪掉 `Embedding` 的 `model.mil`，伺服器關掉（連線被拒）。重新辨識說話者失敗、訊息說模型下載不了，app 還在，其他模型沒被動過。伺服器打開、停住 `Embedding` 的 `model.mil`，同一個 app 再試：等下載時取消，馬上離開；再排一次、放行，成功，那個檔只要過一次（取消沒有中斷下載）。
+  4. `interrupt`：弄壞 `Embedding` 的 `coremldata.bin`（不是空的）。按下載，伺服器停住這個檔，這時直接結束 app。它留下的暫存 macOS 不讓測試刪（只能由系統清理），所以每跑一次會留一份在系統的暫存資料夾。
+  5. `resume`：重開（會清 `tmp/`），`Embedding` 原本的檔都還在。同一個 app 依序試，每次失敗後都核對原處一個檔都沒變：
+     - 版本標記改成別的、`FBank` 的內容也不對；清單拿得到、檔案下載失敗。
+     - 換上失敗（原件設成不可更動）。
+     - 下載回來大小對、內容不對。
+     - 短句再確認的檔下載失敗：按一次「下載」只要一次。
+     - 換版本換到一半：標記改成別的，`Embedding`、`wespeaker_v2` 的 `model.mil` 換成亂碼（交給 CoreML 會 SIGSEGV），`wespeaker_v2` 下載不了。`Embedding` 換好、`wespeaker_v2` 原樣、標記沒改、說下載失敗、app 還在。
+     - 伺服器恢復：只補 `wespeaker_v2`，裝好、標記更新、沒有暫存、重新辨識說話者成功。
+  - 每一段前後錄音檔的 SHA-256 都一樣；第一次轉錄完成後 app 會壓成 m4a（上游的功能），那一次比長度。
+- **負對照**（會讓 DEBUG 版當掉，所以不放進 check.sh）：`--phase race --expect-crash` 對修正前的版本跑，要看到 app 不見、錄音檔還在。實作時由 Claude 跑一次，結果寫在 commit 訊息。`interrupt`、`resume` 也對 b138adab（FIX2-DIARPREP 之前）跑一次，要判成不符。`stuck` 對 3d188055（FIX3-DIARPREP 之前）跑一次，旁邊使用者的資料夾會被刪掉，要判成不符。
+- 受影響的既有項目：#5、#16、#17、#26、#27。
+
+### F30.6 其他模型
+
+| 模型 | 怎麼下載 | 有沒有同樣的問題 |
+|---|---|---|
+| Whisper（Breeze、large-v3-turbo、語言偵測的 base）、Qwen3-ASR 兩個檔 | `ModelStore`：下載到暫存、核對 SHA-256 後才移進模型資料夾；大小相符才算裝好；`start` 有擋重複 | 沒有 |
+| Nemotron-3 | FluidAudio：全部下載完才寫完成標記，沒有標記時整個刪掉重來；app 看到標記才用 | 沒有（下載中斷要從頭下載，不會當掉） |
+| macOS 內建的語音辨識 | 系統管理 | 不適用 |
+
+### F30.7 更新 FluidAudio 時
+
+1. 看 `Repo.diarizer.revision` 有沒有變。沒變就不用做下面的事。
+2. 變了：`ForkDiarizerModels` 的雜湊表、`f30-diarizer-models-check.py` 的 `REVISION` 一起改。漏改時 #30 會失敗。
+3. 使用者更新後第一次用到時重新下載不一樣的模型。兩組分開換，中途停下來會一組新、一組舊；舊的不會被載入，下次補齊（F30.3a）。
+4. 退回舊版的 app：舊版只看版本標記，不核對內容。換到一半就退回去，標記是舊的、檔案卻有新的。發布說明要寫「退回舊版前先刪掉 `models/fluidaudio/speaker-diarization`」，或那時再評估要不要兩組一起換。
+
 ## F-DB. 資料庫規則（PLAN-fork-5.0 §6）
 
 ### F-DB.1 規則
@@ -2932,6 +3060,7 @@ requirements F27（2026-12-22 實作，tasks ST1）。上游的設計在 §30（
 | §50.5、R74.7 輸出裝置變了 | 上游「只有輸出變了」的麥克風重開不算次數、固定 0.3 秒，輸出一直變時一直重開（GitHub #37、#34）。fork 在這種通知交給上游之前加退避（接在麥克風音源 `deviceUID` 的屬性包裝，§F24.3）：60 秒內前 3 次照舊、之後等 1、2 秒（上限 2 秒）並把這段時間的通知併成一次，重開後 0.3 秒內的重複通知不另外排（F24）。算次數的重新連接、看門狗、換麥克風照上游。上游哪天自己修了就刪掉 fork 的（§F24、DF33） |
 | R116、§90 暫停麥克風 | 上游只能在錄音開始後手動暫停，麥克風比錄音畫面、⌃⌥⌘M 更早開始收音，開頭一定錄到一點。fork 加設定「開始錄音時先暫停麥克風」（預設關）：雙音源的錄音開始時，麥克風第一次開始收音前就擋成 0，`onStarted` 時改成上游的暫停（`micPauses` 從 0 秒），之後全照上游（§F25、DF34） |
 | §6.3.2、R34、D92 短句再確認 | 上游只看「比目前的人像 0.15 以上」；fork 另外要求最像的那一位相似度 ≥ 0.3 才改（F23）：跟誰都不像的短句不改（使用者的會議 44 把對的說話者改錯）。其他規則、門檻 0.15 不變。上游哪天自己加了類似的條件，重新評估後刪掉 fork 的（§F23、DF32） |
+| §6.3、R34 說話者辨識的模型（下載、載入） | 上游每個入口各自叫 FluidAudio 下載、載入，資料夾不是空的就當成裝好。fork 改成共用一次準備、載入前核對內容、只換壞的那一個，新的驗證過才換上，任何失敗都不刪原本的檔（F30、§F30、DF37）。模型和辨識的設定不變 |
 | 上游 5.0 的錄音島放在哪個螢幕（R81.1、§57.1） | 上游用 `NSScreen.main`（目前在用的螢幕）；fork 預設固定在內建螢幕，設定可以改回上游的行為或選主視窗所在的螢幕（F11、§F11、DF11）。上游 `place` 其他的算法（瀏海、位置、動畫）不變，只換「哪個螢幕」 |
 | 上游 5.0 的會議頁上方（R84）、彈窗（R106） | `speakerChip` 的來源是 `tag` 時用 fork 的 `ForkTaggedSpeakerName`（上游 `AutoSpeakerName` 的複本，後面標「標記」，§F0.2）；說話者名字彈窗的「從錄音時的標記帶入」說明和「不是他」照舊（F2.9） |
 | §21.4 聲紋、§21.5 猜說話者、R33 待確認的說話者題目 | 建議的原因在顯示時改寫成依據（分數、第二像、兩人很像、建議過時），AI 猜的標「依內容猜」；自動帶入的名字用 fork 的 `ForkAutoSpeakerName`（上游 `AutoSpeakerName` 的複本，選單最上面多一行依據）；上游 `renameSpeaker` 取名前先檢查聲音（防呆）；人物頁多「聲音特徵」可以刪單份（F12、§F12、DF12～DF14）。上游存的建議、`matchVoiceprints`、`learnVoiceprint` 的規則不變 |
@@ -2991,3 +3120,4 @@ requirements F27（2026-12-22 實作，tasks ST1）。上游的設計在 §30（
 | DF34 | 開始錄音時先暫停麥克風（F25）：設定 `maStartMicPaused`（預設關）；只在雙音源、一場錄音開始的那一次。不加接點：在 F24 的 `@ForkMicUID` 第一次讀 UID 時（引擎還沒開）把麥克風音源的 `onSamples` 包一層、先送 0；`ForkStartup` 包 `recorder.onStarted`，先 `setMicPaused(true)` 再放開，之後全是上游的暫停。設定列放在既有的 `ForkRecordingSettingsRows()`（2026-12-16 MS1，使用者選方向 A） | 在 `RecordingWriter` 建立時把 `micMuted` 設成 true（或 `Recorder.begin` 在 `start()` 之前呼叫 `setMicMuted`）：最直接，但要 1 行接點，已經 99，要先整併。只在 `onStarted` 呼叫 `setMicPaused(true)`、不擋：開頭會漏進幾毫秒到零點幾秒（`pending` 裡的麥克風聲音照寫），違反 F25.2。按暫停時把 `pending[0]` 改成 0（MS1 方向 B）：只解決一部分，還會抹掉按下前的聲音，使用者沒選。設定列放在「錄音來源」旁邊：要多一行 SettingsView 的接點 |
 | DF35 | fork 不再合併上游的程式（上游 5.5.1 起是 AGPL，fork 停在 5.5.0 的 MIT 程式），只參考上游的功能描述再決定要不要自己寫（clean-room）；為合併而存在的規則退場（重整方案 A，2026-12-22 使用者決定，ARCH1、ARCH2）：上游監看停掉（§F0.5）；接點不設行數上限，保留「上游檔改動同一行標 `MA-FORK`」、manifest 登記、DEBUG 指令撞名檢查、快捷鍵 ID 檢查，基準固定在 `v5.5.0`；manifest 拿掉合併用的欄位；版本號只加 patch（DF6）；Release 說明不再寫是上游的哪一版（§F13.3）；上游的 `docs/requirements.md`、`design.md`、`tasks.md` 凍結，描述 5.5.0，不再更新（fork 的改變照舊寫在 `docs/fork/`）；本機只留 `refs/upstream-tags/v5.5.0`；官網移除（§F13.4）。其他方案：B1 移除非 Mac 的部分只做官網，Windows 先留著；B2 移除用不到的上游功能，等功能勾選表（FEAT1）出來、使用者挑完再逐項做（tasks）；C 把 `Fork/` 寫回上游的檔不做，大改某個功能時順便收回那個功能的接點 | 照舊保留合併機制：上限 100 行已經用到 99，新功能只能靠整併騰位子、設計越來越迂迴（DF10、DF21、DF28）；監看每天讀 AGPL 的程式。全面合流（C）：2～4 週，很多功能靠「包住上游回呼」的時序，搬回去要重新論證，使用者看不到差別。品牌改成直接寫在原始碼：約 340 處程式、320 條翻譯，加上不能換的名稱要逐一分辨，風險高、收益小，保留建置時替換（DF7） |
 | DF36 | 拿掉上游的程式時，刪掉的檔和行逐一登記在 manifest 的 `removed`（檔用完整路徑，行用基準 v5.5.0 的行號）；從還在的上游檔拿掉或換掉的每一行都要登記，旁邊有接點也一樣；`--write` 不會自動登記，要用 `--register-removal` 逐檔指定；每個功能另外列不能再出現的字樣，由 I1 檢查。大改的檔分層處理：基準的行拿掉 30% 以上而且至少 40 行、規格裡先寫明理由的，可以由 fork 接管（`ownedFiles`），免逐行標記和登記，其他檢查照舊；F28 第一次需要時才實作（§F0.3，2026-12-22，方案 B2 三項共用；分層是統一入口依 REVSPEC-STATS 決定的） | 每個刪除的地方留一行註解當接點：不用改檢查，但企業伺服器牽涉約 30 個檔，原始碼會多一堆只說「這裡拿掉過」的註解，而且一行註解就能放行刪掉任意多行。只有「拿掉的行比接點多」才要登記：既有的只要補 8 處，但接點旁邊誤刪同樣行數還是看不出來。全部逐行登記、不分層：整頁重寫的檔要多幾百條行號和標記，審查看不出重點。只看改了幾處、不看比例就能接管：`AppModel.swift` 這種大檔很容易累積到，核心的檔反而沒人看著。manifest 只列「這個檔允許刪」、沒有門檻：之後在同一個檔誤刪別的上游程式看不出來。把基準換成移除後的 commit：看不出 fork 跟上游 5.5.0 差在哪裡。記刪掉內容的雜湊、不記行號：基準已經固定，行號就對得到內容，審查時也能直接翻到那幾行 |
+| DF37 | 說話者辨識的模型由 fork 自己檢查、載入（F30）：下載還是交給 FluidAudio 的 `ModelHub.download`，但不用它的 `load`、`prepareModels`、`downloadIfNeeded`；所有入口共用一次準備，等待的人取消不影響工作。載入前核對每個檔的 SHA-256（寫在程式裡，模型的版本是固定的），新的在系統給的暫存資料夾備齊、驗證、載入過才一個一個對調（REV-DIARPREP P2-1、P2-2）。換版本時兩組分開換，不保證留著一整套舊版；磁碟不支援對調就不換，保留原件（REV2-DIARPREP P2-1～P2-3）。6 行接點，換掉的上游行登記在 manifest（2026-12-23 使用者要求先修） | 只加一把鎖、照用 FluidAudio 的載入：擋得住同時下載，擋不住下載中斷留下的缺檔，沒有網路時還會刪掉整個資料夾。先檢查缺檔、再照用 FluidAudio 的載入：檔案齊全但載入失敗時（例如記憶體不夠）一樣刪整個資料夾。設 `ModelHub.offlineMode` 擋它刪：是整個 app 共用的開關，會擋到同時在下載的 Nemotron。升級 FluidAudio：要重新評估辨識的準確度，而且要等它改檢查的規則。只檢查缺檔、不核對內容（第一版的做法）：後來實測 `model.mil` 內容壞掉一樣會當掉，而且版本標記不符時只能相信標記；「更新 FluidAudio 時漏改清單」由 #30 擋。先移開原件、換不成再放回去（第一版）：中途被關掉、放回失敗、新的載入失敗時會弄丟原件。整個資料夾一起對調、兩組都備齊才換：短句再確認下載不了時，說話者辨識也不能用，還要多一套切換；而模型版本跟著 FluidAudio 固定，舊版這個 app 用不到，逐檔核對已經保證不會載入混在一起的舊檔。不支援對調時用 `replaceItemAt`：出錯時原件的位置不定，要另外寫跨重啟的復原。固定名稱的暫存留著接著下載（第二版）：分不出是不是自己建的，可能刪到使用者的資料夾 |
