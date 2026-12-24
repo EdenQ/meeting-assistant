@@ -1,6 +1,8 @@
 {
   "_comment": "給機器讀的 fork 清單（fork design §F0）：每個 fork 功能的檔、接點、符號、設定鍵、DEBUG 指令、migration、資料表。markers 是上游檔裡的 MA-FORK 接點（file、line、hook＝那一行去掉接點註解），由 scripts/fork/isolation-check.py --write 照程式產生；removed 是拿掉、換掉的上游程式（files、lines 用基準的行號、absent 不能再出現的字樣），用 --register-removal 登記，--write 不會動；接點隔離檢查和回歸檢查讀這份。新增、搬動接點後跑 --write，再跑一次不加參數的檢查。",
   "version": 1,
+  "repository": "EdenQ/meeting-assistant",
+  "signingCertificateSHA1": "4b9f59398587e535fd1509075b78a59b9fb3bdb1",
   "upstream": {
     "remote": "https://github.com/juinwei7/Shiyin.git",
     "base": {
@@ -75,7 +77,7 @@
         "docs/images/icon.png"
       ],
       "infoPlistKeys": {
-        "ShiyinIssuesURL": "https://github.com/EdenQ/Shiyin/issues"
+        "ShiyinIssuesURL": "https://github.com/EdenQ/meeting-assistant/issues"
       },
       "iconSha256": "00cf00b92a364bd6d9f84c2aead132c8e97bdc3568061ed165846b757d5799f7",
       "keywords": [
@@ -2204,6 +2206,158 @@
             "file": "Sources/Shiyin/Transcribe/SpeakerRecheck.swift",
             "base": "32-32",
             "first": "let models = try await DiarizerModels.downloadIfNeeded(to: modelsDirectory)"
+          }
+        ]
+      }
+    },
+    "F31": {
+      "title": "搬到新的 repo EdenQ/meeting-assistant（更新網址、發布檢查、清掉存著的舊網址、log 不寫完整路徑）",
+      "requirements": "docs/fork/requirements.md F31",
+      "design": "docs/fork/design.md §F31、DF38",
+      "forkFiles": [
+        "Sources/Shiyin/Fork/Update/ForkUpdateURL.swift",
+        "scripts/fork/check-release.sh",
+        "scripts/fork/f31-update-url-check.py",
+        "scripts/fork/f31-release-check-test.py"
+      ],
+      "upstreamFiles": [
+        "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
+        "scripts/export-signing-cert.sh",
+        ".github/workflows/release.yml",
+        "README.md",
+        ".github/README.md",
+        "Resources/Info.plist"
+      ],
+      "symbols": [
+        "ForkUpdateURL",
+        "ForkUpdateURL.install"
+      ],
+      "keywords": [],
+      "settingsKeys": [],
+      "debugCommands": [],
+      "migrations": [],
+      "tables": [],
+      "markers": [
+        {
+          "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
+          "line": 244,
+          "hook": "catch { log.error(\"diarization failed: \\(error.logSummary, privacy: .public) \\(error.localizedDescription, privacy: .private)\"); return nil }"
+        },
+        {
+          "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
+          "line": 323,
+          "hook": "log.error(\"diarization failed: \\(error.logSummary, privacy: .public) \\(error.localizedDescription, privacy: .private)\")"
+        },
+        {
+          "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
+          "line": 356,
+          "hook": "log.error(\"speaker recheck failed: \\(error.logSummary, privacy: .public) \\(error.localizedDescription, privacy: .private)\")"
+        },
+        {
+          "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
+          "line": 522,
+          "hook": "log.error(\"speaker recheck failed: \\(error.logSummary, privacy: .public) \\(error.localizedDescription, privacy: .private)\")"
+        },
+        {
+          "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
+          "line": 532,
+          "hook": "log.error(\"diarization failed: \\(error.logSummary, privacy: .public) \\(error.localizedDescription, privacy: .private)\")"
+        },
+        {
+          "file": "scripts/export-signing-cert.sh",
+          "line": 8,
+          "hook": "REPO=\"\"; KEEP=\"\""
+        },
+        {
+          "file": "scripts/export-signing-cert.sh",
+          "line": 9,
+          "hook": "if [ $# = 2 ] && [ \"$1\" = \"--to-github\" ] && [[ \"$2\" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then REPO=\"$2\""
+        },
+        {
+          "file": "scripts/export-signing-cert.sh",
+          "line": 10,
+          "hook": "elif [ $# != 0 ]; then echo \"用法：scripts/export-signing-cert.sh [--to-github <owner/repo>]\"; exit 2; fi"
+        },
+        {
+          "file": "scripts/export-signing-cert.sh",
+          "line": 17,
+          "hook": "umask 077"
+        },
+        {
+          "file": "scripts/export-signing-cert.sh",
+          "line": 19,
+          "hook": "trap '[ -n \"$KEEP\" ] || rm -rf \"$WORK\"' EXIT"
+        },
+        {
+          "file": "scripts/export-signing-cert.sh",
+          "line": 20,
+          "hook": "trap 'exit 130' INT; trap 'exit 143' TERM HUP"
+        },
+        {
+          "file": "scripts/export-signing-cert.sh",
+          "line": 24,
+          "hook": "if [ -n \"$REPO\" ]; then"
+        },
+        {
+          "file": "scripts/export-signing-cert.sh",
+          "line": 29,
+          "hook": "KEEP=1"
+        }
+      ],
+      "checks": [
+        "scripts/fork/check.sh --only 1,4,30,31,I1"
+      ],
+      "removed": {
+        "lines": [
+          {
+            "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
+            "base": "244-244",
+            "first": "catch { log.error(\"diarization failed: \\(error.localizedDescription, privacy: .public)\"); return nil }"
+          },
+          {
+            "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
+            "base": "323-323",
+            "first": "log.error(\"diarization failed: \\(error.localizedDescription, privacy: .public)\")"
+          },
+          {
+            "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
+            "base": "356-356",
+            "first": "log.error(\"speaker recheck failed: \\(error.localizedDescription, privacy: .public)\")"
+          },
+          {
+            "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
+            "base": "522-522",
+            "first": "log.error(\"speaker recheck failed: \\(error.localizedDescription, privacy: .public)\")"
+          },
+          {
+            "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
+            "base": "532-532",
+            "first": "log.error(\"diarization failed: \\(error.localizedDescription, privacy: .public)\")"
+          },
+          {
+            "file": "scripts/export-signing-cert.sh",
+            "base": "18-19",
+            "first": "if [ \"${1:-}\" = \"--to-github\" ]; then"
+          },
+          {
+            "file": "scripts/export-signing-cert.sh",
+            "base": "22-22",
+            "first": "rm -rf \"$WORK\""
+          }
+        ],
+        "absent": [
+          "github.com/EdenQ/Shiyin"
+        ],
+        "absentAllow": [
+          {
+            "file": "Sources/Shiyin/Fork/Update/ForkUpdateURL.swift",
+            "text": "github.com/EdenQ/Shiyin",
+            "why": "要清掉的就是這個網址"
+          },
+          {
+            "file": "scripts/fork/f31-update-url-check.py",
+            "text": "github.com/EdenQ/Shiyin",
+            "why": "測試存著舊網址時會清掉"
           }
         ]
       }

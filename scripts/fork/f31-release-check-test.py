@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+"""發布檢查和憑證匯出的負對照（fork design §F31.8 AC-4，check.sh 第 31 項）。
+
+  - check-release.sh：做假的小 app（執行檔什麼都不做，Info.plist 是這個 checkout 的），用這台電腦的簽章憑證簽、包成 DMG。對的要通過；
+    臨時簽章、更新網址空的或是別的 repo、回報網址是別的 repo、版本、build 號、json、檔案不對，各自只在那一項失敗。都不能留下掛載的磁碟
+  - export-signing-cert.sh：security、gh、openssl 都是假的（不碰真的憑證）。匯出失敗、設 secret 失敗、沒給 repo、被中斷，都沒有留下 .p12、
+    沒有印出密碼；上游原本的版本做失效對照
+簽章用 build-app.sh 自己的那一段（取出來跑）：跟每次建置一樣，簽的時候暫時把簽章的鑰匙圈加進搜尋清單、簽完還原；不匯出私鑰。
+用法：python3 scripts/fork/f31-release-check-test.py --out <資料夾>
+exit 0 通過、1 不符、2 沒辦法跑（例如這台電腦沒有簽章憑證）。
+"""
+import argparse
+import hashlib
+import json
+import os
+import plistlib
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+REPO, OTHER = 'Example/NewRepo', 'Example/OldRepo'
+FEED = '/releases/latest/download/shiyin-update.json'
+INFO = plistlib.loads((ROOT / 'Resources/Info.plist').read_bytes())
+VERSION, BUILD, BUNDLE = INFO['CFBundleShortVersionString'], INFO['CFBundleVersion'], INFO['CFBundleIdentifier']
+PASSWORD = 'FAKE-P12-PASSWORD'
+failed = []
+
+
+def check(name, ok, detail=''):
+    print(f'{"PASS" if ok else "FAIL"} {name}' + (f'：{detail}' if detail else ''), flush=True)
+    if not ok:
+        failed.append(name)
+
+
+def stop(reason):
+    print(f'停止：{reason}')
+    sys.exit(2)
+
+
+def run(*a, **k):
+    return subprocess.run([str(x) for x in a], capture_output=True, text=True, **k)
+
+
+# ---------------- check-release.sh ----------------
+
+def make_apps(work):
+    """名稱 → app。只差 Info.plist 或簽章"""
+    binary = work / 'Shiyin'
+    built = run('xcrun', 'clang', '-arch', 'arm64', '-x', 'c', '-', '-o', binary, input='int main(void) { return 0; }\n')
+    if built.returncode:
+        stop(f'做不出假的執行檔：{built.stderr}')
+    good = {'ShiyinUpdateURL': f'https://github.com/{REPO}{FEED}', 'ShiyinIssuesURL': f'https://github.com/{REPO}/issues'}
+    changes = {'good': {}, 'adhoc': {}, 'tampered': {}, 'no-feed': {'ShiyinUpdateURL': ''}, 'other-feed': {'ShiyinUpdateURL': f'https://github.com/{OTHER}{FEED}'},
+               'other-issues': {'ShiyinIssuesURL': f'https://github.com/{OTHER}/issues'}, 'version': {'CFBundleShortVersionString': '0.0.1'}, 'build': {'CFBundleVersion': '1'}}
+    apps = {}
+    for name, change in changes.items():
+        app = apps[name] = work / 'apps' / name / 'Meeting Assistant.app'
+        (app / 'Contents/MacOS').mkdir(parents=True)
+        shutil.copy(binary, app / 'Contents/MacOS/Shiyin')
+        (app / 'Contents/Info.plist').write_bytes(plistlib.dumps({**INFO, **good, **change, 'CFBundleExecutable': 'Shiyin'}))
+    text = (ROOT / 'scripts/build-app.sh').read_text()
+    part = re.search(r'^SIGN_DIR=.*?^sign\(\) \{\n.*?^\}\n', text, re.S | re.M)
+    if not part:
+        stop('build-app.sh 裡找不到簽章的那一段')
+    script = work / 'sign.sh'
+    script.write_text('#!/bin/bash\nset -euo pipefail\n' + part.group(0) + '[ -n "$IDENTITY" ] || exit 3\n'
+                      f'for app in "$@"; do sign --identifier {BUNDLE} "$app"; done\n')
+    signed = run('/bin/bash', script, *(a for n, a in apps.items() if n != 'adhoc'))
+    if signed.returncode:
+        stop('這台電腦沒有信任的簽章憑證，測不了「同一張憑證」' if signed.returncode == 3 else f'簽章失敗：{signed.stderr[-500:]}')
+    p = run('/usr/bin/codesign', '--force', '--sign', '-', '--identifier', BUNDLE, f'-r=designated => identifier "{BUNDLE}"', apps['adhoc'])   # 跟 build-app.sh 沒有憑證時一樣
+    if p.returncode:
+        stop(f'臨時簽章失敗：{p.stderr}')
+    (apps['tampered'] / 'Contents/Resources').mkdir()
+    (apps['tampered'] / 'Contents/Resources/extra.txt').write_text('簽完才放進來的')
+    return apps
+
+
+def make_out(work, name, app):
+    """跟 release.yml 的 out/ 一樣：DMG 和 shiyin-update.json"""
+    stage, out = work / 'stage' / name, work / 'out' / name
+    out.mkdir(parents=True)
+    stage.mkdir(parents=True)
+    run('/usr/bin/ditto', app, stage / app.name)
+    (stage / 'Applications').symlink_to('/Applications')
+    dmg = out / f'Shiyin-{VERSION}.dmg'
+    for attempt in range(3):
+        p = run('/usr/bin/hdiutil', 'create', '-volname', f'MA {name}', '-srcfolder', stage, '-fs', 'HFS+', '-format', 'UDZO', '-ov', dmg)
+        if p.returncode == 0:
+            break
+        time.sleep(2)
+    else:
+        stop(f'做不出 DMG（{name}）：{p.stderr}')
+    write_json(out)
+    return out
+
+
+def write_json(out, **change):
+    dmg = out / f'Shiyin-{VERSION}.dmg'
+    (out / 'shiyin-update.json').write_text(json.dumps({'version': VERSION, 'url': dmg.name, 'sha256': hashlib.sha256(dmg.read_bytes()).hexdigest(), 'notes': '', **change}))
+
+
+def release_checks(work):
+    root = work / 'root'   # check-release.sh 從自己的位置找 Info.plist、manifest
+    for path in ('scripts/fork/check-release.sh', 'Resources/Info.plist', 'docs/fork/manifest.json'):
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / path, root / path)
+    apps = make_apps(work)
+    with ThreadPoolExecutor(4) as pool:
+        outs = dict(zip(apps, pool.map(lambda n: make_out(work, n, apps[n]), apps)))
+
+    def copy(name, change):
+        outs[name] = work / 'out' / name
+        shutil.copytree(outs['good'], outs[name])
+        change(outs[name])
+    dmg = f'Shiyin-{VERSION}.dmg'
+    copy('json-sha', lambda o: write_json(o, sha256='0' * 64))
+    copy('json-version', lambda o: write_json(o, version='0.0.1'))
+    copy('json-url', lambda o: write_json(o, url=f'https://example.com/{dmg}'))
+    copy('no-json', lambda o: (o / 'shiyin-update.json').unlink())
+    copy('no-dmg', lambda o: (o / dmg).unlink())
+    copy('extra', lambda o: (o / 'notes.txt').write_text('多的檔'))
+    copy('broken-dmg', lambda o: ((o / dmg).write_bytes(b'not a disk image'), write_json(o)))
+    cert = '跟以前的版本同一張憑證'
+    cases = {   # 名稱 → (說明, 要失敗的那幾項的開頭)
+        'good': ('同一張憑證、都對', []), 'adhoc': ('臨時簽章', [cert]), 'tampered': ('簽完又改過', ['簽章完整', cert]),
+        'no-feed': ('更新網址是空的', ['app 的更新網址']), 'other-feed': ('更新網址是別的 repo', ['app 的更新網址']),
+        'other-issues': ('回報網址是別的 repo', ['app 的回報問題網址']), 'version': ('app 的版本不同', ['app 的版本']), 'build': ('build 號不同', ['app 的 build 號']),
+        'json-sha': ('json 的 SHA-256 不對', ['json 的 sha256']), 'json-version': ('json 的版本不對', ['json 的 version']), 'json-url': ('json 的 url 不是只有檔名', ['json 的 url']),
+        'no-json': ('少了 json', ['剛好兩個檔', '少了檔']), 'no-dmg': ('少了 DMG', ['剛好兩個檔', '少了檔']), 'extra': ('多一個檔', ['剛好兩個檔']), 'broken-dmg': ('DMG 打不開', ['打不開'])}
+
+    def one(name, repo=REPO):
+        temp = work / 'tmp' / f'{name}-{repo.split("/")[1]}'
+        temp.mkdir(parents=True)
+        p = run(root / 'scripts/fork/check-release.sh', outs[name], repo, env={**os.environ, 'TMPDIR': str(temp)})
+        left = os.listdir(temp) or [l for l in run('/sbin/mount').stdout.splitlines() if str(temp.resolve()) in l]
+        return p.returncode, [l[5:] for l in p.stdout.splitlines() if l.startswith('FAIL ')], left, p.stdout + p.stderr
+    with ThreadPoolExecutor(4) as pool:
+        results = dict(zip(cases, pool.map(one, cases)))
+    for name, (title, wants) in cases.items():
+        code, fails, left, text = results[name]
+        ok = code == (1 if wants else 0) and len(fails) == len(wants) and all(f.startswith(w) for f, w in zip(fails, wants))
+        check(f'check-release：{title} → {"失敗" if wants else "通過"}，沒有留下掛載的磁碟', ok and not left, f'exit {code}；{fails if ok else text[-1500:]}；留下 {left}')
+    code, fails, left, _ = one('good', OTHER)
+    check('check-release：給別的 repo 名稱，更新網址和回報網址都不符', code == 1 and len(fails) == 2 and not left, str([f[:12] for f in fails]))
+    codes = [run(root / 'scripts/fork/check-release.sh', *a).returncode for a in ([], [outs['good']], [outs['good'], 'NewRepo'], [work / 'nowhere', REPO])]
+    check('check-release：參數不對是 exit 2', codes == [2] * 4, str(codes))
+
+
+# ---------------- export-signing-cert.sh ----------------
+
+FAKES = {
+    # export：先寫出檔再決定成不成功，跟真的中途失敗一樣留下東西
+    'security': '''if [ "$1" = export ]; then
+  while [ $# -gt 0 ]; do [ "$1" = -o ] && out="$2"; shift; done
+  echo FAKE-PRIVATE-KEY > "$out"; stat -f '%Lp' "$out" > "$FAKE/mode"
+  [ -z "${SLOW:-}" ] || { touch "$FAKE/exporting"; sleep 5; }
+  [ -z "${BAD_EXPORT:-}" ] || exit 1
+fi''',
+    'gh': '''echo "$*" >> "$FAKE/gh.log"; cat >> "$FAKE/gh.stdin"; n=$(($(cat "$FAKE/n" 2>/dev/null || echo 0) + 1)); echo $n > "$FAKE/n"
+[ "$n" != "${BAD_GH:-}" ]''',
+    'openssl': f'echo {PASSWORD}',
+    'mktemp': '/usr/bin/mktemp -d "$FAKE/tmp/export.XXXXXX"',
+}
+
+
+def export_checks(work):
+    upstream = run('git', '-C', ROOT, 'show', 'refs/upstream-tags/v5.5.0:scripts/export-signing-cert.sh')
+    if upstream.returncode:
+        stop('拿不到上游原本的 export-signing-cert.sh（refs/upstream-tags/v5.5.0）')
+    old = work / 'export-old.sh'
+    old.write_text(upstream.stdout)
+    n = 0
+
+    def once(args, script=ROOT / 'scripts/export-signing-cert.sh', interrupt=False, **env):
+        """(exit, 輸出, 留下的檔, gh 的參數, 假資料夾)"""
+        nonlocal n
+        n += 1
+        home = work / f'export{n}'
+        signing = home / 'Library/Application Support/ShiyinSigning'
+        signing.mkdir(parents=True)
+        (signing / 'password').write_text('x')
+        (signing / 'shiyin-signing.keychain-db').write_text('x')
+        (home / 'tmp').mkdir()
+        (home / 'bin').mkdir()
+        for name, body in FAKES.items():
+            (home / 'bin' / name).write_text('#!/bin/bash\n' + body + '\n')
+            (home / 'bin' / name).chmod(0o755)
+        p = subprocess.Popen(['/bin/bash', str(script), *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True,
+                             preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL),   # 在背景跑時會繼承「忽略 SIGINT」
+                             env={'PATH': f'{home / "bin"}:/usr/bin:/bin', 'HOME': str(home), 'FAKE': str(home), **env})
+        if interrupt:
+            for _ in range(100):
+                if (home / 'exporting').exists():
+                    break
+                time.sleep(0.05)
+            os.killpg(p.pid, signal.SIGINT)   # 只有這個測試自己開的程序群組，跟按 Ctrl-C 一樣
+        text = p.communicate(timeout=30)[0]
+        log = home / 'gh.log'
+        return p.returncode, text, sorted(f.name for f in (home / 'tmp').rglob('*') if f.is_file()), log.read_text() if log.exists() else '', home
+    to = ['--to-github', REPO]
+    code, text, left, gh, home = once(to)
+    check('export：設好兩個 secret，沒有留下 .p12、沒有印出密碼', code == 0 and not left and PASSWORD not in text and gh.count(f'--repo {REPO}') == 2
+          and PASSWORD not in gh and PASSWORD in (home / 'gh.stdin').read_text(), text.strip())
+    check('export：匯出的檔只有自己能讀', (home / 'mode').read_text().strip() == '600', (home / 'mode').read_text().strip())
+    for title, args, kw in (('匯出失敗', to, {'BAD_EXPORT': '1'}), ('設第一個 secret 失敗', to, {'BAD_GH': '1'}), ('設第二個 secret 失敗', to, {'BAD_GH': '2'}),
+                            ('按 Ctrl-C', to, {'interrupt': True, 'SLOW': '1'}), ('不加參數、匯出失敗', [], {'BAD_EXPORT': '1'})):
+        code, text, left, gh, home = once(args, **kw)
+        check(f'export：{title}，不是 0、沒有留下 .p12、沒有印出密碼', code != 0 and (home / 'mode').exists() and not left and PASSWORD not in text, f'exit {code}；留下 {left}')
+    for args in (['--to-github'], ['--to-github', 'meeting-assistant'], ['--to-github', REPO, 'x'], ['--to-githb', REPO], ['--help']):
+        code, text, left, gh, home = once(args)
+        check(f'export：參數不對（{" ".join(args)}），還沒碰憑證就停', code == 2 and not left and not (home / 'mode').exists() and PASSWORD not in text, f'exit {code}')
+    code, text, left, gh, home = once([])
+    check('export：不加參數，照舊留著檔、印出位置和密碼', code == 0 and left == ['shiyin-signing.p12'] and PASSWORD in text and not gh)
+    lost = [once(to, script=old, BAD_EXPORT='1')[2], once(to, script=old, BAD_GH='1')[2], once(['--to-github'], script=old)[2]]
+    check('export 的失效對照：上游原本的版本，匯出失敗、設 secret 失敗、沒給 repo 都會留下 .p12（判成不符）', all(lost), str(lost))
+    check('export 的失效對照：上游原本的版本打錯參數會印出密碼（判成不符）', PASSWORD in once(['--help'], script=old)[1])
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--out', type=Path, required=True)
+    a = ap.parse_args()
+    a.out.mkdir(parents=True, exist_ok=True)
+    before = run('security', 'list-keychains', '-d', 'user').stdout
+    with tempfile.TemporaryDirectory(prefix='f31-', dir=a.out.resolve()) as tmp:
+        export_checks(Path(tmp))
+        release_checks(Path(tmp))
+    check('鑰匙圈的搜尋清單跟開始前一樣', run('security', 'list-keychains', '-d', 'user').stdout == before)
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == '__main__':
+    main()

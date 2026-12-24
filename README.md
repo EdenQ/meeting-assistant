@@ -11,7 +11,7 @@ macOS 的會議紀錄 app。錄下會議（現場或線上），錄音中就能�
 - 介面有繁體中文、簡體中文和英文（跟著 macOS 的語言），會議可以是中文、英文、日文、廣東話或韓文（韓文是實驗性的）
 - 需要 Apple Silicon 和 macOS 26
 
-會議助手是 MIT 授權的開源專案[拾音 Shiyin](https://github.com/juinwei7/Shiyin) 的 fork（見最後的「授權」）。
+會議助手改自 MIT 授權的開源專案[拾音 Shiyin](https://github.com/juinwei7/Shiyin)（見最後的「授權」）。
 
 ![會議紀錄](docs/images/summary.png)
 
@@ -74,7 +74,7 @@ macOS 的會議紀錄 app。錄下會議（現場或線上），錄音中就能�
 
 ## 安裝
 
-1. 到這個 repo 的 [Releases](https://github.com/EdenQ/Shiyin/releases) 下載 `Shiyin-<版本>.dmg`，打開後把「會議助手」拖到旁邊的 Applications（應用程式）。
+1. 到這個 repo 的 [Releases](https://github.com/EdenQ/meeting-assistant/releases) 下載 `Shiyin-<版本>.dmg`，打開後把「會議助手」拖到旁邊的 Applications（應用程式）。
 2. 會議助手沒有經過 Apple 公證，第一次打開會被擋下：先按「完成」（不要按「丟到垃圾桶」），再到「系統設定 → 隱私權與安全性」的「安全性」按「強制打開」（只要做一次）。DMG 裡的「安裝說明.pdf」有完整步驟（英文版是「Install Guide.pdf」）。
 3. 第一次打開會出現引導：允許麥克風、下載轉錄模型、選整理工具。每一步都可以略過，之後在設定裡補做。
 4. 之後有新版時，會議助手會詢問你，同意後自動更新（讀這個 repo 最新的 Release）。
@@ -84,8 +84,8 @@ macOS 的會議紀錄 app。錄下會議（現場或線上），錄音中就能�
 需要 Xcode 26（Swift 6.2 以上）。第一次建置會用 Swift Package Manager 下載 GRDB、FluidAudio 和 whisper.cpp 的 XCFramework。
 
 ```bash
-git clone https://github.com/EdenQ/Shiyin.git
-cd Shiyin
+git clone https://github.com/EdenQ/meeting-assistant.git
+cd meeting-assistant
 scripts/make-signing-cert.sh --trust   # 只要做一次：建立並信任自簽憑證（要輸入登入密碼），之後更新 app 時權限不用重新允許
 scripts/build-app.sh --install         # 建置 release 版並安裝到 ~/Applications/Meeting Assistant.app
 ```

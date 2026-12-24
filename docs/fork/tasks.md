@@ -10,7 +10,6 @@
 
 **開始 NR1 起到場次 10 做完**：不要在本機跑 `make-dmg.sh`、不加 `--debug` 的 `build-app.sh`（會蓋掉使用者平常用的 5.5.4）；C1 發布之前也不要啟動含 F31 的 release 版（§F31.3 第 3 點）。
 
-- [ ] **NR1 程式和腳本**（§F31.2、§F31.3；步驟 A1，Claude → Codex）：manifest 的 `repository`、`Info.plist`、`release.yml`、`check-release.sh`、`check-f1.py`（拿掉 `4u`）、`ForkUpdateURL` 和 #31、`export-signing-cert.sh`、兩份 README、`CLAUDE.md`；F30 的 log 不寫完整路徑（REV4-DIARPREP P3，F31.9）。驗證：AC-1～AC-4、AC-11，check.sh。
 - [ ] **NR2 5.5.5 版本提交和 Release 說明**（步驟 A2）：5.5.5／build 41，內容是 F27、F30、F31。說明要寫：之後的更新改從新的地方下載，不用做任何事。驗證：AC-12，使用者看過說明。
 - [ ] **NR3 新 repo**（步驟 B1～C2）：使用者 U1～U3；Codex 推 main 和 19 個 tag、看 fork-check、試跑一次「打包」；Claude 建 tag 發布。驗證：AC-13、AC-14、AC-5、AC-6。
 - [ ] **NR4 舊 repo 發同一個 5.5.5**（步驟 D1、D2）：Codex 推 main 和 `v5.5.5` 到舊 repo；Claude 照 §F31.6 的指令（一定要有 `-R EdenQ/Shiyin`）上傳同樣兩個檔。驗證：AC-7、AC-9。

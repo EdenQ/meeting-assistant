@@ -103,7 +103,7 @@
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Shiyin creates a live transcript on this Mac while recording. Nothing is uploaded.</string>
 	<key>ShiyinIssuesURL</key>
-	<string>https://github.com/EdenQ/Shiyin/issues</string>
+	<string>https://github.com/EdenQ/meeting-assistant/issues</string>
 	<key>ShiyinUpdateURL</key>
 	<string></string>
 	<key>UTExportedTypeDeclarations</key>

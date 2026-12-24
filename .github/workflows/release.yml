@@ -2,10 +2,10 @@
 # - 推 v* 的 tag（例如 v3.0.1）：建置 DMG、建立 GitHub Release
 # - 在 Actions 頁面手動執行：只建置，DMG 放在這次執行的 artifact
 #
-# 需要的設定（Settings → Secrets and variables → Actions），都是選填：
-#   secrets.SHIYIN_SIGNING_P12 / SHIYIN_SIGNING_P12_PASSWORD  自簽憑證（scripts/export-signing-cert.sh 匯出）；沒有就用 ad-hoc
-#   vars.SHIYIN_UPDATE_URL                                     寫進 app 的更新網址（https://…/shiyin-update.json）
-#   vars.SHIYIN_RELEASES_REPO + secrets.SHIYIN_RELEASES_TOKEN  另外發布到公開的 repo（程式碼維持私人時用）
+# 需要的設定（Settings → Secrets and variables → Actions）：
+#   secrets.SHIYIN_SIGNING_P12 / SHIYIN_SIGNING_P12_PASSWORD  自簽憑證（scripts/export-signing-cert.sh 匯出）；沒有的話會用 ad-hoc 簽，被「檢查要發布的檔案」擋下來
+#   vars.SHIYIN_RELEASES_REPO + secrets.SHIYIN_RELEASES_TOKEN  另外發布到公開的 repo（選填，程式碼維持私人時用）
+# 寫進 app 的更新網址從 github.repository 組出來，不用設定（fork design §F31.3）   MA-FORK(F31)
 name: 打包
 
 on:
@@ -65,13 +65,16 @@ jobs:
 
       - name: 建置 DMG
         env:
-          SHIYIN_UPDATE_URL: ${{ vars.SHIYIN_UPDATE_URL }}
+          SHIYIN_UPDATE_URL: https://github.com/${{ github.repository }}/releases/latest/download/shiyin-update.json   # MA-FORK(F31)
         run: |
           scripts/make-dmg.sh
           mkdir -p out
           cp ~/Library/Caches/ShiyinBuild/dist/*.dmg ~/Library/Caches/ShiyinBuild/dist/shiyin-update.json out/
           codesign -dr - "$HOME/Library/Caches/ShiyinBuild/app/Meeting Assistant.app" 2>&1 | tail -1
           ls -la out
+
+      - name: 檢查要發布的檔案   # MA-FORK(F31)：任何一項不符就不上傳、不建立 Release
+        run: scripts/fork/check-release.sh out "$GITHUB_REPOSITORY"
 
       - name: 上傳 artifact
         uses: actions/upload-artifact@v7

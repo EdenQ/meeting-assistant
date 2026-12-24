@@ -241,7 +241,7 @@ struct TranscriptionPipeline {
         let minSpeakers = options.minSpeakers
         let diarization: Task<Diarizer.Output?, Never>? = diarize ? Task {
             do { return try await Diarizer.diarize(samples: samples, minSpeakers: minSpeakers) { _ in } }
-            catch { log.error("diarization failed: \(error.localizedDescription, privacy: .public)"); return nil }
+            catch { log.error("diarization failed: \(error.logSummary, privacy: .public) \(error.localizedDescription, privacy: .private)"); return nil }   // MA-FORK(F31)：說明可能帶完整路徑
         } : nil
         defer { diarization?.cancel() }
 
@@ -320,7 +320,7 @@ struct TranscriptionPipeline {
             do {
                 output = try await Diarizer.diarize(samples: samples, minSpeakers: options.minSpeakers) { report($0 * share) }
             } catch {
-                log.error("diarization failed: \(error.localizedDescription, privacy: .public)")
+                log.error("diarization failed: \(error.logSummary, privacy: .public) \(error.localizedDescription, privacy: .private)")   // MA-FORK(F31)：說明可能帶完整路徑
             }
         }
         guard shouldContinue() else { return nil }
@@ -353,7 +353,7 @@ struct TranscriptionPipeline {
         do {
             speakers = try await SpeakerRecheck.refine(segments, speakers: speakers, samples: samples)
         } catch {
-            log.error("speaker recheck failed: \(error.localizedDescription, privacy: .public)")
+            log.error("speaker recheck failed: \(error.logSummary, privacy: .public) \(error.localizedDescription, privacy: .private)")   // MA-FORK(F31)：說明可能帶完整路徑
         }
         var voices: [Int: SpeakerVoice] = [:]
         for (raw, number) in numbering {
@@ -519,7 +519,7 @@ struct TranscriptionPipeline {
             do {
                 speakers = try await SpeakerRecheck.refine(segments, speakers: speakers, samples: samples)
             } catch {
-                log.error("speaker recheck failed: \(error.localizedDescription, privacy: .public)")
+                log.error("speaker recheck failed: \(error.logSummary, privacy: .public) \(error.localizedDescription, privacy: .private)")   // MA-FORK(F31)：說明可能帶完整路徑
             }
             var voices: [Int: SpeakerVoice] = [:]
             for (raw, number) in numbering {
@@ -529,7 +529,7 @@ struct TranscriptionPipeline {
             }
             return (segments, speakers, voices, output.quality)
         } catch {
-            log.error("diarization failed: \(error.localizedDescription, privacy: .public)")
+            log.error("diarization failed: \(error.logSummary, privacy: .public) \(error.localizedDescription, privacy: .private)")   // MA-FORK(F31)：說明可能帶完整路徑
             let segments = refine(segments, samples: samples, turns: [])
             return (segments, segments.map { _ in nil }, [:], nil)
         }
