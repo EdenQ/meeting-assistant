@@ -3029,6 +3029,8 @@ tag 觸發的 workflow 跑的是**那個 tag 當時**的 `release.yml`，現在�
 | `Resources/Info.plist` | `ShiyinIssuesURL` | 新 repo 的 issues |
 | `.github/workflows/release.yml` | `SHIYIN_UPDATE_URL`、檔頭說明 | 從 `github.repository` 組出來（§F31.3） |
 | `scripts/fork/check-f1.py` | `--update-url` 寫死舊 repo | 改成跟 manifest 的 `repository` 核對（§F31.3） |
+| 本文件 §F0.4、§F0.6、`check.sh`、`check-test.py` | `4u`：§F0.4 項目表的第 4 項（寫著 `EdenQ/Shiyin`）、「唯一可選的子項」那一條、§F0.6 的兩處 | 拿掉 `4u` |
+| 本文件 §F0.4、`check.sh` 檔頭、`check-lib.sh` 的 `MA_ITEMS`、`check-test.py` 的 `test_only_validation` | `--only` 的範圍 1～30 | 1～31（新增 #31） |
 | `README.md`、`.github/README.md` | Releases 連結（:77）、`git clone` 和 `cd`（:87～88） | 新 repo |
 | `README.md`、`.github/README.md` | :14「…的 fork」 | 「改自…」，上游的連結和授權照留 |
 | `CLAUDE.md` | :5「這個 repo（…）是上游的 fork」 | 「這個 repo（`EdenQ/meeting-assistant`）是會議助手，改自上游『拾音 Shiyin』5.5.0（MIT）；舊的 fork `EdenQ/Shiyin` 已經封存」。標題「（拾音的 fork）」改「（改自拾音）」。別處的「fork」指會議助手，不改 |
@@ -3055,16 +3057,18 @@ tag 觸發的 workflow 跑的是**那個 tag 當時**的 `release.yml`，現在�
   - `--app` 有帶、而且 app 有內建更新網址時，網址是這個 repo 的。
 - 以後要再改名：改 manifest，跑 #4，照它列的改。
 - 拿掉 `--update-url` 和 check.sh 的 `4u`：不再有 repository variable 可以查，也就沒有唯一可以跳過的子項。§F0.4、§F0.6 提到 `4u` 的地方和 `check-test.py` 一起改。
-- 舊網址用既有的零殘留檢查（§F0.3）：F31 的 `removed.absent` 放 `github.com/EdenQ/Shiyin`，`absentAllow` 只放第 3 點的 Swift 檔和 #31 的腳本。
+- 舊網址用既有的零殘留檢查（§F0.3）：F31 的 `removed.absent` 放 `github.com/EdenQ/Shiyin`，`absentAllow` 只放第 3 點的 Swift 檔和 #31 的腳本。其他測試要用「錯的 repo」時寫虛構的（`Example/OldRepo`），不加例外。
 
 **2. `release.yml`**（改到的上游行標 `# MA-FORK(F31)`）
 
 - 更新網址：`https://github.com/${{ github.repository }}/releases/latest/download/shiyin-update.json`。使用者不用在新 repo 設變數，也不會因為漏設而發出不能更新的 app。
-- 建置之後、上傳 artifact 之前加一步 `scripts/fork/check-release-app.sh <app> <owner/repo> <版本>`，任何一項不符就失敗，後面的建立 Release 不會跑（tag 和手動執行都一樣）：
-  - `ShiyinUpdateURL`、`ShiyinIssuesURL` 是這個 repo 的；
-  - 版本相同；build 號跟原始碼的 `Info.plist` 相同；
-  - `codesign --verify --deep --strict` 通過；
-  - 簽章符合 `identifier "com.weiwei.shiyin" and certificate leaf = H"<雜湊>"`。雜湊放 manifest 的 `signingCertificateSHA1`（`4b9f59398587e535fd1509075b78a59b9fb3bdb1`，跟 5.5.4 的一樣）。它是公開資訊：每一個發布的 app 都帶著。
+- 建置之後、上傳 artifact 之前加一步 `scripts/fork/check-release.sh <資料夾> <owner/repo>`，tag 和手動執行都跑。任何一項不符就失敗，後面的建立 Release 不會跑。資料夾就是要上傳的 `out/`；**打開 DMG 檢查裡面的 app**，不是檢查建置資料夾裡的那一份，C2 對下載回來的檔也用同一支：
+  - 剛好兩個檔：`Shiyin-<版本>.dmg`、`shiyin-update.json`；json 的 `version`、`url`（只有檔名）、`sha256` 跟 DMG 相符。
+  - app 的版本、build 號等於這個 checkout 的 `Resources/Info.plist`。**不從 tag 名稱拿版本**：手動執行時 `GITHUB_REF_NAME` 是 `main`。tag 跟 `Info.plist` 一不一致，`release.yml` 開頭既有的那一步已經擋了。
+  - `ShiyinUpdateURL`、`ShiyinIssuesURL` 是這個 repo 的。
+  - 簽章分兩條指令驗，錯誤才看得出是哪一種：先 `codesign --verify --deep --strict <app>` 驗完整性，再 `codesign --verify -R='identifier "com.weiwei.shiyin" and certificate leaf = H"<雜湊>"' <app>` 驗是不是同一張憑證。雜湊放 manifest 的 `signingCertificateSHA1`（`4b9f59398587e535fd1509075b78a59b9fb3bdb1`，跟 5.5.4 的一樣）。它是公開資訊：每一個發布的 app 都帶著。
+  - 掛載用唯讀、不在 Finder 顯示；不管成功或失敗都卸載。
+- `release.yml` 不在 `isolation-check.py` 的行級檢查範圍（§F0.3），標記是給人看的；真正擋住改錯的是第 1 點的 #4。
 - 憑證沒設好時 `import-signing-cert.sh` 照舊改用臨時簽章，由上面這一步擋下來。
 - 「發布到公開的 releases repo」那一步留著不動（沒有設變數就不會跑），這次不用它（§F31.6）。
 
@@ -3073,7 +3077,7 @@ tag 觸發的 workflow 跑的是**那個 tag 當時**的 `release.yml`，現在�
 - `Sources/Shiyin/Fork/Update/ForkUpdateURL.swift`，在 `ForkStartup.install` 裡呼叫；它比 `updater.scheduleAutomaticChecks()` 早，不加接點。
 - 判斷寫成純函式，輸入是存的值、內建的更新網址、`ShiyinIssuesURL`：
 
-| 存的值（去掉前後空白，不分大小寫） | 內建的更新網址 | 做什麼 |
+| 存的值（去掉前後的空白和換行，不分大小寫） | 內建的更新網址 | 做什麼 |
 |---|---|---|
 | 空的 | 任何 | 不動 |
 | 正好是 `https://github.com/EdenQ/Shiyin/releases/latest/download/shiyin-update.json` | 有 | 刪掉設定，改用內建的 |
@@ -3083,10 +3087,16 @@ tag 觸發的 workflow 跑的是**那個 tag 當時**的 `release.yml`，現在�
 
 - 每次啟動都看，不記「做過了」：條件是完全相同，重複跑沒有副作用。
 - 清掉時記一行 log（`update feed: removed the old repository URL`），不寫別的值。
-- DEBUG 版的 bundle id 是正式的 `com.weiwei.shiyin` 時不做：正式版還是 5.5.4、新 repo 還沒有 Release 時，不能被測試版改到共用的設定。測試用測試 bundle id 的複本。
+- DEBUG 版的 bundle id 是正式的 `com.weiwei.shiyin` 時不做：正式版還是 5.5.4、新 repo 還沒有 Release 時，不能被測試版改到共用的設定。測試用測試 bundle id 的複本。「是不是 DEBUG」和 bundle id 也是純函式的輸入，才測得到這一條而不用真的開正式 bundle id 的測試版。
+- **C1 發布之前，不要啟動含 F31 的本機 release 版**：它的 bundle id 是正式的，會把共用設定改成還沒有 Release 的新 repo，正式的 5.5.4 檢查更新就變成 HTTP 404。NR1 合併後到場次 10 做完，也不要跑不加 `--debug` 的 `build-app.sh`、`make-dmg.sh`：使用者平常用的 5.5.4 就在建置資料夾裡，會被蓋掉，場次 10 就沒有 5.5.4 可以測。
 - 退回 5.5.4 也沒問題：設定是空的，5.5.4 用自己內建的舊網址。
 
-**4. `scripts/export-signing-cert.sh`**：設 secret 失敗時，暫存的 `.p12` 現在會留在暫存資料夾。`--to-github` 的時候改成不管成功或失敗都刪（`trap`）。使用者要用這支腳本，所以在他執行之前修好。
+**4. `scripts/export-signing-cert.sh`**：現在中途失敗時，暫存的 `.p12`（私鑰）會留在暫存資料夾。使用者要用這支腳本，所以在 U3 之前修好：
+
+- 先看模式、檢查 `<owner/repo>` 有沒有給，再碰憑證。
+- `umask 077`；`mktemp -d` 之後**馬上**設 `trap`，在 `security export` 之前。只在 `--to-github` 的區塊裡設的話，匯出那一步失敗時還是會留下。
+- `--to-github`：不管成功、失敗、按 Ctrl-C 都刪。
+- 不加參數（匯出給自己保存）：成功時照舊留著檔案、印出位置和密碼；失敗時刪掉。
 
 **5. F31.9**：`ForkDiarizerModels.swift` 的 `not replaced` 那一行 log，`CannotSwap` 帶著完整路徑、又用 `.public`。改成只寫錯誤的種類和模型的檔名（公開），其他錯誤的內文用 `.private`。畫面上的訊息不變。
 
@@ -3115,80 +3125,172 @@ tag 觸發的 workflow 跑的是**那個 tag 當時**的 `release.yml`，現在�
 
 - 不用 `SHIYIN_RELEASES_REPO`：要另外建一個能寫舊 repo 的權杖、放進新 repo 的 secret，用一次就要記得刪；而且它不先推 tag，GitHub 會在舊 repo 當時的 main 上自己建 `v5.5.5`，指到錯的提交；也沒辦法先驗過新 repo 的再發。
 - 不在舊 repo 重新建置：DMG 會是另一個檔，內建的更新網址也會是舊的。
-- 發之前先把 main 和 `v5.5.5` 推到舊 repo（tag 才會指到對的提交，README 也會指到新 repo），用 `--verify-tag` 確認 tag 已經在。推之前使用者先關掉舊 repo 的 Actions，不然 `v5.5.5` 會觸發舊 repo 的「打包」，兩邊各發一次。
+- 發之前先把 main 和 `v5.5.5` 推到舊 repo（tag 才會指到對的提交，README 也會指到新 repo），用 `--verify-tag` 確認 tag 已經在。舊 repo 的 Actions 在 B1 就關掉了，不然 `v5.5.5` 會觸發舊 repo 的「打包」，兩邊各發一次。
+
+指令（`<資料夾>` 是 C2 下載、驗過的那一個）：
+
+```bash
+gh release create v5.5.5 -R EdenQ/Shiyin --verify-tag --latest \
+  --title "會議助手 5.5.5" --notes-file <說明> <資料夾>/Shiyin-5.5.5.dmg <資料夾>/shiyin-update.json
+# 緊急退回：讓還沒更新的人不再收到 5.5.5
+gh release edit v5.5.4 -R EdenQ/Shiyin --latest
+```
+
+**不要打錯 repo**：
+
+- 這次搬遷裡，`gh` 一律寫 `-R <owner/repo>`（`gh api` 寫完整的 `repos/<owner>/<repo>/…`），`git push` 一律寫完整網址，不靠 `origin`。
+- **不用 `gh repo set-default`**，搬完之後也不用：兩個 repo 都有 `v5.5.5`，設了預設就容易漏寫 `-R` 而打到另一個。不設也不保證會報錯（`gh` 會自己看 `origin`），所以真正的防護是每一條都寫 `-R`，執行前再看一眼。
 
 ### F31.7 順序、誰做、怎麼退回
 
-照順序做，前一步核對過才做下一步。標「要同意」的要使用者當次同意。
+照順序做，前一步核對過才做下一步。「要同意」是要使用者當次同意；「**不能收回**」是做了就退不回原狀。
 
 | 步 | 做什麼 | 誰 | 失敗時 |
 |---|---|---|---|
 | **A 準備** | | | |
-| A1 | 實作 §F31.3，審查、完整 check.sh、合併到本機 main | Claude → Codex | 照平常修 |
-| A2 | 5.5.5／build 41 的版本提交、Release 說明；使用者看說明 | Claude → Antigravity 審 → 使用者 | — |
+| A0 | 使用者同意代理可以操作新 repo（範圍見下面），再由統一入口改本機的規則；決定要不要換信箱（U0） | 使用者 → 統一入口 | 沒同意就不往下做 |
+| A1 | 實作 §F31.3（NR1），審查、合併到本機 main | Claude → Codex | 照平常修 |
+| A2 | 5.5.5／build 41 的版本提交，跑完整 check.sh（AC-12）；Release 說明給使用者看 | Claude → Codex；Antigravity 審說明 → 使用者 | 照平常修 |
 | **B 新 repo** | | | |
-| B1 | 關新 repo 的 Actions（U1） | 使用者 | — |
-| B2 | 推 main（A1 合併後、版本提交**之前**的那個提交，用 `<SHA>:refs/heads/main`，B4 才有東西可以推）和 19 個 tag，照 §F31.4 核對（要同意） | Codex | 新 repo 還沒有人用：推錯的 ref 由使用者同意後刪掉重推 |
-| B3 | 開新 repo 的 Actions（U2）、設簽章憑證（U3） | 使用者 | U3 失敗可以重跑，會蓋掉舊值 |
+| B1 | 關新、舊兩個 repo 的 Actions（U1） | 使用者 | 不搬了就開回來 |
+| B2 | 推 main（A1 合併後、版本提交**之前**的那個提交，用 `<SHA>:refs/heads/main`，B4 才有東西可以推）和 19 個 tag，照 §F31.4 核對（要同意，**不能收回**：完整歷史公開在新 repo） | Codex | 新 repo 還沒有人用：推錯的 ref 由使用者同意後刪掉重推；公開過的內容要當成別人已經看過 |
+| B3 | 開新 repo 的 Actions（U2）、設簽章憑證（U3） | 使用者 | 可以重做，會蓋掉舊值 |
 | B4 | 推版本提交到新 repo 的 main；看 fork-check（要同意） | Codex | 等不到 runner：重跑。其他失敗：修好再推 |
-| B5 | 手動執行一次「打包」（只產出 artifact、不發布），確認 §F31.3 第 2 點的檢查通過 | Codex | 憑證不對：重做 U3。還沒有任何人受影響 |
-| B6 | 本機的 remote：`origin` 改成新 repo，舊的留成 `old`（只剩 D1 用）；`gh repo set-default` 設成新 repo | Codex | 改回來 |
+| B5 | 手動執行一次「打包」：`gh workflow run release.yml -R EdenQ/meeting-assistant --ref main`，只產出 artifact、不發布；確認 `check-release.sh` 那一步通過（要同意） | Codex | 憑證不對：重做 U3。還沒有任何人受影響 |
+| B6 | 本機的 `origin` 改成新 repo（`git remote set-url`），不另外留舊 repo 的 remote | Codex | 改回來 |
 | **C 新 repo 發布** | | | |
-| C1 | 在新 repo 建 `v5.5.5` tag、推上去，等「打包」（要同意） | Claude | 沒有產生 Release：重跑，或修好後刪 tag 重做（這時還沒有人拿得到） |
-| C2 | 下載兩個檔，跑 AC-5、AC-6 | Claude | 刪掉這個 Release 重做（要使用者同意） |
-| **D 舊 repo 發布（從這裡開始使用者會收到）** | | | |
-| D1 | 關舊 repo 的 Actions（U4）；推 main、`v5.5.5` 到舊 repo（要同意） | 使用者 → Codex | 舊 repo 的 latest 還是 5.5.4，沒有影響 |
-| D2 | 舊 repo 建立 5.5.5 的 Release，跑 AC-7（要同意） | Claude | 上傳的檔不對：馬上把 v5.5.4 設回 latest（`gh release edit v5.5.4 --latest`），再修 |
+| C1 | 建 `v5.5.5` tag、推到新 repo，等「打包」（要同意） | Claude | 沒有產生 Release：等不到 runner 就重跑；要改程式就照 C2 刪掉 tag 再重做 |
+| C2 | 下載兩個檔，跑 AC-5、AC-6 | Claude | 使用者同意後，**Release、新 repo 的 tag、本機的 tag 三個都刪**，修好再重新建 tag：`gh release delete v5.5.5 -R EdenQ/meeting-assistant --cleanup-tag -y`、`git tag -d v5.5.5`。只刪 Release 的話 tag 還指到舊的提交。這時還沒有人拿得到 5.5.5，可以用同一個版本號 |
+| **D 舊 repo 發布** | | | |
+| D1 | 推 main、`v5.5.5` 到舊 repo（要同意） | Codex | 舊 repo 的 latest 還是 5.5.4，沒有影響 |
+| D2 | 照 §F31.6 在舊 repo 建立 5.5.5 的 Release，跑 AC-7（要同意，**不能收回**：從這一刻起，每一台 5.5.4 檢查更新都會看到 5.5.5，裝了就退不回來） | Claude | 檔不對或下載不了：馬上執行 §F31.6 的緊急退回，再修 |
 | **E 確認、收尾** | | | |
-| E1 | 場次 10：5.5.4 → 5.5.5，再檢查一次更新（U5） | 使用者 | 見下面「5.5.5 有問題」 |
-| E2 | 改舊 repo 的說明、封存（U6） | 使用者 | 可以解除封存 |
+| E1 | **D2 完成後馬上做**場次 10（U4）：其他電腦這時已經會收到 | 使用者 | 見下面「5.5.5 有問題時」 |
+| E2 | 改舊 repo 的說明、封存（U5） | 使用者 | 可以解除封存 |
 | E3 | 不登入從舊網址拿得到 5.5.5（AC-10） | Claude | 拿不到就請使用者解除封存 |
-| E4 | 拿掉 `old` remote；刪掉完成的任務 | Codex、Claude | — |
+| E4 | 統一入口從本機規則拿掉舊 repo；刪掉完成的任務 | 統一入口、Claude | — |
 
 **一定要新的先、舊的後**：5.5.5 裝好後就看新 repo；新 repo 還沒有 Release 時會寫檢查失敗（HTTP 404）。
 
-**5.5.5 有問題時**
+**A0 要使用者同意的範圍**
 
-- 還沒更新的人：把舊 repo 的 v5.5.4 設回 latest，就不會再收到 5.5.5。
+- 本機沒進 git 的協作設定和 `CLAUDE.md` 的協作規則，現在寫的是只能操作舊 repo。B2 起就要操作新 repo，所以要在**搬之前**改，不是搬完才改。
+- 搬遷期間（A0～E3）兩個 repo 都可以操作：讀 Release、workflow、CI 結果；推送、tag、手動執行「打包」、建立 Release，仍然照上表當次同意。
+- 不包括：改 repo 設定、secret、封存、刪 repo（都由使用者做）。
+- E3 之後只留新 repo。
+- 使用者同意之後由**統一入口**改那些檔，實作的人不改。NR1 只改 `CLAUDE.md` 已經提交的部分（§F31.2）；兩邊改的是不同段落，合併 NR1 之前先確認工作目錄裡還沒提交的修改不會被蓋掉。
+
+**誰會收到更新**
+
+| 情況 | 會怎樣 |
+|---|---|
+| 5.5.4 或更早，更新網址是空的或存著舊網址 | 從舊 repo 更新到 5.5.5，之後看新 repo |
+| 5.5.6 發布後才第一次打開舊版 | 先更新到 5.5.5，再更新到 5.5.6。自動檢查一天一次，第二次最多晚一天；手動按「檢查更新」馬上看得到 |
+| 舊 repo 封存後才打開舊版 | 一樣拿得到 5.5.5（AC-10） |
+| 自己填了別的網址 | 照他填的，不受影響 |
+| 裝了 5.5.5 又自己裝回 5.5.4 | 設定已經清空，5.5.4 看內建的舊網址，不會 404 |
+
+**5.5.5 有問題時（D2 之後）**
+
+- 還沒更新的人：執行 §F31.6 的緊急退回，就不會再收到 5.5.5。
 - 已經更新的人：app 不會往回更新。修好發 5.5.6（發在新 repo），他們會從新 repo 收到。
+- **不要刪新 repo 的 5.5.5 Release**：它是唯一的一個，刪了之後，已經更新的人檢查更新會變成 HTTP 404。在說明加上警告，發 5.5.6 蓋過它。
 - 新 repo 的更新網址本身有問題：在設定「更新網址」填舊網址沒有用（下次啟動會被清掉），直接從 Release 頁下載 DMG 安裝。
 - 舊 repo 不急著封存，E1 通過才做。
 
-**封存之後**：舊 repo 的 latest 固定在 5.5.5，不要刪它的 Release 和檔案，也不要刪 repo 或改名。GitHub 的文件只寫封存後變成唯讀，沒有明寫 Release 的檔案能不能下載，所以有 E3。
+**封存之後**：舊 repo 的 latest 固定在 5.5.5，不要刪它的 Release 和檔案，也不要刪 repo 或改名。GitHub 的文件寫封存後變成唯讀，沒有明寫 Release 的檔案能不能下載，所以有 E3。
 
-**5.5.6 是新 repo 更新的最後證明**：5.5.6 只發在新 repo。5.5.5 能更新到 5.5.6，整條路才算走過一次。
+**5.5.6 是新 repo 更新的最後證明**：5.5.6 只發在新 repo。5.5.5 能更新到 5.5.6，整條路才算走過一次（AC-15）。
 
 ### F31.8 驗證
 
+場次 10 只測得到 AC-8；其他的都要在別的地方驗過。
+
 | | 內容 | 誰、什麼時候 |
 |---|---|---|
-| AC-1 | #31：`ForkUpdateURL` 的判斷照 §F31.3 的表逐列測（含前後空白、大小寫、`localhost`、舊 repo 的別的路徑）。DEBUG 版、測試 bundle id：先存舊網址再啟動，設定被換掉；存別的網址，不動。負對照：拿掉呼叫，會失敗 | Claude，A1 |
+| AC-1 | #31：清掉舊網址。(1) 純函式照 §F31.3 的表逐列測：前後空白、換行、大小寫、`localhost`、舊 repo 的別的路徑、DEBUG 加正式 bundle id 不動。(2) DEBUG 版的測試 bundle id 複本真的啟動三次：**a** `Info.plist` 寫入新的更新網址（跟正式 DMG 一樣；DEBUG 版原本是空的，不寫就測不到這條路），先存舊網址 → 設定的鍵不見了（不是空字串），`state` 的更新網址是新的，log 有那一行；**b** 內建網址留空（本機建的版本）→ 換成新網址；**c** 存自己的網址 → 不動、沒有 log。(3) 負對照：拿掉呼叫，a、b 會失敗。使用者正式的設定前後不變 | Claude，A1 |
 | AC-2 | #4：manifest 的 `repository` 改成別的名字，會列出每一個不一致的地方 | Claude，A1 |
 | AC-3 | I1：把舊網址加回 README 或 `Sources/`，會失敗 | Claude，A1 |
-| AC-4 | `check-release-app.sh`：本機用同一張憑證建的 release 版通過；臨時簽章、更新網址空的或是舊 repo、版本不同，各自失敗 | Claude，A1 |
-| AC-5 | 新 repo 的 Release：剛好兩個檔、是 latest、說明正確；DMG 的 SHA-256 等於 `shiyin-update.json` 寫的；DMG 裡的 app 跑 `check-release-app.sh` 通過；用使用者 5.5.4 的 designated requirement 驗也通過 | Claude，C2 |
+| AC-4 | `check-release.sh`：用同一張憑證簽的 app 做的 DMG 通過。各自失敗：臨時簽章、更新網址空的、更新網址或回報網址是別的 repo、版本不同、build 號不同、json 的 SHA-256 或版本不對、少一個檔。失敗後沒有留下掛載的磁碟。`export-signing-cert.sh`：用假的 `security`、`gh` 測匯出失敗、設 secret 失敗、沒給 repo，都沒有留下 `.p12`，輸出沒有密碼（不碰真的憑證） | Claude，A1 |
+| AC-5 | 新 repo 的 Release：剛好兩個檔、是 latest、說明正確；下載回來跑 `check-release.sh` 通過；用使用者 5.5.4 的 designated requirement 驗也通過 | Claude，C2 |
 | AC-6 | **舊 repo 發布之前**先證明新的更新網址能用：隔離的 DEBUG 版複本（版本改成 5.5.4、測試 bundle id、暫存的 `SHIYIN_HOME`），`setupdateurl` 設新 repo 的網址，`checkupdate` 要看到 5.5.5。不安裝 | Claude，C2 |
 | AC-7 | 不登入下載新、舊 repo 的 `releases/latest/download/` 兩個檔，逐位元組相同，版本都是 5.5.5；兩邊的 `v5.5.5` 指到同一個提交 | Claude，D2 |
 | AC-8 | 使用者場次 10 | 使用者，E1 |
-| AC-9 | 新 repo：只有 main 和 20 個 `v*` tag；除了 fork-check 和打包沒有別的 workflow run；Release 只有 5.5.5 | Codex，D 之後 |
+| AC-9 | 新 repo：只有 main 和 20 個 `v*` tag；除了 fork-check 和打包沒有別的 workflow run；Release 只有 5.5.5。舊 repo：推 `v5.5.5` 沒有產生 workflow run | Codex，D2 之後 |
 | AC-10 | 封存後不登入下載舊 repo 的兩個檔，跟封存前相同 | Claude，E3 |
 | AC-11 | F31.9：做出「磁碟不能換模型」的狀況（#30 已有），log 裡沒有資料夾路徑，畫面的訊息還有 | Claude，A1 |
 | AC-12 | 版本提交上跑完整的 check.sh | Codex，A2 |
+| AC-13 | B2 推完：只有 main 和 19 個 tag，SHA 全部相同，沒有 workflow run、沒有 Release；U2 重開 Actions 之後再看一次，舊 tag 沒有補跑 | Codex，B2、B3 |
+| AC-14 | fork-check 是綠的，摘要沒有 `4u`；手動「打包」有 artifact、`check-release.sh` 通過、沒有建立 Release | Codex，B4、B5 |
+| AC-15 | 只發在新 repo 的 5.5.6：5.5.5 按「檢查更新」更新得到 | 使用者，NR6 |
 
 ### F31.9 使用者要做的事
 
-app 名稱和資料都不變；下面只有 GitHub 的設定、憑證和實測。指令都在專案資料夾跑。
+app 名稱和資料都不變。每一步等統一入口說可以了再做，不用自己算時間。用網頁做就好；後面附的指令效果一樣，擇一。
 
-| | 什麼時候 | 做什麼 |
-|---|---|---|
-| U1 | B1 | 關新 repo 的 Actions：`gh api -X PUT repos/EdenQ/meeting-assistant/actions/permissions -F enabled=false`（或網頁 Settings → Actions → General → Disable actions） |
-| U2 | B3 | 開回來：`gh api -X PUT repos/EdenQ/meeting-assistant/actions/permissions -F enabled=true -f allowed_actions=all` |
-| U3 | B3 | 設同一張簽章憑證：`scripts/export-signing-cert.sh --to-github EdenQ/meeting-assistant`。私鑰直接從鑰匙圈進 GitHub 的 secret，畫面只印出 secret 的名字。**不要不加參數執行**：那樣會把密碼印在畫面上、把 `.p12` 留在暫存資料夾。做完用 `gh secret list -R EdenQ/meeting-assistant` 看到兩個名字 |
-| U4 | D1 | 關舊 repo 的 Actions：`gh api -X PUT repos/EdenQ/Shiyin/actions/permissions -F enabled=false` |
-| U5 | E1 | 場次 10（`acceptance-mac.md`） |
-| U6 | E2 | 舊 repo 網頁：About 的說明改成「已搬到 EdenQ/meeting-assistant」、網站填新 repo 的網址；再到 Settings 最下面 → Archive this repository |
+**U0 換提交用的信箱**（決定要換才做，§F31.10 第 3 題）
 
-另外要當次同意的：B2 和 B4 的推送、C1 的 tag、D1 的推送、D2 的發布。
+- **什麼時候**：開始實作之前（A0）。晚了，前面的提交還是舊信箱。
+- **怎麼做**：
+  1. GitHub 網頁右上角頭像 → Settings → Emails，勾「Keep my email addresses private」，複製下面顯示的 `…@users.noreply.github.com`。
+  2. 在專案資料夾執行 `git config user.email "<剛才複製的>"`。只影響這個專案。
+- **會看到**：指令沒有輸出是正常的；`git config user.email` 會印出新的信箱。
+- **做錯了**：再執行一次就會蓋掉。同一頁的「Block command line pushes that expose my email」**不要勾**：舊的提交還是舊信箱，之後的推送可能被 GitHub 擋下來。
+
+**U1 關掉兩個 repo 的 Actions**
+
+- **什麼時候**：B2 推送之前。避免推舊 tag 時自動打包、發布。
+- **怎麼做**：
+  1. 打開 `https://github.com/EdenQ/meeting-assistant` → 上面的 Settings → 左邊 Actions → General。
+  2. 最上面「Actions permissions」選「Disable actions」→ 按那一區的 Save。
+  3. `https://github.com/EdenQ/Shiyin` 做一樣的事。
+- **會看到**：重新整理頁面，還是選在「Disable actions」。
+- **指令**：
+  ```bash
+  gh api -X PUT repos/EdenQ/meeting-assistant/actions/permissions -F enabled=false
+  gh api -X PUT repos/EdenQ/Shiyin/actions/permissions -F enabled=false
+  ```
+  成功時不會印任何東西。用 `gh api repos/EdenQ/meeting-assistant/actions/permissions` 和 `gh api repos/EdenQ/Shiyin/actions/permissions` 看，要是 `"enabled":false`。
+- **做錯了**：選回「Allow all actions and reusable workflows」、Save。不影響程式和已經發布的版本。
+
+**U2 開回新 repo 的 Actions**
+
+- **什麼時候**：統一入口說「19 個 tag 推完、核對過了」之後（B3）。**只開新的**，舊的 `EdenQ/Shiyin` 一直關著。
+- **怎麼做**：新 repo 同一頁，選「Allow all actions and reusable workflows」→ Save。
+- **會看到**：重新整理後還是選在那裡；上面的 Actions 分頁沒有任何執行紀錄。
+- **指令**：`gh api -X PUT repos/EdenQ/meeting-assistant/actions/permissions -F enabled=true -f allowed_actions=all`，一樣不會印東西；再查一次要是 `"enabled":true`。
+- **做錯了**：Actions 分頁自己跑起「打包」的話，先不要管它，馬上告訴統一入口。不小心開到舊的，照 U1 再關掉。
+
+**U3 把簽章憑證放到新 repo**
+
+- **什麼時候**：U2 之後，而且 NR1 已經合併（腳本修好失敗時會留下私鑰暫存檔的問題之後）。
+- **怎麼做**：這一步只能用指令，在終端機執行：
+  ```bash
+  cd <專案資料夾>
+  scripts/export-signing-cert.sh --to-github EdenQ/meeting-assistant
+  ```
+  macOS 可能會問要不要讓 `security` 使用鑰匙圈裡的「Shiyin Self-Signed」，是這支腳本要的，按「允許」。要是它還要你輸入密碼，先按取消、告訴統一入口：那個鑰匙圈的密碼不是你的登入密碼。
+- **會看到**：最後一行是「已設定 EdenQ/meeting-assistant 的 SHIYIN_SIGNING_P12、SHIYIN_SIGNING_P12_PASSWORD」。網頁的 Settings → Secrets and variables → Actions 也看得到這兩個名字（看不到內容是正常的）。
+- **做錯了**：
+  - 出現錯誤：再執行一次就好，會蓋掉舊的。寫沒有登入 GitHub 的話，先執行 `gh auth login`。
+  - repo 名稱打錯，設到別的 repo：到那個 repo 的同一頁把這兩個刪掉，再對的做一次。
+  - **不要不加參數執行**：會把密碼印在畫面上、把私鑰檔留在暫存資料夾。不小心做了的話，不要把畫面內容貼給任何人，告訴統一入口檔案的位置就好。
+
+**U4 實測更新**
+
+- **什麼時候**：統一入口說「新、舊兩邊的 5.5.5 都發好了」（D2）之後馬上做。太早做只會看到「已是最新版本」。
+- **怎麼做、會看到什麼、不對時怎麼辦**：`acceptance-mac.md` 場次 10。
+
+**U5 封存舊的 repo**
+
+- **什麼時候**：場次 10 全部通過之後（E2）。
+- **怎麼做**：
+  1. 打開 `https://github.com/EdenQ/Shiyin`，右邊 About 旁邊的齒輪：Description 改成「已搬到 EdenQ/meeting-assistant」，Website 填 `https://github.com/EdenQ/meeting-assistant` → **Save changes**。要先做這個：封存之後就不能改了。
+  2. Settings → General，捲到最下面 Danger Zone → 「Archive this repository」→ 照畫面輸入 `EdenQ/Shiyin` 確認。**旁邊的「Delete this repository」不要按**：刪掉的話，還沒更新的人就永遠收不到更新。
+- **會看到**：repo 最上面出現一條已封存、唯讀的提示；Releases 頁還在，v5.5.5 標著 Latest。
+- **做錯了**：同一個地方可以「Unarchive this repository」，內容都還在。
+
+**另外要當次同意的**：B2、B4、D1 的推送；B5 手動執行「打包」；C1 的 tag；C2 失敗時刪掉 Release 和 tag；D2 的發布。還有 A2 的 Release 說明要看過。
 
 ### F31.10 要使用者決定的
 
@@ -3196,8 +3298,9 @@ app 名稱和資料都不變；下面只有 GitHub 的設定、憑證和實測�
 |---|---|---|
 | 1 | Windows 的三個 workflow 要不要在新 repo 停用 | 不用。平常不會觸發（§F31.1）。PR 改到 `shared/` 時「Windows 版測試」會跑，現在不用 PR 流程，遇不到 |
 | 2 | 舊的 19 個 Release 要不要搬到新 repo | 不搬。舊 repo 封存後還看得到；搬過去的舊版 app 內建的還是舊網址 |
-| 3 | 之後的提交要不要換成 GitHub 的 noreply 信箱 | 要。提交的信箱會一直公開；只改這個專案的 git 設定，舊的提交不動 |
+| 3 | 之後的提交要不要換成 GitHub 的 noreply 信箱 | 要，而且在實作 NR1 之前換（U0）。提交的信箱會一直公開；只改這個專案的 git 設定，舊的提交不動 |
 | 4 | 什麼時候封存 | 場次 10 通過就封存。封存可以解除，舊 repo 仍然供 5.5.4 更新 |
+| 5 | 同不同意代理在搬遷期間操作新 repo | 同意，範圍照 §F31.7「A0 要使用者同意的範圍」。沒有這個同意，B2 之後都不能做 |
 
 ## F-DB. 資料庫規則（PLAN-fork-5.0 §6）
 

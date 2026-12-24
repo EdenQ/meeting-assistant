@@ -8,12 +8,13 @@
 
 照 design §F31.7 的順序做，前一項核對過才做下一項；推送、tag、發布都要使用者當次同意。
 
-- [ ] **NR1 程式和腳本**（§F31.2、§F31.3；步驟 A1，Claude → Codex）：manifest 的 `repository`、`Info.plist`、`release.yml`、`check-release-app.sh`、`check-f1.py`（拿掉 `4u`）、`ForkUpdateURL`、`export-signing-cert.sh` 的 `trap`、兩份 README、`CLAUDE.md`；F30 的 log 不寫完整路徑（REV4-DIARPREP P3，F31.9）。驗證：AC-1～AC-4、AC-11，check.sh。
+- [ ] **NR0 開始之前**（步驟 A0）：使用者同意代理操作新 repo 的範圍、決定要不要換提交的信箱（U0）；統一入口改本機的協作設定和規則。驗證：規則裡搬遷期間兩個 repo 都可以操作。
+- [ ] **NR1 程式和腳本**（§F31.2、§F31.3；步驟 A1，Claude → Codex）：manifest 的 `repository`、`Info.plist`、`release.yml`、`check-release.sh`、`check-f1.py`（拿掉 `4u`）、`ForkUpdateURL` 和 #31、`export-signing-cert.sh`、兩份 README、`CLAUDE.md`；F30 的 log 不寫完整路徑（REV4-DIARPREP P3，F31.9）。合併後到場次 10 做完，不要在本機建或開 release 版（§F31.3 第 3 點）。驗證：AC-1～AC-4、AC-11，check.sh。
 - [ ] **NR2 5.5.5 版本提交和 Release 說明**（步驟 A2）：5.5.5／build 41，內容是 F27、F30、F31。說明要寫：之後的更新改從新的地方下載，不用做任何事。驗證：AC-12，使用者看過說明。
-- [ ] **NR3 新 repo**（步驟 B1～C2）：使用者 U1～U3；Codex 推 main 和 19 個 tag、看 fork-check、試跑一次「打包」；Claude 建 tag 發布。驗證：§F31.4 的核對、AC-5、AC-6。
-- [ ] **NR4 舊 repo 發同一個 5.5.5**（步驟 D1、D2）：使用者 U4；Codex 推 main 和 `v5.5.5`；Claude 用 `gh release create --verify-tag --latest` 上傳同樣兩個檔。驗證：AC-7、AC-9。
-- [ ] **NR5 實測、封存**（步驟 E1～E4）：使用者場次 10（U5）通過後封存舊 repo（U6）。驗證：AC-8、AC-10。
-- [ ] **NR6 第一次只從新 repo 更新**（發 5.5.6 時）：5.5.5 按「檢查更新」更新到 5.5.6，整條路才算走過一次（§F31.7）。不擋 F28 開始。
+- [ ] **NR3 新 repo**（步驟 B1～C2）：使用者 U1～U3；Codex 推 main 和 19 個 tag、看 fork-check、試跑一次「打包」；Claude 建 tag 發布。驗證：AC-13、AC-14、AC-5、AC-6。
+- [ ] **NR4 舊 repo 發同一個 5.5.5**（步驟 D1、D2）：Codex 推 main 和 `v5.5.5` 到舊 repo；Claude 照 §F31.6 的指令（一定要有 `-R EdenQ/Shiyin`）上傳同樣兩個檔。驗證：AC-7、AC-9。
+- [ ] **NR5 實測、封存**（步驟 E1～E4）：D2 後馬上請使用者做場次 10（U4），通過後封存舊 repo（U5）；統一入口從本機規則拿掉舊 repo。驗證：AC-8、AC-10。
+- [ ] **NR6 第一次只從新 repo 更新**（發 5.5.6 時）：5.5.5 按「檢查更新」更新到 5.5.6，整條路才算走過一次（§F31.7、AC-15）。不擋 F28 開始。
 
 ## 說話者辨識的模型缺檔會當機（CHK27，2026-12-23）
 
