@@ -1,12 +1,12 @@
 # 版本號與上游的授權沿革
 
-上游：`https://github.com/juinwei7/Shiyin`（拾音）；fork：`https://github.com/EdenQ/Shiyin`（會議助手）。
+上游：`https://github.com/juinwei7/Shiyin`（拾音）；會議助手：`https://github.com/EdenQ/meeting-assistant`（5.5.5 起，在 GitHub 上不是上游的 fork；requirements F31）。5.5.4 以前在 `https://github.com/EdenQ/Shiyin`，5.5.5 確認更新正常後封存，不刪除：還沒更新的人要從那裡更新到 5.5.5。
 
 **2026-12-22 起 fork 不再合併上游的程式**（requirements F26、design DF35）：只參考上游新增功能的描述（Release 說明、issue），使用者挑中的照一般的新功能流程自己寫。以前合併上游的流程（接回歷史、`merge-tree`、rerere、上游監看）、新舊 SHA 對照表都在 git 歷史（這份文件 2026-12-22 以前的版本）。
 
 ## 1. 版本號（DF6）
 
-- **build 號**：單調遞增，從 31 開始（5.5.4 是 40）。
+- **build 號**：單調遞增，從 31 開始（5.5.4 是 40，5.5.5 是 41）。
 - **版本號**：fork 的發布只加 patch（5.5.4 → 5.5.5 …）。要不要改成加 minor 由使用者決定；版本號只能往上，`Updater.isNewer` 只比數字，已經裝的版本才收得到更新。
 - **Release 說明**：照 CLAUDE.md「發布新版的說明文字」，標題寫「會議助手 X.Y.Z」，**不寫是上游的哪一版**。5.5.1～5.5.4 的 GitHub Release 留著當時寫的那一行，不回頭改。
 
