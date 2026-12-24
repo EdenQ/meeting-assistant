@@ -136,7 +136,7 @@ scripts/fork/check.sh                 # 完整：建置、DEBUG 版實際操作�
 scripts/fork/check.sh --quick         # 只跑靜態的（不建 app、不開 DEBUG 版，約 1～2 分鐘）
 scripts/fork/check.sh --base-app <舊版.app>   # 品牌逐鍵比對的基準（預設：HEAD 之前最近的 fork tag 的 release 建置，見下）
 scripts/fork/check.sh --base-ref v5.0.1        # 基準改用這個 tag 建
-scripts/fork/check.sh --only 3,5,7    # 只跑這幾項（1～30、I1、I2、L、T、S；要用到的建置、DEBUG 版自己會建、會開）
+scripts/fork/check.sh --only 3,5,7    # 只跑這幾項（1～31、I1、I2、L、T、S；要用到的建置、DEBUG 版自己會建、會開）
 scripts/fork/check.sh --out <資料夾>  # 摘要、log、截圖放這裡（預設 $TMPDIR/shiyin-check-<時間>）
 scripts/fork/check.sh --keep          # 留下這次的 app、暫存 SHIYIN_HOME（除錯用）
 scripts/fork/check.sh --clean-cache   # 結束時連建置快取、基準版也刪掉
@@ -144,7 +144,7 @@ scripts/fork/check.sh --clean-cache   # 結束時連建置快取、基準版也�
 
 exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒開始（使用者正在錄音、有別的 DEBUG 版在跑、拿不到開始時的設定快照、參數錯，含 `--only` 有不認得的項目或一項都沒選到）。
 
-`--only` 只收 `1`～`30`、`I1`、`I2`、`L`、`T`、`S`（逗號分隔），有一個不認得就 exit 2。跟 `--quick` 合用時：`--only` 決定跑哪幾項，`--quick` 只讓 3、4 停在靜態的部分（不建 app）；`--only` 選到的非 Q 項目（1、2、5～10、14～16、S）照常建置、開 DEBUG 版，所以 `--quick --only 5` 還是會建 app。摘要是輸出資料夾的 `summary.md`，最後也印在終端機。每一項一列：狀態（PASS／FAIL／SKIP／需人工）、耗時、證據路徑（log、JSON、截圖），細項寫在下面。
+`--only` 只收 `1`～`31`、`I1`、`I2`、`L`、`T`、`S`（逗號分隔），有一個不認得就 exit 2。跟 `--quick` 合用時：`--only` 決定跑哪幾項，`--quick` 只讓 3、4 停在靜態的部分（不建 app）；`--only` 選到的非 Q 項目（1、2、5～10、14～16、S）照常建置、開 DEBUG 版，所以 `--quick --only 5` 還是會建 app。摘要是輸出資料夾的 `summary.md`，最後也印在終端機。每一項一列：狀態（PASS／FAIL／SKIP／需人工）、耗時、證據路徑（log、JSON、截圖），細項寫在下面。
 
 **項目**（編號照 PLAN §8.1；`--quick` 只跑標 Q 的）
 
@@ -153,7 +153,7 @@ exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒�
 | 1 | 編譯 | `swift build -c debug`；release、DEBUG 版用 `build-app.sh` 的複本建到這次的暫存資料夾（只換 `SCRATCH`、`APP` 兩行，其他照 repo 的腳本） |
 | 2 | migration | `scripts/dev/check-fork-migrations.py --scratch-path <check 的建置快取>` |
 | 3 | 品牌 | Q：`brand.py check-sources`、`brand-test.py`；完整：`brand.py check` release 和 DEBUG 版、`brand.py compare <基準> <release>`（有差異是「需人工」，差異清單在證據；新版本本來就可能多字串） |
-| 4 | F1 | Q：repo 的 `Resources/AppIcon.icns` sha256 等於 manifest `F1.iconSha256`、`Info.plist` 的 `ShiyinIssuesURL` 等於 manifest、ShiyinApp 的 `ForkAppMenuCommands(model: model)   // MA-FORK(F0)`、`ForkStartup.swift` 裡的 `BrandAboutCommand()` 和 ReleaseNotes 的 F7 接點在、`brand-hooks-test`（更新說明選段落）；完整：建好的 app 的 icns、`ShiyinIssuesURL` 也一樣；更新網址（CI 的 `vars.SHIYIN_UPDATE_URL`）用 `gh variable get` 讀得到時要指到 fork（`EdenQ/Shiyin`），讀不到是 SKIP：這是唯一定義成可選的子項，摘要另外列一行 `4u`、狀態 SKIP |
+| 4 | F1 | Q：repo 的 `Resources/AppIcon.icns` sha256 等於 manifest `F1.iconSha256`、`Info.plist` 的 `ShiyinIssuesURL` 等於 manifest、寫到 repo 的地方跟 manifest 的 `repository` 一樣（§F31.3 第 1 點：`Info.plist`、`release.yml` 的更新網址和檢查那一步、兩份 README）、ShiyinApp 的 `ForkAppMenuCommands(model: model)   // MA-FORK(F0)`、`ForkStartup.swift` 裡的 `BrandAboutCommand()` 和 ReleaseNotes 的 F7 接點在、`brand-hooks-test`（更新說明選段落）；完整：建好的 app 的 icns、`ShiyinIssuesURL` 也一樣；app 有內建更新網址時要是這個 repo 的 |
 | 5 | F2 標記 | `record-sim` 中 `tagspeaker now 甲`、停止：`speaker_tags` 有這一筆、時間在送出指令時的 elapsed 附近；`f2-atomic-check.py`（套用：說話者 1 變「甲」、說話者 2 有乙又有丙不套用；「只改這句」的交易、復原） |
 | 6 | F2 加上 5.0 | 兩場示範會議加標記：`editmeeting` 裁頭尾、刪中間、分割、合併，標記跟著平移、分到新會議、合併後加上偏移；每次 `restoreedit` 都回到原本；`.shiyin` 封包帶標記、匯入回來一樣，舊封包沒有標記也能匯入 |
 | 7 | F3 靜音 | `f3-mute-check.py`（狀態、⌃⌥⌘M、錄音檔兩聲道、靜音那段麥克風是 0、電腦聲音照常） |
@@ -174,7 +174,8 @@ exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒�
 | 27 | F24 只有輸出變了時麥克風的重開 | `scripts/fork/f24-output-restart-check.py --control`（§F24.4）：先離線用 swiftc 把 `ForkOutputRestartPolicy.swift` 跟模擬時間的小程式編在一起（一個、偶爾、一陣、一直變、停 60 秒後、等的時候來了算次數的；`disabled` 做失效對照）；再另外開一次 DEBUG 版，`record-sim` 只錄麥克風，`maoutput fire` 在背景執行緒模擬「只有輸出變了」：1 個照舊馬上重開、每 0.5 秒 30 個時重開 ≤ 10 次、錄音不停、資料回來、沒有提示；`maoutput off`（上游的行為）重開 ≥ 25 次，判成不符。不開麥克風；另外從上游原始碼核對 §F24.3 依賴的先後（讀 UID → 註冊通知、先設 `onInterruption` 再 `start()`），改錯順序的副本要判成不符；等待中停止錄音之後不交給上游（離線用真的 `ForkOutputRestart.swift`、app 內 `record stop`），`stopguard off` 做失效對照 |
 | 28 | F25 開始錄音時先暫停麥克風 | `scripts/fork/f25-start-mic-paused-check.py --control`（§F25.5）：離線用真的 `ForkStartMicPaused.swift` 編成小程式（條件成立時擋成 0、放開後原樣、條件不成立不擋、`debugEarlySamples` 擋成 0；`holdDisabled` 做失效對照）；從上游原始碼核對 `Recorder.begin` 的先後（改錯順序的副本判成不符）；另外開一次 DEBUG 版，`mastartmic setting on|off` 在記憶體蓋過設定、`mastartmic early on` 在 `onStarted` 之前固定先送 0.1 秒，`record-sim` 雙聲道開著：擋住攔到那段（`zeroed` ≥ 1600）、麥克風聲道從 0 秒到 `mic_pauses` 結束前 0.1 秒是 0（判斷本身另用合成 PCM 做對照）、`mic_pauses` 從 0 開始、繼續後有聲音；關著、只錄麥克風照舊；`mastartmic hold off`（開頭漏出、仍從 0 秒暫停）、`mastartmic off` 兩個失效對照 |
 | 29 | F27 使用統計拿掉了 | `scripts/fork/f27-no-usage-stats-check.py`（§F27.6）：`build` 看 release、DEBUG 版的 `Info.plist`、三個語言的字串表、執行檔都沒有統計的東西；`seed` 先放一份昨天有數字的 `usage.json`，DEBUG 版帶 `-usageStats NO` 開著 90 秒後內容、修改時間都不變（`wait`）；換一個新的家目錄，`record-sim` 錄一段、存檔後沒有產生 `usage.json`（`record`）。約 2 分鐘 |
-| 30 | F30 說話者辨識的模型 | `scripts/fork/f30-diarizer-models-check.py --control`（§F30.5）：離線用 swiftc 編 `ForkSingleFlight.swift`、`ForkModelBundle.swift`（只做一次、取消、失敗再試、缺檔和內容的判斷、換檔途中被中斷或失敗時原件還在；`disabled` 和舊的換檔做法做失效對照），核對雜湊表；再用本機的假 Hugging Face 伺服器開五次 DEBUG 版：下載停在一半時轉錄、取消、重試（`race`），缺檔加上失敗的工作按重試（`stuck`），連不上網路時明確失敗、恢復後再試（`offline`），換檔途中結束 app（`interrupt`）、重開後各種失敗原件都還在、內容壞掉的不會當掉（`resume`）；每一段錄音檔都不變。第一次跑要下載模型約 36 MB，之後用 check 的快取 |
+| 30 | F30 說話者辨識的模型 | `scripts/fork/f30-diarizer-models-check.py --control`（§F30.5）：離線用 swiftc 編 `ForkSingleFlight.swift`、`ForkModelBundle.swift`（只做一次、取消、失敗再試、缺檔和內容的判斷、換檔途中被中斷或失敗時原件還在；`disabled` 和舊的換檔做法做失效對照），核對雜湊表；再用本機的假 Hugging Face 伺服器開六次 DEBUG 版：下載停在一半時轉錄、取消、重試（`race`），缺檔加上失敗的工作按重試（`stuck`），連不上網路時明確失敗、恢復後再試（`offline`），換檔途中結束 app（`interrupt`）、重開後各種失敗原件都還在、內容壞掉的不會當掉（`resume`），磁碟不能換模型時畫面寫出位置、log 沒有路徑（`noswap`）；每一段錄音檔都不變。第一次跑要下載模型約 36 MB，之後用 check 的快取 |
+| 31 | F31 搬 repo | `scripts/fork/f31-release-check-test.py`：`check-release.sh` 和 `export-signing-cert.sh` 的負對照（§F31.8 AC-4；用假的小 app 和這台電腦的簽章憑證，憑證的私鑰不匯出）；`scripts/fork/f31-update-url-check.py`：`ForkUpdateURL` 的純函式照 §F31.3 的表測，再開五次 DEBUG 版（AC-1 的 a、b、c，和不呼叫時的 a、b 做失效對照）。只寫測試 bundle id 的設定；正式網域的 `updateURL` 前後要相同 |
 | S | 截圖 | 繁中、英文各開一次 DEBUG 版：示範會議的紀錄、逐字稿分頁（`windowshot`）、設定「錄音」頁（`preview settings recording` 加 `mawindowshot`），加上 #8、#10 的圖，放在輸出資料夾的 `shots/`；狀態一律「需人工」（看條數、色條、「加到提醒事項」、靜音開關、提示列；還沒有基準圖，不做像素比對） |
 | 11 | DF5 | Q：`scripts/fork/tsan-lockedvalue/run.sh`：取出 `Fork/DF5/LockedValue.swift`，用 `-sanitize=thread -O -wmo` 編成小程式（泛型要特化，TSan 才看得到 `LockedValue` 裡的讀寫），15 段 × 2,000 輪、每段有起跑屏障、`TSAN_OPTIONS=history_size=7`。三種各跑 3 次：`locked`（照 AudioSources 用 `@ForkLocked`，裡面是 `LockedValue`）任何一次有競態報告就 FAIL；`plain`（普通屬性）和 `nolock`（同一份 `LockedValue` 把 `lock.withLock` 拿掉）任何一次沒報告就 FAIL（對照無效）（DF5FLAKY，2026-12-10） |
 | 12 | 設定殘留 | Q：開始、結束各 `defaults export com.weiwei.shiyin`（正式 app 的網域），要逐位元組相同；不同時列出哪幾個鍵、FAIL，**保留現值、不改寫也不刪**（分不出是檢查還是使用者同時改的，例如使用者自己移動了主視窗）。DEBUG 版用測試專用的 bundle id（見安全規則），本來就不寫正式網域，所以這一項不靠任何還原。有選 DEBUG 版的項目（5～10、S）時另外核對 `shiyin://` 和 `.shiyin`（`com.weiwei.shiyin.meeting`）的預設處理程式在檢查前後相同：這時處理程式的快照是**必要的**，開始時沒拿到、結束時讀不到都算 FAIL，不會因為缺檔就跳過 |
@@ -212,7 +213,7 @@ exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒�
 - 結束 DEBUG 版：TERM 10 秒、再 KILL，之後那個 pid 還是這次的 app 就算失敗（C FAIL）；收尾時再用 `debug_apps` 確認沒有留下這次測試版的程序。
 - 開始前：`audio/recording/` 存在卻列不出來（權限）、`ps` 列不出程序，都 exit 2（判斷不了使用者是不是在錄音、有沒有別的 DEBUG 版）。
 - 其他前置步驟：`git archive <基準 tag> | tar` 任何一邊失敗都算基準建不出來（#3 FAIL；pipeline 結束後立刻把 `PIPESTATUS` 整個存下來再判斷，`extract_tag`）；`l10n.py check` 前備份翻譯表、讀 `git status` 失敗就 L FAIL；`seedfixtures` 失敗就那一項 FAIL；`check-debug.py` 的 `restoreedit` 後編輯紀錄沒清掉也算不符。
-- 每個外部指令、helper、前置步驟失敗會走到哪裡，列在 IMPL／FIX 的報告（FIX-3a3 的自查表）；新增步驟時照同樣原則：必要的失敗 → 依賴的項目 FAIL；只有明確定義成可選、摘要標 SKIP 的才可以跳過（目前只有 `4u`）。
+- 每個外部指令、helper、前置步驟失敗會走到哪裡，列在 IMPL／FIX 的報告（FIX-3a3 的自查表）；新增步驟時照同樣原則：必要的失敗 → 依賴的項目 FAIL；只有明確定義成可選、摘要標 SKIP 的才可以跳過（目前沒有）。
 
 **check.sh 自己的測試**（`python3 scripts/fork/check-test.py`，也是 quick 的 T）：check.sh 的判斷寫在 `scripts/fork/check-lib.sh`（`check.sh` source 它），測試在暫存資料夾放假的 `defaults`、`lsof`、`ps`、`plutil` 指令（PATH 最前面），只呼叫 lib 的函式，不讀寫真的設定、不碰任何資料庫。負對照都要失敗或 exit 2：
 
@@ -290,7 +291,7 @@ exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒�
 |---|---|---|
 | 開始前 | 沒有 `~/Library/Application Support/Shiyin`、沒有 DEBUG 版 | 照常開始（沒有錄音資料夾就不算在錄音） |
 | 12、開始時的快照 | 沒有 `com.weiwei.shiyin` 網域 | macOS 27.2.1 上 `defaults export` 不存在的網域會寫出空的 plist、exit 0，快照就是空的 plist；前後相同 → PASS。export 失敗時才看「網域不存在」的訊息（§F0.4 的嚴格比對） |
-| 4、4u | 有 `gh`，但沒有給 token | `gh variable get` 失敗 → 4u SKIP，4 照樣 PASS（4u 是唯一可選的子項） |
+| 4 | 只看 repo 裡的檔，不用 `gh`、不連網路 | PASS |
 | 3、T、I1、I2、11 | 只用 python3、git、`xcrun swiftc`、`codesign` | PASS |
 | L | `swift build --target Shiyin` 冷編譯，要下載依賴（要網路） | PASS（約 3 分鐘） |
 | C | 沒有開 DEBUG 版 | PASS |
@@ -334,7 +335,7 @@ exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒�
 
 - run 是綠的。
 - 摘要表格裡：
-  - 3、T、I1、I2、L、4、11、12、C 都是 PASS，4u 是 SKIP；
+  - 3、T、I1、I2、L、4、11、12、C 都是 PASS；
   - 12 的說明是「前後逐位元組相同」。
 - 「環境」那一步印出的 `defaults read` 訊息記下來，是不是支援的兩種之一。現在用不到，export 失敗時才用得到。
 - artifact 有 `summary.md`、`logs/`。
@@ -2950,7 +2951,7 @@ SIGSEGV 沒辦法用 `catch` 擋，所以要在交給 CoreML 之前核對內容�
 - **暫存刪不掉**：下載時在暫存裡放一個鎖住的檔。換檔照樣成功，而且系統的 log 有那一條。
 - **app 的身分**：中止 app 之前核對完整的執行檔路徑。用另一個資料夾裡同樣結尾的執行檔測：完整路徑不符就不算；只看結尾的舊判斷會認錯（對照）。
 - **雜湊表**：從 `ForkDiarizerModels.swift` 讀出來，跟核對過的測試模型逐檔比；少一個、錯一個都不符。更新 FluidAudio 換了模型版本卻忘記改表時，這裡和 app 內的幾段都會失敗。
-- **app 內**，五次啟動（帶 `-hasCompletedOnboarding`、`-hasSeenGuide`，引導不會自己先開始下載；錄音用系統的合成語音，兩個聲音輪流）：
+- **app 內**，六次啟動（帶 `-hasCompletedOnboarding`、`-hasSeenGuide`，引導不會自己先開始下載；錄音用系統的合成語音，兩個聲音輪流）：
   1. `race`：新的家目錄。先在連不上時按下載（失敗、app 還在），伺服器打開後像引導一樣開始下載，伺服器停住 `Embedding` 的 `model.mil`。這時錄一段、開始轉錄；取消，再按重試；放行，接著停住 `wespeaker_v2` 的 `model.mil`、再放行。app 還在、轉錄完成、每個檔只下載一次（下載器附帶的 3 個小檔不算）。
   2. `stuck`：把 `wespeaker_v2` 的 `model.mil` 刪掉，轉錄的工作改成「意外結束 2 次」的失敗狀態；另外把 `plda-parameters.json` 的內容弄壞（檔案在、讀不起來）。重開，連不上時按下載：失敗，壞的那個檔還在原處。連得上後按重試：轉錄完成，兩個檔都補回來（雜湊相同），伺服器只收到這兩個的要求，其他模型的 inode、修改時間都沒變。這一段先在模型旁邊放一個 `speaker-diarization-new/`（假裝是使用者的備份），到最後一段都要原封不動。
   3. `offline`：刪掉 `Embedding` 的 `model.mil`，伺服器關掉（連線被拒）。重新辨識說話者失敗、訊息說模型下載不了，app 還在，其他模型沒被動過。伺服器打開、停住 `Embedding` 的 `model.mil`，同一個 app 再試：等下載時取消，馬上離開；再排一次、放行，成功，那個檔只要過一次（取消沒有中斷下載）。
@@ -2962,6 +2963,7 @@ SIGSEGV 沒辦法用 `catch` 擋，所以要在交給 CoreML 之前核對內容�
      - 短句再確認的檔下載失敗：按一次「下載」只要一次。
      - 換版本換到一半：標記改成別的，`Embedding`、`wespeaker_v2` 的 `model.mil` 換成亂碼（交給 CoreML 會 SIGSEGV），`wespeaker_v2` 下載不了。`Embedding` 換好、`wespeaker_v2` 原樣、標記沒改、說下載失敗、app 還在。
      - 伺服器恢復：只補 `wespeaker_v2`，裝好、標記更新、沒有暫存、重新辨識說話者成功。
+  6. `noswap`（F31.9）：弄壞 `Embedding` 的 `coremldata.bin`，用 `-maDebugNoSwap YES` 啟動，`ForkModelBundle` 就當成磁碟不支援對調（真的 exFAT 由離線那一段測；app 去讀掛載的映像，macOS 可能跳出「取用卸除式磁碟」的詢問）。按下載、重新辨識說話者、重新轉錄各一次：前兩個失敗，訊息寫出 `Embedding.mlmodelc` 和資料夾的實際位置；轉錄照舊完成、不分說話者。這段時間 app 的 log（`com.weiwei.shiyin` 全部的類別）有換不成、辨識失敗的紀錄和模型的檔名，沒有任何一行寫出 `SHIYIN_HOME` 或模型資料夾的路徑。
   - 每一段前後錄音檔的 SHA-256 都一樣；第一次轉錄完成後 app 會壓成 m4a（上游的功能），那一次比長度。
 - **負對照**（會讓 DEBUG 版當掉，所以不放進 check.sh）：`--phase race --expect-crash` 對修正前的版本跑，要看到 app 不見、錄音檔還在。實作時由 Claude 跑一次，結果寫在 commit 訊息。`interrupt`、`resume` 也對 b138adab（FIX2-DIARPREP 之前）跑一次，要判成不符。`stuck` 對 3d188055（FIX3-DIARPREP 之前）跑一次，旁邊使用者的資料夾會被刪掉，要判成不符。
 - 受影響的既有項目：#5、#16、#17、#26、#27。
@@ -3087,18 +3089,21 @@ tag 觸發的 workflow 跑的是**那個 tag 當時**的 `release.yml`，現在�
 
 - 每次啟動都看，不記「做過了」：條件是完全相同，重複跑沒有副作用。
 - 清掉時記一行 log（`update feed: removed the old repository URL`），不寫別的值。
-- DEBUG 版的 bundle id 是正式的 `com.weiwei.shiyin` 時不做：正式版還是 5.5.4、新 repo 還沒有 Release 時，不能被測試版改到共用的設定。測試用測試 bundle id 的複本。「是不是 DEBUG」和 bundle id 也是純函式的輸入，才測得到這一條而不用真的開正式 bundle id 的測試版。
-- **C1 發布之前，不要啟動含 F31 的本機 release 版**：它的 bundle id 是正式的，會把共用設定改成還沒有 Release 的新 repo，正式的 5.5.4 檢查更新就變成 HTTP 404。NR1 合併後到場次 10 做完，也不要跑不加 `--debug` 的 `build-app.sh`、`make-dmg.sh`：使用者平常用的 5.5.4 就在建置資料夾裡，會被蓋掉，場次 10 就沒有 5.5.4 可以測。
+- DEBUG 版的 bundle id 是正式的 `com.weiwei.shiyin` 時不做：正式版還是 5.5.4、新 repo 還沒有 Release 時，不能被測試版改到共用的設定。測試用測試 bundle id 的複本。「是不是 DEBUG」和 bundle id 也是純函式的輸入，才測得到這一條而不用真的開正式 bundle id 的測試版。DEBUG 版加 `-maUpdateURLOff YES` 時不呼叫，只給 #31 的失效對照用。
+- **C1 發布之前，不要啟動含 F31 的本機 release 版**：它的 bundle id 是正式的，會把共用設定改成還沒有 Release 的新 repo，正式的 5.5.4 檢查更新就變成 HTTP 404。**開始 NR1 起**到場次 10 做完，也不要跑不加 `--debug` 的 `build-app.sh`、`make-dmg.sh`：使用者平常用的 5.5.4 就在建置資料夾裡，會被蓋掉，場次 10 就沒有 5.5.4 可以測。
 - 退回 5.5.4 也沒問題：設定是空的，5.5.4 用自己內建的舊網址。
 
 **4. `scripts/export-signing-cert.sh`**：現在中途失敗時，暫存的 `.p12`（私鑰）會留在暫存資料夾。使用者要用這支腳本，所以在 U3 之前修好：
 
-- 先看模式、檢查 `<owner/repo>` 有沒有給，再碰憑證。
+- 先看模式、檢查 `<owner/repo>` 有沒有給、格式對不對，再碰憑證。其他寫法一律印用法、停下來（現在打錯參數會變成不加參數的匯出，把密碼印出來）。
 - `umask 077`；`mktemp -d` 之後**馬上**設 `trap`，在 `security export` 之前。只在 `--to-github` 的區塊裡設的話，匯出那一步失敗時還是會留下。
 - `--to-github`：不管成功、失敗、按 Ctrl-C 都刪。
 - 不加參數（匯出給自己保存）：成功時照舊留著檔案、印出位置和密碼；失敗時刪掉。
 
 **5. F31.9**：`ForkDiarizerModels.swift` 的 `not replaced` 那一行 log，`CannotSwap` 帶著完整路徑、又用 `.public`。改成只寫錯誤的種類和模型的檔名（公開），其他錯誤的內文用 `.private`。畫面上的訊息不變。
+
+- 同一個錯誤還會往外丟到上游的 `TranscriptionPipeline`，那裡有 5 行 `diarization failed`、`speaker recheck failed` 把 `localizedDescription` 用 `.public` 寫出去；`cannotSwap` 的說明就是畫面上那一句，帶著完整路徑（實作 NR1 時發現）。只改 `ForkDiarizerModels` 那一行，AC-11 不會過。這 5 行改成公開 `logSummary`（上游既有的，只有錯誤的 domain 和代碼），原文用 `.private`；標 `MA-FORK(F31)`、登記換掉的行。
+- 其他模型（Nemotron、語言偵測）和錄音的 log 不是 F30 的，這次不動。
 
 ### F31.4 推哪些 ref
 
@@ -3218,7 +3223,7 @@ gh release edit v5.5.4 -R EdenQ/Shiyin --latest
 | AC-8 | 使用者場次 10 | 使用者，E1 |
 | AC-9 | 新 repo：只有 main 和 20 個 `v*` tag；除了 fork-check 和打包沒有別的 workflow run；Release 只有 5.5.5。舊 repo：推 `v5.5.5` 沒有產生 workflow run | Codex，D2 之後 |
 | AC-10 | 封存後不登入下載舊 repo 的兩個檔，跟封存前相同 | Claude，E3 |
-| AC-11 | F31.9：做出「磁碟不能換模型」的狀況（#30 已有），log 裡沒有資料夾路徑，畫面的訊息還有 | Claude，A1 |
+| AC-11 | F31.9：做出「磁碟不能換模型」的狀況（#30 的 `noswap`），按下載、重新辨識說話者、轉錄時 log 裡都沒有資料夾路徑，畫面的訊息還有 | Claude，A1 |
 | AC-12 | 版本提交上跑完整的 check.sh | Codex，A2 |
 | AC-13 | B2 推完：只有 main 和 19 個 tag，SHA 全部相同，沒有 workflow run、沒有 Release；U2 重開 Actions 之後再看一次，舊 tag 沒有補跑 | Codex，B2、B3 |
 | AC-14 | fork-check 是綠的，摘要沒有 `4u`；手動「打包」有 artifact、`check-release.sh` 通過、沒有建立 Release | Codex，B4、B5 |
@@ -3233,8 +3238,12 @@ app 名稱和資料都不變。每一步等統一入口說可以了再做，不�
 - **什麼時候**：開始實作之前（A0）。晚了，前面的提交還是舊信箱。
 - **怎麼做**：
   1. GitHub 網頁右上角頭像 → Settings → Emails，勾「Keep my email addresses private」，複製下面顯示的 `…@users.noreply.github.com`。
-  2. 在專案資料夾執行 `git config user.email "<剛才複製的>"`。只影響這個專案。
-- **會看到**：指令沒有輸出是正常的；`git config user.email` 會印出新的信箱。
+  2. 在終端機執行（只影響這個專案）：
+     ```bash
+     cd <專案資料夾>
+     git config user.email "<剛才複製的>"
+     ```
+- **會看到**：指令沒有輸出是正常的；在同一個資料夾執行 `git config user.email` 會印出新的信箱。
 - **做錯了**：再執行一次就會蓋掉。同一頁的「Block command line pushes that expose my email」**不要勾**：舊的提交還是舊信箱，之後的推送可能被 GitHub 擋下來。
 
 **U1 關掉兩個 repo 的 Actions**
