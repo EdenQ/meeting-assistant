@@ -38,7 +38,7 @@
 - 上游的檔被搬走、改名、換類型（例如換成連結）都算拿掉上游的檔：比對時不偵測改名（`git diff --no-renames`，改名會變成刪掉舊的、加新的），舊路徑一定會被檢查到。
 - 檢查的範圍：上游 tag（manifest 的 `upstream.base.tag`，固定在 v5.5.0，DF35）裡就有的 `Sources/**/*.swift`、`Package.swift`（程式）和 `scripts/` 底下的 `.sh`、`.swift`（腳本）。程式、腳本加的行數不設上限（2026-12-22 起，DF35；之前上限 100 行，見 DF10）：檢查的輸出照樣列出行數給審查參考。不檢查：文件、README、CLAUDE.md、翻譯表、Info.plist、圖示、`.github`（品牌由 `brand.py` 管，§F7.4；版本號照 DF6）。
 - manifest 要對得上：每個功能的 `forkFiles`、`upstreamFiles` 存在；`symbols` 找得到宣告；`markers`（`file`、`line`、`hook`＝那一行去掉接點註解）跟程式裡實際的接點一致，多的、少的都算錯，只有行號不同時提示用 `--write` 更新。
-- 跑法：`python3 scripts/fork/isolation-check.py`（exit 1 表示有問題，列出每一處）；新增、搬動接點後 `--write` 重寫 manifest 的 `markers`、`upstreamFiles`，再跑一次不加參數的。目前的檔數、行數看檢查的輸出（「上游程式 N 個檔、M 行」），這裡不寫固定的數字（會過期）。`python3 scripts/fork/isolation-check-test.py` 是檢查本身的回歸測試（未標記的修改、已 stage 和已 commit 的改名、刪檔、換類型、DEBUG 指令撞名（§F0.7）都要失敗；各情境用自己的暫存 repo，4 個同時跑，約 8 秒）。兩支都串在 `scripts/fork/check.sh`（§F0.4）。
+- 跑法：`python3 scripts/fork/isolation-check.py`（exit 1 表示有問題，列出每一處）；新增、搬動接點後 `--write` 重寫 manifest 的 `markers`、`upstreamFiles`，再跑一次不加參數的。目前的檔數、行數看檢查的輸出（「上游程式 N 個檔、M 行」），這裡不寫固定的數字（會過期）。`python3 scripts/fork/isolation-check-test.py` 是檢查本身的回歸測試（未標記的修改、已 stage 和已 commit 的改名、刪檔、換類型、DEBUG 指令撞名（§F0.7）都要失敗；各情境用自己的暫存 repo，8 個同時跑）。兩支都串在 `scripts/fork/check.sh`（§F0.4）。
 
 **拿掉上游的程式（F27 起，DF36，2026-12-22）**
 
@@ -67,7 +67,7 @@
   - 也不用「拿掉的行比接點多才要登記」這種折衷：純新增的接點旁邊誤刪同樣行數，還是會放行。
   - 檢查只保證「拿掉的每一行都有人登記過」。登記得對不對、該不該拿掉，仍然靠審查看 manifest 的差異。
 - **登記要跟實際完全一致**：`lines` 列的每一行都要真的被拿掉（之後又加回來就失敗，要一起改登記）；`first` 要跟基準的內容相同；不同功能的範圍不能重疊；整個檔已經在 `files` 裡時不能再列它的 `lines`。同一處的行可以分給不同功能，例如 F27 登記 146-149、後面的功能登記緊接在上面的 140-145。後面的功能把整個檔刪掉時，前面功能在那個檔的 `lines` 一起移除，`files` 記在後面的功能。
-- **零殘留**：`absent` 的每個字樣，在下列範圍都要是 0 筆：`Sources/`、`Package.swift`、`Resources/`、`fork/`、`scripts/`（不含 `scripts/windows/`）、`.github/workflows/`（不含 `release-windows.yml`、`windows.yml`、`windows-gpu-pack.yml`）、`README.md`、`.github/README.md`。比對分大小寫；git 追蹤的和還沒 add 的檔都看。只看文字檔：有 NUL 的當成二進位檔略過，但程式、腳本、設定、說明這類副檔名（`.swift`、`.sh`、`.py`、`.json`、`.xcstrings`、`.plist`、`.yml`、`.md`、`.txt`）一律要看，塞一個 NUL 躲不掉。真的要留的寫進 `absentAllow`（`{"file", "text", "why"}`），用不到的例外也算錯。
+- **零殘留**：`absent` 的每個字樣，在下列範圍都要是 0 筆：`Sources/`、`Package.swift`、`Resources/`、`fork/`、`scripts/`（不含 `scripts/windows/`）、`.github/workflows/`（不含 `release-windows.yml`、`windows.yml`、`windows-gpu-pack.yml`）、`README.md`、`.github/README.md`。比對分大小寫；git 追蹤的和還沒 add 的檔都看。只看文字檔：有 NUL 的當成二進位檔略過，但程式、腳本、設定、說明這類副檔名（`.swift`、`.sh`、`.py`、`.json`、`.xcstrings`、`.plist`、`.yml`、`.md`、`.txt`，F28 起加 `.html`、`.sql`、`.c`、`.h`、`.m`、`.mm`、`.strings`、`.tsv`；不分大小寫）一律要看，塞一個 NUL 躲不掉。真的要留的寫進 `absentAllow`（`{"file", "text", "why"}`），用不到的例外也算錯。
 - **怎麼登記**：
   - `--write` **永遠不動 `removed`**：平常更新接點時，不小心刪掉的上游程式不會被順手登記掉。
   - 另外加 `--register-removal <F#> <檔>[:<起>-<迄>] …`：只處理列出來的檔，把還沒登記的行寫進那個功能，並印出每一段的行號和內容給審查看。沒列檔、列資料夾、列萬用字元、F# 不在 manifest、指定的範圍裡有沒被拿掉的行，都拒絕（exit 2），manifest 不變。沒有「全部登記」的選項。整個刪掉的上游檔也用同一個指令，寫進 `files`（不能帶範圍；範圍外的檔一樣可以）。
@@ -83,14 +83,14 @@
   - 行號一律以 `--register-removal` 印的為準，不要手算。以後 git 又把某一段移了一行的話，會因為登記不符而失敗，重新登記那一段。
 - **內容不同，就一定要看得出是哪幾行（REV-STATS P2-1，2026-12-23）**：以前檔案有改、但 git 沒列出行（被 `.gitattributes` 標成 `binary`／`-diff`、內容有 NUL、有 textconv）時，會當成「加 0、減 0」通過，沒登記的刪除就漏掉了。檢查範圍裡的檔只有 `.swift`、`.sh`，都當成文字比對。規則：
   - 有沒有改，由檢查自己拿硬碟上的內容跟基準的 blob 比，不只問 git。git 可能看不到改動：`assume-unchanged`、`skip-worktree`、clean filter、換行轉換（`core.autocrlf`）。
-  - 每個檔都驗算：基準的內容照列出來的行拿掉、加上，要跟硬碟上的內容完全相同。不同就失敗，說明 git 沒有列出這個檔的改動。這時 `--write`、`--register-removal` 都不寫 manifest（分別 exit 1、2）。
+  - 每個檔都驗算：基準的內容照列出來的行拿掉、加上，要跟硬碟上的**位元組**完全相同，檔尾有沒有換行、不是 UTF-8 的位元組都算（F28 起；以前先轉成文字、去掉檔尾換行才比，git 又看不到時會當成「只改了檔案權限」）。不同就失敗，說明 git 沒有列出這個檔的改動。這時 `--write`、`--register-removal` 都不寫 manifest（分別 exit 1、2）。
   - 讀 git 的輸出、讀檔都不轉換換行。加的行裡有 CR 就失敗：Swift 把 CR 當成換行，接點註解後面可以藏一行沒標記的程式。
   - 只改了檔案權限（內容相同）：通過，表裡註明「只改了檔案權限」。
   - 改名、換類型：照上面的規則，跟行級的比對無關。檔還在硬碟上、但已經從 git 移除（`git rm --cached`、只改大小寫的改名）也算不見了。
   - 真正的二進位檔（圖示等）不在檢查範圍，換掉不會被擋。
   - 搬家的偵測（`--find-renames=50%`）不用改：實測標成 `-diff` 的檔搬走又大改，git 算出來的相似度一樣。
 - **既有的 52 處補了登記**：基準到 main `3fbcaaa2`，上游檔有 52 處、145 行被 fork 拿掉或換掉，都是已經審過、有接點的改法。登記到旁邊接點的功能底下，程式不改：F16 11 處、F7 11、F2 9、F17 9、F4 4、F11、F12、F15、F21、F22、F23 各 1；`AudioSources.swift` 有 2 處同時標了 DF5 和 F24，登記在 F24。其中 8 處是多行換成一行（最大的是 `NotesTabs.swift` 的 55 行）。
-- **大改的檔可以由 fork 接管（`ownedFiles`，第一次需要時才實作）**：整頁重寫的上游檔，逐行登記和標記的份量比改動本身還多，審查也看不出重點。這種檔改成登記「由 fork 接管」：
+- **大改的檔可以由 fork 接管（`ownedFiles`，F28 起）**：整頁重寫的上游檔，逐行登記和標記的份量比改動本身還多，審查也看不出重點。這種檔改成登記「由 fork 接管」：
 
   ```json
   "ownedFiles": [{"file": "Sources/Shiyin/Views/ShareSheet.swift", "why": "拿掉伺服器分享後只剩本機的寄出，版面重寫"}]
@@ -99,7 +99,7 @@
   - **條件，全部成立才行，由檢查自己核對**：
     1. 檔在檢查範圍內、在基準裡、還在原來的路徑、還是一般檔。搬走或刪掉不適用。
     2. 基準的行被拿掉或換掉 **30% 以上，而且至少 40 行**，用現在的檔算。加的行不算：要加新程式就放 `Fork/`。達不到就失敗，改回逐行登記。目前被 fork 改最多的 Swift 檔是 `NotesTabs.swift`，7.1%，離門檻很遠。
-    3. `why` 有寫，而且這個檔列在**那個功能的設計章節（`## F#.`）裡的接管清單**：固定標題「由 fork 接管的上游檔」底下，一個檔一行完整路徑加理由。檢查只讀那一段。很多上游檔的路徑本來就會在別的地方提到，只搜尋整份 `design.md` 分不出「提過」和「核准接管」。
+    3. `why` 有寫，而且這個檔列在**那個功能的設計章節（`## F#.`）裡的接管清單**：固定標題「由 fork 接管的上游檔」底下，一個檔一行，寫成「- `完整路徑`：理由」。檢查只讀那一段，``` 裡的例子不算；反過來，清單有列、manifest 還沒登記不算錯（規格先寫）。很多上游檔的路徑本來就會在別的地方提到，只搜尋整份 `design.md` 分不出「提過」和「核准接管」。
     4. 一個檔只能由一個功能接管。
     5. 不在「不能接管」的清單裡：有專門的檢查靠它的接點、原始碼或函式位置，包括 `DebugControl.swift`、`GoldenDump.swift`、`Voiceprints.swift`、`GlobalHotKey.swift`、`AppDatabase.swift`、`AudioSources.swift`、`Recorder.swift`、`Subprocess.swift`、`SpeakerRecheck.swift`、`ShiyinApp.swift`、`ReleaseNotes.swift`、`Updater.swift`、`AppModel.swift`（#31 讀這兩個檔的原始碼），和三支腳本 `build-app.sh`、`make-dmg.sh`、`export-signing-cert.sh`（#4、#31 用到）。以後有新的檢查指定某個上游檔時，一起加進清單（`isolation-check.py` 的 `NOT_OWNABLE`）。
   - **接管只免兩件事**：加的行不用標 `MA-FORK`、拿掉的行不用登記在 `lines`（那個檔原本的 `lines` 一起移除）。
@@ -108,7 +108,7 @@
     - 零殘留、`--register-removal` 以外的 manifest 檢查、DEBUG 指令撞名、快捷鍵 ID、F16 聲紋寫入（`check_voice_writes`）都照樣掃接管的檔。實作時 `ownedFiles` 只能在比對上游差異的 `analyze` 裡用，其他檢查不讀它。
     - 檔裡原本的 `MA-FORK` 標記留著，manifest 的 `markers` 照樣核對：別的功能的接點被刪掉時還是看得出來。
   - **不能拿來躲登記**：要接管哪些檔、為什麼、估計改幾成，在那個功能的**規格**就要列出來給人審，不能實作到一半為了讓檢查通過才加。登記另外一個 commit。檢查每次都把接管的檔列在輸出裡：基準幾行、拿掉幾行、加幾行、理由。
-  - **什麼時候做**：F27 用不到，這次不實作。`isolation-check.py` 遇到 `ownedFiles` 先當成錯誤（不認得的欄位），避免寫了以為有用。F28 的規格列出真的需要的檔後，才在 F28 的第一個 commit 實作。
+  - **條件有一個不成立，就照一般的檔檢查**：除了報那個條件，沒標記、沒登記的行也會逐行列出來。只報條件不夠：先修好訊息、漏了行級檢查時會放行。加的行裡有 CR、看不出行的改動也照查。
 - **回歸測試**（`isolation-check-test.py` 新增；括號是預期的 exit）：
   - 檔案：登記了而且真的刪了（0）；刪了沒登記（1，既有的 `delete`）；登記了但檔還在（1）；登記的檔不在基準裡（1）；登記資料夾或萬用字元（1）；兩個功能登記同一個檔（1）；登記了但其實是搬進 `Fork/`（1）。
   - 行：
@@ -120,10 +120,17 @@
   - 指令：刪了上游的行再跑 `--write`，之後檢查仍然是 1；`--register-removal` 指定檔之後是 0；旁邊是別的功能的接點、沒寫範圍時不登記，檢查仍然是 1；沒列檔、列資料夾、範圍裡有沒被拿掉的行是 2，而且 manifest 不變。
   - 看不出行的改動（REV-STATS P2-1；拿 `ISOLATION_CHECK` 指到舊版當負對照）：
     - 同一筆沒登記的刪除，檔被標成 `-diff`、`binary`、自訂 diff driver（`binary=true`、textconv）、內容有 NUL：都是 1，而且要指出是哪幾行；登記了是 0。
-    - git 看不到的改動（`assume-unchanged`、clean filter、`core.autocrlf` 蓋掉的 CRLF）：1；這時 `--write` 不改 manifest。
+    - git 看不到的改動（`assume-unchanged`、clean filter、`core.autocrlf` 蓋掉的 CRLF；只少檔尾的換行、只差一個不是 UTF-8 的位元組）：1；這時 `--write` 不改 manifest。
     - 接點註解後面藏 CR（1）；`.sh` 裡有 NUL 又有不能出現的字樣（1）；圖片裡有（0）。
     - 只改權限（0）、改權限又刪行（1）、換掉圖示（0）、從 git 移除但檔還在（1）；使用者的 git 設定、`GIT_DIFF_OPTS` 不影響結果（0）。
-  - 接管：manifest 有 `ownedFiles` 是 1（還沒實作）。實作時再補：達到門檻（0）、沒達到（1）、不能接管的檔（1）、設計文件沒寫（1）、接管的檔裡有零殘留的字樣（1）、有聲紋寫入（1）、少了別的功能的接點（1）。
+  - 接管（`owned*`，每一例都核對失敗的原因）：
+    - 門檻：剛好 30%、剛好 40 行（0）；差一行、沒改、只改權限、只加不拿掉（1）。
+    - 不能接管的檔、不在基準或檢查範圍、萬用字元、刪掉、搬走、換成連結（1）。
+    - `why` 沒寫或空的、多了欄位、不是陣列、兩個功能都接管、同一個檔寫兩次、還留著 `lines`（1）。
+    - 設計文件：沒寫、沒有這個檔、寫在別的功能（F2 和 F22 要分得開）、標題不同、沒有理由、寫在 ``` 裡（1）。
+    - 其他照掃：零殘留的字樣、聲紋寫入、少了別的功能的接點、沒登記的接點、CR、git 看不到的改動、同時改到沒接管的檔（1）；別的功能的接點還在（0）。
+    - 指令：`--write` 不新增、不改 `ownedFiles`，`upstreamFiles` 留著接管的檔（0）；`--register-removal` 指定接管的檔是 2，manifest 不變。
+    - 不能接管的清單每個都是真的有的檔，寫錯字就失敗。
 
 ### F0.4 回歸檢查（`scripts/fork/check.sh`，PLAN-fork-5.0 §8.1、階段 3a）
 

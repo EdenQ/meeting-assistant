@@ -6,13 +6,14 @@
   - 拿掉或換掉上游的每一行都要登記在 manifest 的 features.F#.removed.lines（基準的行號），旁邊有接點也一樣；
     整個刪掉的上游檔登記在 removed.files。登記要跟實際完全一致，多的、少的都算錯（DF36）。
   - removed.absent 的字樣不能再出現（零殘留）。
+  - 大改的檔可以登記在 ownedFiles、由 fork 接管：只免「加的行要標記」「拿掉的行要登記」，條件見 read_owned（DF36、F28）。
   - 行數不設上限（2026-12-22 起，fork design DF35）：輸出照樣列出上游程式、腳本裡 fork 的行數給審查參考。
 manifest.json 列的 fork 檔要存在、符號要找得到宣告、markers 要跟程式裡實際的接點一致（多的、少的都算錯）。
 
 用法：
   python3 scripts/fork/isolation-check.py            # 檢查（exit 1 表示有問題）
   python3 scripts/fork/isolation-check.py --write    # 照程式裡實際的接點重寫 manifest 的 markers、upstreamFiles（行號）
-                                                     # （不會動 removed：不小心刪掉的上游程式不會被順手登記）
+                                                     # （不會動 removed、ownedFiles：不小心刪掉的上游程式不會被順手登記）
   python3 scripts/fork/isolation-check.py --register-removal <F#> <檔>[:<起>-<迄>] …
                                                      # 把列出來的檔裡還沒登記的刪除寫進 F# 的 removed，並印出來給審查看；
                                                      # 參數不對 exit 2、manifest 不變；有要明寫範圍的 exit 1
@@ -92,48 +93,56 @@ class Unreadable(Exception):
     """內容跟基準不同，但看不出是哪幾行"""
 
 
+def split_lines(data):
+    """位元組 → 一行一行，換行留在行尾（最後一行可能沒有）"""
+    parts = data.split(b'\n')
+    return [p + b'\n' for p in parts[:-1]] + ([parts[-1]] if parts[-1] else [])
+
+
 def segments(base, path):
     """回傳一處一處的改動 [(刪掉的 [(基準的行號, 內容)], 加的 [(現在的行號, 內容)])]；中間隔了沒改的行就是另一處。
     -U1 不用 -U0：刪掉的區塊前後有相同的行時，-U0 會把範圍報偏一行（fork design §F0.3）。
     選項都寫明，不受本機 gitconfig、.gitattributes 影響；--text：標成 binary、-diff 或內容有 NUL 的也列出行"""
-    out = git('diff', '-U1', '--text', '--no-textconv', '--no-ext-diff', '--no-color', '--no-renames', '--indent-heuristic',
-              '--diff-algorithm=myers', base, '--', path)
-    result, cur, old, new, inside = [], None, 0, 0, False
-    for line in out.split('\n'):
-        m = re.match(r'^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@', line)
+    out = git_bytes('diff', '-U1', '--text', '--no-textconv', '--no-ext-diff', '--no-color', '--no-renames', '--indent-heuristic',
+                    '--diff-algorithm=myers', base, '--', path)
+    result, cur, last, old, new, inside = [], None, None, 0, 0, False   # 行先留原始的位元組（含換行），驗算過才轉成文字
+    for line in out.split(b'\n'):
+        m = re.match(rb'^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@', line)
         if m:
-            old, new, inside, cur = int(m.group(1)), int(m.group(3)), True, None
-        elif not inside or line.startswith('\\'):   # 檔頭；「\ No newline at end of file」
+            old, new, inside, cur, last = int(m.group(1)), int(m.group(3)), True, None, None
+        elif not inside:   # 檔頭
             continue
-        elif line[:1] in ('+', '-'):
+        elif line.startswith(b'\\'):   # 「\ No newline at end of file」：講的是上一行
+            if last:
+                last[-1] = (last[-1][0], last[-1][1][:-1])
+        elif line[:1] in (b'+', b'-'):
             if cur is None:
                 cur = ([], [])
                 result.append(cur)
-            if line[0] == '-':
-                cur[0].append((old, line[1:]))
+            if line[:1] == b'-':
+                last = cur[0]
+                last.append((old, line[1:] + b'\n'))
                 old += 1
             else:
-                cur[1].append((new, line[1:]))
+                last = cur[1]
+                last.append((new, line[1:] + b'\n'))
                 new += 1
         else:
-            cur = None
+            cur = last = None
             old += 1
             new += 1
     verify(base, path, result)
-    return result
+    return [tuple([(n, text_of(x[:-1] if x.endswith(b'\n') else x)) for n, x in side] for side in seg) for seg in result]
 
 
 def verify(base, path, segs):
-    """驗算：基準的內容照 segs 拿掉、加上，要跟硬碟上的內容相同；不同就丟 Unreadable"""
-    def lines(text):
-        out = text.split('\n')
-        return out[:-1] if out[-1] == '' else out
-    before, after = lines('\n'.join(base_lines(base, path))), lines(text_of(read_bytes(path)))
+    """驗算：基準的內容照 segs 拿掉、加上，要跟硬碟上的位元組完全相同（檔尾有沒有換行、不是 UTF-8 的位元組都算）；不同就丟 Unreadable"""
+    before = split_lines(git_bytes('cat-file', 'blob', base_blobs(base)[path]))
     minus = dict(x for m, _ in segs for x in m)
     plus = dict(x for _, p in segs for x in p)
-    kept = iter([t for n, t in enumerate(before, 1) if n not in minus])
-    built = [plus[n] if n in plus else next(kept, None) for n in range(1, len(before) - len(minus) + len(plus) + 1)]
-    if built != after or any(not n <= len(before) or before[n - 1] != t for n, t in minus.items()):
+    kept = iter([x for n, x in enumerate(before, 1) if n not in minus])
+    built = [plus[n] if n in plus else next(kept, b'') for n in range(1, len(before) - len(minus) + len(plus) + 1)]
+    if b''.join(built) != read_bytes(path) or any(not n <= len(before) or before[n - 1] != x for n, x in minus.items()):
         raise Unreadable(f'{path}：內容跟基準不同，但 git diff 列出來的行對不起來，看不出改了什麼'
                          '（可能是 assume-unchanged、skip-worktree、filter 屬性或換行轉換），不能當成沒改')
 
@@ -169,9 +178,83 @@ def hook_code(text):
     return code
 
 
-def analyze(base):
-    """回傳 (每個改過的上游檔, 問題, 接點, 不見了的上游檔, {檔: {基準的行號: 內容}}（拿掉、換掉的行）, 有沒有看不出行的檔)"""
-    up, changes = upstream_files(base), git_changes(base)
+# ---------- 由 fork 接管的上游檔（ownedFiles，fork design §F0.3、DF36） ----------
+OWN_PERCENT, OWN_LINES = 30, 40   # 基準的行拿掉、換掉這麼多才能接管（兩個都要）
+OWN_HEADING = '由 fork 接管的上游檔'
+# 不能接管：有專門的檢查靠它的接點、原始碼或函式位置。以後有新的檢查指定某個上游檔時，一起加進來
+NOT_OWNABLE = {
+    'Sources/Shiyin/App/ShiyinApp.swift', 'Sources/Shiyin/Capture/AudioSources.swift', 'Sources/Shiyin/Capture/Recorder.swift',
+    'Sources/Shiyin/Debug/DebugControl.swift', 'Sources/Shiyin/Debug/GoldenDump.swift', 'Sources/Shiyin/Services/GlobalHotKey.swift',
+    'Sources/Shiyin/Services/Subprocess.swift', 'Sources/Shiyin/Services/Updater.swift', 'Sources/Shiyin/Store/AppDatabase.swift',
+    'Sources/Shiyin/Store/AppModel.swift', 'Sources/Shiyin/Store/Voiceprints.swift', 'Sources/Shiyin/Transcribe/SpeakerRecheck.swift',
+    'Sources/Shiyin/Services/ReleaseNotes.swift', 'scripts/build-app.sh', 'scripts/export-signing-cert.sh', 'scripts/make-dmg.sh',
+}
+
+
+def owned_paths(f):
+    """manifest 一個功能登記接管的路徑（格式不對的略過，由 read_owned 報）"""
+    entries = f.get('ownedFiles')
+    return [e['file'] for e in entries if isinstance(e, dict) and isinstance(e.get('file'), str)] if isinstance(entries, list) else []
+
+
+def owned_in_design(fid):
+    """docs/fork/design.md 的「## F#.」那一章裡，標題剛好是 OWN_HEADING 的那一段列的檔：一行一個「- `完整路徑`：理由」。
+    別的章、別的段提到的都不算；``` 裡的也不算"""
+    try:
+        text = open(os.path.join(ROOT, 'docs', 'fork', 'design.md'), encoding='utf-8').read()
+    except FileNotFoundError:
+        return set()
+    out, chapter, listing, fence = set(), False, False, False
+    for line in text.split('\n'):
+        if line.lstrip().startswith('```'):
+            fence = not fence
+        elif fence:
+            continue
+        elif m := re.match(r'(#{1,6}) +(.*?)\s*$', line):
+            if len(m.group(1)) <= 2:
+                chapter = m.group(1) == '##' and m.group(2).startswith(fid + '.')
+            listing = chapter and m.group(2) == OWN_HEADING
+        elif listing and (m := re.match(r'- `([^`]+)`：\s*\S', line)):
+            out.add(m.group(1))
+    return out
+
+
+def read_owned(manifest, base):
+    """回傳 ({檔: (F#, 理由)}, 問題)。條件有一個不成立就不算接管（照一般的檔逐行檢查）；
+    檔還在不在、拿掉的比例由 analyze 用現在的內容核對"""
+    up, owned, problems, first = upstream_files(base), {}, [], {}
+    for fid, f in manifest['features'].items():
+        if 'ownedFiles' not in f:
+            continue
+        where, design = f'manifest {fid}.ownedFiles', owned_in_design(fid)
+        if not isinstance(f['ownedFiles'], list):
+            problems.append(f'{where}：要是陣列')
+            continue
+        for e in f['ownedFiles']:
+            if not isinstance(e, dict) or set(e) != {'file', 'why'} or not all(isinstance(v, str) and v.strip() for v in e.values()):
+                problems.append(f'{where}：每一筆要有 file、why，都不能是空的：{e}')
+                continue
+            path, bad = e['file'], []
+            if path not in up or not in_scope(path):
+                bad.append(f'{where}：{path} 不是檢查範圍裡的上游檔（一個檔一筆完整路徑，不收資料夾、萬用字元）')
+            if path in NOT_OWNABLE:
+                bad.append(f'{where}：{path} 不能接管：有別的檢查靠它的接點或原始碼（isolation-check.py 的 NOT_OWNABLE）')
+            if path not in design:
+                bad.append(f'{where}：{path} 沒有列在 docs/fork/design.md「## {fid}.」那一章的「{OWN_HEADING}」底下（一行「- `完整路徑`：理由」）')
+            if path in first:
+                bad.append(f'{where}：{path} 重複登記（{first[path]} 已經接管）')
+                owned.pop(path, None)
+            first.setdefault(path, fid)
+            problems += bad
+            if not bad:
+                owned[path] = (fid, e['why'])
+    return owned, problems
+
+
+def analyze(base, owned=None):
+    """owned：read_owned 的結果，只有這裡用它免掉標記和登記；其他檢查（零殘留、DEBUG 指令、聲紋寫入、接點核對）照掃。
+    回傳 (每個改過的上游檔, 問題, 接點, 不見了的上游檔, {檔: {基準的行號: 內容}}（拿掉、換掉的行）, 有沒有看不出行的檔)"""
+    up, changes, owned = upstream_files(base), git_changes(base), owned or {}
     report, problems, markers, removed, unreadable = [], [], [], {}, False
     # 不靠 diff 的偵測：基準裡在檢查範圍的上游檔，每個都要還在、還是一般檔（不見了的由 check_removed 核對登記）
     gone, changed_type = set(), set()
@@ -184,16 +267,27 @@ def analyze(base):
             changed_type.add(path)
         elif not os.path.exists(full) or changes.get(path) == 'D':   # 檔還在、git 裡沒有了：git rm --cached、只改大小寫的改名
             gone.add(path)
+    for path in sorted(set(owned) & (gone | changed_type)):
+        problems.append(f'manifest {owned[path][0]}.ownedFiles：{path} 不在原來的路徑、或不是一般檔了，不能接管（刪掉的登記在 removed.files）')
     for path in sorted(up):
-        if not in_scope(path) or path in gone or path in changed_type or (path not in changes and same_content(base, path)):
+        if not in_scope(path) or path in gone or path in changed_type or (path not in changes and path not in owned and same_content(base, path)):
             continue
-        added, features, minus_all = 0, {}, {}
+        added, features, minus_all, note = 0, {}, {}, ''
         try:
             segs = segments(base, path)
         except Unreadable as e:
             problems.append(str(e))
             unreadable = True
             continue
+        exempt = False   # 達到門檻才免標記、免登記；沒達到就照一般的檔，下面會逐行列出來
+        if path in owned:
+            total, cut = len(split_lines(git_bytes('cat-file', 'blob', base_blobs(base)[path]))), sum(len(minus) for minus, _ in segs)
+            exempt = cut >= OWN_LINES and cut * 100 >= total * OWN_PERCENT
+            ratio = f'基準 {total} 行，拿掉、換掉 {cut} 行（{cut * 100 / max(total, 1):.1f}%）'
+            if exempt:
+                note = f'由 {owned[path][0]} 接管：{ratio}，加 {sum(len(plus) for _, plus in segs)} 行。{owned[path][1]}'
+            else:
+                problems.append(f'manifest {owned[path][0]}.ownedFiles：{path} 沒達到接管的門檻（{OWN_PERCENT}% 以上而且至少 {OWN_LINES} 行）：{ratio}，改回逐行登記')
         for minus, plus in segs:
             added += len(plus)
             minus_all.update(minus)
@@ -201,20 +295,22 @@ def analyze(base):
                 if '\r' in text:
                     problems.append(f'{path}:{n}：加的這一行有 CR（Swift 會當成換行，後面的程式不在接點那一行）：{text.strip()[:100]!r}')
                 m = MARKER.search(text)
+                if not m and exempt:
+                    continue
                 if not m:
                     problems.append(f'{path}:{n}：加的這一行沒有 MA-FORK 標記：{text.strip()[:100]}')
                     continue
                 features[m.group(1)] = features.get(m.group(1), 0) + 1
                 markers.append({'feature': m.group(1), 'file': path, 'line': n, 'hook': hook_code(text)})
-        if minus_all:
+        if minus_all and not exempt:
             removed[path] = minus_all
         report.append({'file': path, 'kind': 'code' if CODE.match(path) else 'script', 'added': added,
-                       'deleted': len(minus_all), 'features': features, 'note': '' if segs else '只改了檔案權限（內容相同）'})
+                       'deleted': len(minus_all), 'features': features, 'owned': note, 'note': '' if segs else '只改了檔案權限（內容相同）'})
     return report, problems, markers, gone, removed, unreadable
 
 
 # 零殘留一定要看的副檔名：裡面有 NUL 也不能當成二進位檔略過
-ALWAYS_TEXT = re.compile(r'\.(swift|sh|py|json|xcstrings|plist|ya?ml|md|txt)$')
+ALWAYS_TEXT = re.compile(r'\.(swift|sh|py|json|xcstrings|plist|ya?ml|md|txt|html|sql|c|h|mm?|strings|tsv)$', re.I)
 REMOVED_KEYS = {'files', 'lines', 'absent', 'absentAllow'}
 # 零殘留的範圍（fork design §F0.3）：Mac 的原始碼、資源、腳本、workflow、兩份 README
 ABSENT_SCOPE = re.compile(r'^(Sources/|Package\.swift$|Resources/|fork/|scripts/(?!windows/)|'
@@ -230,9 +326,8 @@ def check_removed(manifest, base, gone, removed):
     absent = []                   # (F#, 字樣)
     allow = {}                    # (檔, 字樣) → F#
     entries = []
+    taken = {p: fid for fid, f in manifest['features'].items() for p in owned_paths(f)}
     for fid, f in manifest['features'].items():
-        if 'ownedFiles' in f:
-            problems.append(f'manifest {fid}.ownedFiles：由 fork 接管還沒實作（fork design §F0.3，F28 第一次需要時才做），先逐行登記')
         r = f.get('removed')
         if r is None:
             continue
@@ -284,6 +379,9 @@ def check_removed(manifest, base, gone, removed):
             continue
         if path in files_by:
             problems.append(f'{where}：{path} 整個檔已經登記在 {files_by[path]} 的 removed.files，不能再列它的行')
+            continue
+        if path in taken:
+            problems.append(f'{where}：{path} 由 {taken[path]} 接管（ownedFiles），不能再列它的行，把這幾筆拿掉')
             continue
         if path not in cache:
             cache[path] = base_lines(base, path)
@@ -368,7 +466,7 @@ def register_removal(manifest, base, fid, targets):
     if not targets:
         reject('要列出檔案（<檔> 或 <檔>:<起>-<迄>），沒有「全部登記」')
     up = upstream_files(base)
-    listed, listed_files = {}, set()
+    listed, listed_files, taken = {}, set(), {p: other for other, f in feats.items() for p in owned_paths(f)}
     for other, f in feats.items():
         r = f.get('removed') or {}
         listed_files |= set(r.get('files', []))
@@ -381,6 +479,8 @@ def register_removal(manifest, base, fid, targets):
         path, want = (m.group(1), range(int(m.group(2)), int(m.group(3)) + 1)) if m else (target, None)
         if path not in up:
             reject(f'{path} 不是基準裡的檔（一個檔一個完整路徑，不收資料夾、萬用字元）')
+        if path in taken:
+            reject(f'{path} 由 {taken[path]} 接管（ownedFiles），不用登記；不接管了就先把那一筆拿掉')
         if path in listed_files or path in new_files:
             reject(f'{path} 已經登記在 removed.files')
         full = os.path.join(ROOT, path)
@@ -745,8 +845,8 @@ def check_manifest(manifest, markers):
 
 
 def set_upstream_files(f, marker_files):
-    """上游檔：有接點的檔、登記了拿掉幾行的檔（另外列的資源檔照留）"""
-    files = sorted(set(marker_files) | {e['file'] for e in (f.get('removed') or {}).get('lines', [])})
+    """上游檔：有接點的檔、登記了拿掉幾行的檔、接管的檔（另外列的資源檔照留）"""
+    files = sorted(set(marker_files) | set(owned_paths(f)) | {e['file'] for e in (f.get('removed') or {}).get('lines', [])})
     if files:
         others = [p for p in f.get('upstreamFiles', []) if not in_scope(p)]
         f['upstreamFiles'] = files + others
@@ -759,7 +859,7 @@ def save_manifest(manifest):
 
 
 def write_manifest(manifest, markers):
-    """只更新 markers、upstreamFiles；永遠不動 removed（fork design §F0.3）"""
+    """只更新 markers、upstreamFiles；永遠不動 removed、ownedFiles（fork design §F0.3）"""
     for fid, f in manifest['features'].items():
         mine = [m for m in markers if m['feature'] == fid]
         if mine or 'markers' in f:
@@ -910,7 +1010,9 @@ def main():
         if args.write:
             ap.error('--register-removal 不能跟 --write 一起用')
         register_removal(manifest, base, args.register_removal[0], args.register_removal[1:])
-    report, problems, markers, gone, removed, unreadable = analyze(base)
+    owned, oproblems = read_owned(manifest, base)
+    report, problems, markers, gone, removed, unreadable = analyze(base, owned)
+    problems = oproblems + problems
     if args.write and unreadable:   # 那個檔的接點讀不到，寫了會把它們從 manifest 拿掉
         print('沒有寫 manifest：\n' + '\n'.join('  - ' + p for p in problems))
         sys.exit(1)
@@ -935,6 +1037,9 @@ def main():
     script_total = sum(r['added'] for r in report if r['kind'] == 'script')
     print(f'上游程式裡 fork 的行數：{code_total}（不設上限）；上游腳本：{script_total}')
     print(f'接點：{len(markers)} 個；{SKIP_NOTE}')
+    for r in report:
+        if r['owned']:
+            print(f'接管 {r["file"]}：{r["owned"]}')
     print_removed(summary, not any('：還有「' in p for p in rproblems))
     for w in warnings:
         print('注意：' + w)
@@ -943,7 +1048,8 @@ def main():
         for p in problems:
             print('  - ' + p)
         sys.exit(1)
-    print('PASS：上游檔裡加的行都是 MA-FORK 接點、拿掉的行和檔都登記了，manifest 的檔、符號、接點都對得上')
+    print('PASS：上游檔裡加的行都是 MA-FORK 接點、拿掉的行和檔都登記了，manifest 的檔、符號、接點都對得上'
+          + ('（接管的檔不用逐行標記、登記）' if owned else ''))
 
 
 if __name__ == '__main__':
