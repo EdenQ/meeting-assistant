@@ -2965,7 +2965,7 @@ SIGSEGV 沒辦法用 `catch` 擋，所以要在交給 CoreML 之前核對內容�
      - 伺服器恢復：只補 `wespeaker_v2`，裝好、標記更新、沒有暫存、重新辨識說話者成功。
   6. `noswap`（F31.9）：弄壞 `Embedding` 的 `coremldata.bin`，用 `-maDebugNoSwap YES` 啟動，`ForkModelBundle` 就當成磁碟不支援對調（真的 exFAT 由離線那一段測；app 去讀掛載的映像，macOS 可能跳出「取用卸除式磁碟」的詢問）。按下載、重新辨識說話者、重新轉錄各一次：前兩個失敗，訊息寫出 `Embedding.mlmodelc` 和資料夾的實際位置；轉錄照舊完成、不分說話者。這段時間 app 的 log（`com.weiwei.shiyin` 全部的類別）有換不成、辨識失敗的紀錄和模型的檔名，沒有任何一行寫出 `SHIYIN_HOME` 或模型資料夾的路徑。
   - 每一段前後錄音檔的 SHA-256 都一樣；第一次轉錄完成後 app 會壓成 m4a（上游的功能），那一次比長度。
-- **負對照**（會讓 DEBUG 版當掉，所以不放進 check.sh）：`--phase race --expect-crash` 對修正前的版本跑，要看到 app 不見、錄音檔還在。實作時由 Claude 跑一次，結果寫在 commit 訊息。`interrupt`、`resume` 也對 b138adab（FIX2-DIARPREP 之前）跑一次，要判成不符。`stuck` 對 3d188055（FIX3-DIARPREP 之前）跑一次，旁邊使用者的資料夾會被刪掉，要判成不符。
+- **負對照**（會讓 DEBUG 版當掉，所以不放進 check.sh）：`--phase race --expect-crash` 對修正前的版本跑，要看到 app 不見、錄音檔還在。實作時由 Claude 跑一次，結果寫在 commit 訊息。`interrupt`、`resume` 也對 cd7b6cc8（FIX2-DIARPREP 之前）跑一次，要判成不符。`stuck` 對 c220e186（FIX3-DIARPREP 之前）跑一次，旁邊使用者的資料夾會被刪掉，要判成不符。
 - 受影響的既有項目：#5、#16、#17、#26、#27。
 
 ### F30.6 其他模型
@@ -2985,7 +2985,7 @@ SIGSEGV 沒辦法用 `catch` 擋，所以要在交給 CoreML 之前核對內容�
 
 ## F31. 搬到新的 repo，發過渡版 5.5.5（F31，DF38）
 
-requirements F31（2026-12-24 使用者決定）。現況是 2026-12-24 對 main `2ba74bfe`、兩個 repo 的唯讀查詢。下面「舊 repo」是 `EdenQ/Shiyin`，「新 repo」是 `EdenQ/meeting-assistant`。
+requirements F31（2026-12-24 使用者決定）。現況是 2026-12-24 對 main `3082cc2a`、兩個 repo 的唯讀查詢。下面「舊 repo」是 `EdenQ/Shiyin`，「新 repo」是 `EdenQ/meeting-assistant`。
 
 ### F31.1 現況
 
@@ -3078,7 +3078,7 @@ GitHub 的文件寫一次推超過 3 個 tag 不會產生事件，但不能只�
 - **檔名改成歷史 tag 沒有的**：手動執行要這個檔在預設分支才行（[官方文件](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)：To trigger the `workflow_dispatch` event, your workflow must be in the default branch；[workflow 語法](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax)：This trigger only receives events when the workflow file is on the default branch）。
   - 預設分支沒有 `release.yml`，舊 tag 裡的那一份就不能手動執行。
   - 用 `mac-release.yml` 選舊 tag，那個 tag 裡沒有這個檔，也跑不起來。文件沒有直接寫這個組合，所以 B3 之後還要看清單（§F31.7）。
-  - #4 核對 `.github/workflows/` 剛好是 `fork-check.yml`、`mac-release.yml`、`release-windows.yml`、`windows-gpu-pack.yml`、`windows.yml`，而且能寫 repo 的（`contents: write`）只有三個：`mac-release.yml`、`release-windows.yml`、`windows-gpu-pack.yml`。`release.yml`、`site.yml`、`upstream-watch.yml` 加回來就失敗。
+  - #4 核對 `.github/workflows/` 剛好是 `fork-check.yml`、`mac-release.yml`、`release-windows.yml`、`windows-gpu-pack.yml`、`windows.yml`，而且明示 `contents: write` 的只有三個：`mac-release.yml`、`release-windows.yml`、`windows-gpu-pack.yml`。`release.yml`、`site.yml`、`upstream-watch.yml` 加回來就失敗。主要靠檔名清單擋；權限只看檔案裡明寫的，看不到 repo 的預設權限，也不認得 YAML 的其他寫法（`{contents: write}`、加引號），不能當成有效權限的完整稽核。
 - **同一個 tag 一次只跑一個**：`concurrency` 用事件加 ref 分組，不取消正在跑的（`cancel-in-progress: false`）。兩次都推同一個 tag 時，第二次等第一次做完，會看到草稿已經在而停下來。事件也放進分組：手動執行排隊時，不會把推 tag 的那一次擠掉。
 - 更新網址：`https://github.com/${{ github.repository }}/releases/latest/download/shiyin-update.json`。使用者不用在新 repo 設變數，也不會因為漏設而發出不能更新的 app。
 - 建置之後、上傳 artifact 之前加一步 `scripts/fork/check-release.sh <資料夾> <owner/repo>`，tag 和手動執行都跑。任何一項不符就失敗，後面的建立草稿 Release 不會跑。資料夾就是要上傳的 `out/`；**打開 DMG 檢查裡面的 app**，不是檢查建置資料夾裡的那一份，C2 對下載回來的檔也用同一支：
@@ -3151,8 +3151,9 @@ GitHub 的文件寫一次推超過 3 個 tag 不會產生事件，但不能只�
   - 每個提交的作者名字和信箱（git 的正常內容，含上游作者和貢獻者）；
   - 2 個上游提交的訊息裡有一個測試登入用的信箱；
   - `scripts/fork/check-test.py` 的家目錄路徑是假名。
-- 上面這些在舊 repo 都已經公開。**不改寫歷史**：改了所有 SHA 都會變，接點的基準、19 個 tag、文件裡引用的提交全部對不上，也違反「保留原作者的提交紀錄」；舊 repo 封存後仍然公開，改寫也藏不住。
-- 之後的提交要不要換成 GitHub 的 noreply 信箱，由使用者決定（只影響之後的）。
+- 上面這些在舊 repo 都已經公開。**已經公開的歷史（`3fbcaaa2` 和更早的提交、19 個 tag）不改寫**：改了所有 SHA 都會變，接點的基準、19 個 tag、文件裡引用的提交全部對不上，也違反「保留原作者的提交紀錄」；舊 repo 封存後仍然公開，改寫也藏不住。
+- 之後的提交用 GitHub 的 noreply 信箱（U0，2026-12-24 起）。
+- **還沒推送的提交改寫過**（使用者 2026-12-28 同意）：B2 之前檢查 `3fbcaaa2` 之後的 29 個提交，拿掉 `design.md` 裡的本機專案路徑，作者和提交者的舊信箱換成 noreply。除了路徑那兩行，檔案內容不變；提交訊息和文件裡引用的 SHA 跟著改。
 
 ### F31.6 舊 repo 的 5.5.5 怎麼發
 
@@ -3187,9 +3188,9 @@ gh release edit v5.5.4 -R EdenQ/Shiyin --latest
 | A1 | 實作 §F31.3（NR1），審查、合併到本機 main | Claude → Codex | 照平常修 |
 | A2 | 5.5.5／build 41 的版本提交，跑完整 check.sh（AC-12）；Release 說明給使用者看 | Claude → Codex；Antigravity 審說明 → 使用者 | 照平常修 |
 | **B 新 repo** | | | |
-| B1 | 關新、舊兩個 repo 的 Actions（U1） | 使用者 | 不搬了就開回來 |
-| B2 | 推 main（A1 合併後、版本提交**之前**的那個提交，用 `<SHA>:refs/heads/main`，B4 才有東西可以推）和 19 個 tag，照 §F31.4 核對（要同意，**不能收回**：完整歷史公開在新 repo） | Codex | 新 repo 還沒有人用：推錯的 ref 由使用者同意後刪掉重推；公開過的內容要當成別人已經看過 |
-| B3 | 開新 repo 的 Actions、停用兩個 Windows 的 workflow（U2），設簽章憑證（U3）。做完由 Codex 看 workflow 清單（AC-17，只讀） | 使用者 → Codex | 可以重做，會蓋掉舊值。清單不對：不做 B5，見下面「workflow 清單」 |
+| B1 | 關新、舊兩個 repo 的 Actions（U1）。**完成（2026-12-28）** | 使用者 | 不搬了就開回來 |
+| B2 | 推 main（A1 合併後、版本提交**之前**的那個提交，用 `<SHA>:refs/heads/main`，B4 才有東西可以推）和 19 個 tag，照 §F31.4 核對（要同意，**不能收回**：完整歷史公開在新 repo）。**完成（2026-12-28）**：main 是 `7c339988` | Codex | 新 repo 還沒有人用：推錯的 ref 由使用者同意後刪掉重推；公開過的內容要當成別人已經看過 |
+| B3 | 開新 repo 的 Actions、停用兩個 Windows 的 workflow（U2，**完成，2026-12-28**），設簽章憑證（U3，還沒完成）。做完由 Codex 看 workflow 清單（AC-17，只讀） | 使用者 → Codex | 可以重做，會蓋掉舊值。清單不對：不做 B5，見下面「workflow 清單」 |
 | B4 | 推版本提交到新 repo 的 main；看 fork-check（要同意）；再看一次 workflow 清單（AC-17） | Codex | 等不到 runner：重跑。其他失敗：修好再推 |
 | B5 | 手動執行一次「打包」：`gh workflow run mac-release.yml -R EdenQ/meeting-assistant --ref main`（**一律 `--ref main`**，不選 tag），只產出 artifact、不發布；確認 `check-release.sh` 那一步通過（要同意） | Codex | 憑證不對：重做 U3。還沒有任何人受影響 |
 | B6 | 本機的 `origin` 改成新 repo（`git remote set-url`），不另外留舊 repo 的 remote | Codex | 改回來 |
@@ -3250,6 +3251,8 @@ gh api repos/EdenQ/meeting-assistant/actions/workflows --jq '.workflows[] | [.pa
 
   | 哪裡 | 改成 |
   |---|---|
+  | A2、AC-12、tasks NR2 | 版本提交是 5.5.6／build 42，重跑完整的 check.sh；Release 說明的標題、內容改成 5.5.6，再給使用者看 |
+  | C1、「C1～C4 的指令」、「公開之前重做」、「公開之後才發現問題」 | tag 用 `v5.5.6`：`gh release view`、`gh release download`、`release-draft.py record`、刪 tag、標成 latest 的指令都要改；C4 下載的檔名是 `Shiyin-5.5.6.dmg`。資料夾和記錄檔用新的，提交換成 5.5.6 的版本提交，C3 用新記錄印出來的草稿 ID。不要沿用 5.5.5 的 |
   | §F31.6 的指令、D1、D2 | 版本、檔名、tag 用 5.5.6；緊急退回還是 5.5.4 |
   | 「誰會收到更新」「封存之後」、E3 | 5.5.4 從舊 repo 更新到 5.5.6；舊 repo 的 latest 固定在 5.5.6 |
   | 「5.5.5 有問題時」 | 改成 5.5.6 有問題時，修正版是 5.5.7；新 repo 的 5.5.5、5.5.6 都不刪 |
@@ -3316,7 +3319,7 @@ gh api repos/EdenQ/meeting-assistant/actions/workflows --jq '.workflows[] | [.pa
 | AC-14 | fork-check 是綠的，摘要沒有 `4u`；手動「打包」有 artifact、`check-release.sh` 通過、沒有建立 Release（草稿也沒有） | Codex，B4、B5 |
 | AC-15 | 只發在新 repo 的 5.5.6：5.5.5 按「檢查更新」更新得到 | 使用者，NR6 |
 | AC-16 | `release-draft.py`（#T，假的 `gh`）：都對才寫記錄、才印公開的指令。各自失敗：沒有或有兩個同名的、已經公開、檔案多或少、雜湊不同、沒有雜湊、還沒傳完、tag 不見或移走、說明被改過、換了一個草稿、查不到；公開後不是 latest | Claude，A1 |
-| AC-17 | 舊入口關掉了。**A1**：#4 核對 workflow 的檔名和寫入權限，加回 `release.yml` 會失敗；19 個舊 tag 裡都沒有 `mac-release.yml`（#T）。**B3、B4 之後**：新 repo 的 workflow 清單符合 §F31.7，只讀 | Claude，A1；Codex，B3、B4 |
+| AC-17 | 舊入口關掉了。**A1**：#4 核對 workflow 的檔名，和明示 `contents: write` 的是哪三個，加回 `release.yml` 會失敗；19 個舊 tag 裡都沒有 `mac-release.yml`（#T）。**B3、B4 之後**：新 repo 的 workflow 清單符合 §F31.7，只讀 | Claude，A1；Codex，B3、B4 |
 
 ### F31.9 使用者要做的事
 
@@ -3357,7 +3360,8 @@ app 名稱和資料都不變。每一步等統一入口說可以了再做，不�
 - **怎麼做**：
   1. 新 repo 同一頁，選「Allow all actions and reusable workflows」→ Save。
   2. 上面的 Actions 分頁 → 左邊點「Windows 版發布」→ 右上「⋯」→「Disable workflow」。
-  3. 「Windows 顯示卡元件（Vulkan）」做一樣的事。會議助手只做 Mac，用不到這兩個；它們選錯 tag 時會建立 Release。
+  3. 「Windows 顯示卡元件（Vulkan）」做一樣的事。會議助手只做 Mac，用不到這兩個。手動執行「Windows 版發布」時選到 tag 會走到建立 Release 的那一步；「Windows 顯示卡元件」要勾 `publish` 才會上傳一個 prerelease，預設不勾。
+  - **做完了**：使用者 2026-12-28 確認停用這兩個。統一入口同一天用 API 核對：這兩個是 `disabled_manually`，其他三個是 `active`，沒有 `release.yml`；workflow run、Release 都是 0。
 - **會看到**：Settings 那一頁重新整理後還是選在那裡；Actions 分頁沒有任何執行紀錄，那兩個寫著 Disabled。左邊還沒列出來的話，等統一入口說 B4 推完了再做第 2、3 步。
 - **指令**：`gh api -X PUT repos/EdenQ/meeting-assistant/actions/permissions -F enabled=true -f allowed_actions=all`，一樣不會印東西；再查一次要是 `"enabled":true`。停用是 `gh workflow disable release-windows.yml -R EdenQ/meeting-assistant` 和 `gh workflow disable windows-gpu-pack.yml -R EdenQ/meeting-assistant`。
 - **做錯了**：Actions 分頁自己跑起「打包」的話，先不要管它，馬上告訴統一入口。不小心開到舊的，照 U1 再關掉。停用錯的話，同一個地方按「Enable workflow」。
@@ -3397,9 +3401,9 @@ app 名稱和資料都不變。每一步等統一入口說可以了再做，不�
 
 | | 問題 | 建議 |
 |---|---|---|
-| 1 | Windows 的三個 workflow 要不要在新 repo 停用 | 不用。平常不會觸發（§F31.1）。PR 改到 `shared/` 時「Windows 版測試」會跑，現在不用 PR 流程，遇不到 |
+| 1 | Windows 的三個 workflow 要不要在新 repo 停用 | **停用兩個**（使用者 2026-12-28 確認，已經停用）：`release-windows.yml` 和 `windows-gpu-pack.yml`（U2）。會議助手只做 Mac，用不到；選到它們手動執行時可能建立 Release（§F31.1），Windows 的檔又不改。`windows.yml`（測試）不用停用：不發布，平常也不會觸發。原本建議三個都不用停用，REV2-NEWREPO 查到舊 tag 的問題後改的 |
 | 2 | 舊的 19 個 Release 要不要搬到新 repo | 不搬。舊 repo 封存後還看得到；搬過去的舊版 app 內建的還是舊網址 |
-| 3 | 之後的提交要不要換成 GitHub 的 noreply 信箱 | 要，而且在實作 NR1 之前換（U0）。提交的信箱會一直公開；只改這個專案的 git 設定，舊的提交不動 |
+| 3 | 之後的提交要不要換成 GitHub 的 noreply 信箱 | 要，而且在實作 NR1 之前換（U0）。提交的信箱會一直公開；只改這個專案的 git 設定。已經公開的提交不動；`3fbcaaa2` 之後還沒推送的，使用者 2026-12-28 同意改寫成 noreply（§F31.5） |
 | 4 | 什麼時候封存 | 場次 10 通過就封存。封存可以解除，舊 repo 仍然供 5.5.4 更新 |
 | 5 | 同不同意代理在搬遷期間操作新 repo | 同意，範圍照 §F31.7「A0 要使用者同意的範圍」。沒有這個同意，B2 之後都不能做 |
 
