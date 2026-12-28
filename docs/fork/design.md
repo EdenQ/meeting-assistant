@@ -2856,6 +2856,263 @@ requirements F27（2026-12-22 實作）。上游的設計在 §30（R40）。檔
 1. **檢查的規則**：`isolation-check.py`、它的測試、既有 52 處的登記。`ownedFiles` 不在這次做（§F0.3）。app 的程式不動，I1 要 PASS。
 2. **移除統計**：§F27.2 全部、#29、manifest 的 `F27`，README 和 `docs/fork/` 裡「還沒實作」的字樣一起改。
 
+## F28. 移除企業伺服器（F28，DF39）
+
+requirements F28。上游的設計在 §36（R49～R53）、§99（R125）、§109（R136、R137）。行號是基準 v5.5.0 的；行數以 main `5100e1a7` 為準。**行號是盤點用的，登記時以 `--register-removal` 印出來的為準**。
+
+### F28.1 現況
+
+- `EnterpriseServer.shared` 是中心：登入、帳號、可以用哪些功能。轉錄（`ServerTranscriber`）、整理（`EnterpriseAPI`）、分享（`EnterpriseShares`）、公司詞彙表（`CompanyGlossary`）都問它。「拾音雲端」（`CloudService`）是同一套程式換一個網址，fork 從 5.5.1 起藏起來（F15.4）。
+- 沒登入時，這些程式幾乎都不動。例外：啟動時問一次有沒有登入（讀設定鍵，沒有就停）；環境檢查、整理工具的狀態、MCP 每次都先問它。
+- 沒有人登入時，會議頁的「分享」就是「用 email 寄出」。所以拿掉伺服器後，這個視窗對沒登入過的人只少一行說明。
+- 沒有只給它用的套件、權限、`Info.plist` 鍵：登入用系統的 `AuthenticationServices`，刪掉的檔才有 import。
+
+### F28.2 拿掉什麼
+
+**整個刪掉的上游檔**（`removed.files`，12 個；Swift 2,627 行、腳本 388 行）：
+
+| 檔 | 行 | 內容 |
+|---|---|---|
+| `Sources/Shiyin/Services/EnterpriseServer.swift` | 728 | 登入、token（鑰匙圈）、帳號、請求 |
+| `Sources/Shiyin/Services/EnterpriseShares.swift` | 548 | 分享的 API、`shiyin://share` |
+| `Sources/Shiyin/Services/EnterpriseJoin.swift` | 85 | `shiyin://join` |
+| `Sources/Shiyin/Services/CloudService.swift` | 95 | 拾音雲端的網址、方案 |
+| `Sources/Shiyin/Services/CompanyGlossary.swift` | 75 | 公司詞彙表的檔案、跟自己的詞合併 |
+| `Sources/Shiyin/Transcribe/ServerTranscriber.swift` | 354 | 上傳錄音、等結果 |
+| `Sources/Shiyin/Notes/Backends/EnterpriseAPI.swift` | 66 | 整理工具「公司」 |
+| `Sources/Shiyin/Views/EnterpriseServerSettings.swift` | 54 | 帳號頁的隱私說明 |
+| `Sources/Shiyin/Views/AccountViews.swift` | 436 | 帳號頁、帳號彈窗、引導的帳號 |
+| `Sources/Shiyin/Store/LinkImport.swift` | 73 | 從連結匯入 |
+| `Sources/Shiyin/Views/ImportLinkSheet.swift` | 113 | 從連結匯入的視窗 |
+| `scripts/dev/fake-cloud-server.py` | 388 | 測拾音雲端的假伺服器 |
+
+`AccountViews.swift` 裡有 F15 的 1 行接點（`ForkCloud.hidden`），一起拿掉。
+
+**由 fork 接管的上游檔**（2 個，拿掉約 865 行）見 §F28.4。
+
+**逐行登記的上游檔**（25 個，約 900 行）：
+
+| 檔 | 基準的行 | 內容 |
+|---|---|---|
+| `Transcribe/TranscriptionPipeline.swift` | 7-8、69、71-72、79-81、127-128、152-158、186、223-267 | 引擎 `server`、`current(local:)`、伺服器的回呼、`runServer`。`assignSpeakers` 本機也用，留著 |
+| `Services/JobRunner.swift` | 11-13、51-52、165、167-170、220、223、235-236、263-264、270-276、319、422-423、445-448、453-468、478-492 | 「改在這台電腦轉錄」、`remoteId`、伺服器的狀態、公司詞彙表。另外第 76 行換成接點（§F28.5） |
+| `Notes/LLMClient.swift` | 4-5、28、41、56、89、136-137、172、183、253、288 | `case enterprise`、`LLMError.quota` |
+| `Notes/Backends/OpenAICompatibleAPI.swift` | 17-26、59、62、75、100、124-125、128、132 | 只有 `EnterpriseAPI` 會給的參數（`requiresModel`、`name`、`plainServerErrors`、`session`） |
+| `Notes/Backends/APIRequest.swift` | 22-23、27、70-88 | `session` 參數、`serverError`。其他整理工具都用這個檔，留著 |
+| `Services/EnvironmentCheck.swift` | 24-32、37、40-41、44-45、47、50 | 伺服器那一列、「用伺服器轉錄時不用下載模型」 |
+| `Services/ProblemReport.swift` | 34-35、38-43 | 回報問題裡的伺服器資訊 |
+| `Services/SummarizerReadiness.swift` | 14-17、39-40、54-55、81-83 | 「公司還沒登入」「公司沒有模型」 |
+| `Services/Notifier.swift` | 147-174、223、233-234 | 分享給你、改在本機轉錄的通知 |
+| `Store/AppModel.swift` | 21-23、252-253、392-393、395-399、406-407、532、552-556、564-569、621-622、647、2613-2614、2621-2687 | 分享的狀態、啟動時更新帳號、公司詞彙表、帳號彈窗（含 F15 的接點）。`shareTarget`、`shareProgress`、`shareBusy`、`shareTask` email 也用，留著 |
+| `Store/AppDatabase.swift` | 1584-1590、1734-1762、1777 | `setJobPayload`（只有伺服器的工作用）、分享紀錄的讀寫、一句註解。migration 不動 |
+| `Views/MainWindow.swift` | 22、24-25、34-35、142-144、320-334、403-420 | 三個彈窗、側欄的「與我分享」、匯入的箭頭 |
+| `Views/MeetingDetailView.swift` | 91、93、100-101、123-135、430-432、434、436、470-475、500-501 | 分享的狀態、「來自某某的分享」、伺服器的等待、「升級方案…」 |
+| `Views/SettingsView.swift` | 6、24、40、56、63、90、223、252-253、269-272、342-345、366、369、379、409-416、501-503、516、527-563、569、653-661、1090-1092、1234-1237 | 「帳號」頁、整理工具「公司」、轉錄頁的說明 |
+| `Views/OnboardingView.swift` | 36-39、44、50、65、87-88、105-112、185-190、267-272、277、319-320、360-361、387-391、402-406、425-426 | 「帳號」那一步 |
+| `Views/GlossaryPage.swift` | 50-51、430-449、453 和呼叫 `company` 的那一行 | 「公司的詞彙」 |
+| `Views/GuideView.swift` | 25、126-131、140-145 | 使用說明的「帳號」、分享、資料與隱私 |
+| `Views/MCPSettings.swift` | 12-14、16-17、31-34、36、39 | 公司關掉時不能開 |
+| `MCP/MCPTools.swift` | 72-74 | 同上，回給 AI 工具的訊息 |
+| `App/AppDelegate.swift` | 30、33-36 | `shiyin://join`、`shiyin://share` |
+| `App/ShiyinApp.swift` | 94-96 | 選單「從連結匯入…」 |
+| `Views/SheetStyle.swift` | 68-88 | `SheetCompactField`：只有刪掉的三個視窗在用 |
+| `IO/Package.swift` | 114-115、165-166 | `importPackage(shared:)` |
+| `Debug/DebugControl.swift` | 44-90、111、1140-1182、1199-1243、1413、1449、1575-1576 | 見下面 |
+| `Debug/GoldenDump.swift` | 35-37、880-999 | `server/` 的標準答案 |
+
+`Transcribe/GlossaryOrder.swift` 第 18 行的註解提到公司的詞，換一行。
+
+- 只剩半行要改的（`||` 的一邊、參數少一個、說明文字）換成標 `MA-FORK(F28)` 的行，整行登記。被 F16、F27、F31 登記過的行，改由 F28 登記的那一段蓋掉時，要從原本的功能拿掉：`Shares.swift` 的 3 行（F27，檔被接管）、`TranscriptionPipeline.swift` 的 244（F31，連標記）。F27 剩 10 個檔、94 行，§F27.6 AC-1 的數字一起改。
+- **函式簽章**：§F0.1「不改上游函式的簽章」是為了合併，這裡拿掉的是只有企業伺服器會給的參數（`local:`、`shared:`、`session:`、`name:`、`requiresModel:`、`plainServerErrors:`），都有預設值，留下的呼叫都沒有給。例外只限這幾個。
+
+**DEBUG 指令**：拿掉 `importlink*`、`account`、`accountprompt`、`share`、`sharecancel`、`shareinfo`、`sharedwithme`、`shareimport`、`shareopen`、`shareupdate`、`sharestop`、`sharelink`、`shareviewonly`、`shareselect`、`enterprise`；`state` 的 `server`、`enterprise`；`preview account`。留 `sharetext`、`shareemail`、`shareopensheet`（只打開 email 那一頁，不再收 `email`）、`openlink`。上游的指令 manifest 沒有登記，`check_debug_commands` 不受影響。
+
+**fork 自己的檔**：
+
+- `Fork/Upstream55/ForkUpstream55.swift`：拿掉 `ForkCloud`；快捷鍵的設定搬移、`Brand.paragraph` 留著。F15.4（不顯示拾音雲端）從此用不到。manifest 的 F15 拿掉 `ForkCloud`、`ForkCloud.hidden`、關鍵字「拾音雲端」和兩個標記。`ForkStartup.swift` 的註解一起改。
+- `fork/brand.json`：拿掉「拾音雲端」「Shiyin Cloud」的不換清單，和「即將推出」那幾句的特例；「還沒有拾音：%@」是 email 用的，留著。`brand-test.py` 的 `test_f15_site_and_cloud_sentences_removed` 只留官網那一半。
+- `fork/brand-allow.txt`：拿掉三個 HTTP 標頭、MCP 那一句英文。
+
+**manifest 的登記**（`F28`）：`forkFiles` 是 `ForkRetiredSettings.swift`、`f28-no-enterprise-check.py`；`symbols` 是 `ForkRetiredSettings`、`ForkRetiredSettings.provider`、`ForkRetiredSettings.install`；`settingsKeys` 沒有（不記「做過了」：改完就不再是舊的值）；`ownedFiles` 兩筆；`removed` 的 `files`、`lines`、`absent`、`absentAllow`；`checks` 是 I1、I2、#18、#32。`markers`、`upstreamFiles` 由 `--write` 產生，`lines` 用 `--register-removal F28 <檔>` 逐檔登記，旁邊有別的功能的接點時寫明範圍。
+
+### F28.3 留下什麼
+
+容易被當成只給企業伺服器用，其實本機也用：
+
+- **email**：`EmailAttachment`、`EmailDraft`、`emailAttachments`、`emailShare`、`shareIsBusy`（`Shares.swift`）、`ShareMailText.swift`、`AppSettings.emailShareItems`。
+- **封包**：`IO/Package.swift` 的匯出、匯入；`ExportSheet`；`Info.plist` 的 `.shiyin` 類型。
+- **`shiyin://`**：`Info.plist` 的 scheme 留著，`MeetingLink`（`shiyin://open`）給 MCP 用。
+- **`NSAllowsLocalNetworking`**：Ollama、LM Studio 連本機要用。
+- **詞彙表的群組**（R126）、`GlossaryOrder`：公司的詞只是其中一種來源。
+- **`meeting.sharedFrom`、`sharedId`**（`Records.swift`）和 `AppDatabase.swift` 746、`MeetingEdits.swift` 271 清掉 `sharedId` 的兩行：留著。拿掉屬性的話，存檔、複製會議時欄位會不見，標準答案的 `db/` 也會變。
+- **`transcribed_with`**：伺服器轉錄的會議存的是 `breeze`、`qwen`、`japanese`，跟本機一樣，不用處理。
+- `Resources/languages.json`、模型、`ThirdPartyLicenses.txt`、`Package.swift` 的套件：不變。
+
+### F28.4 接管
+
+#### 由 fork 接管的上游檔
+
+- `Sources/Shiyin/Store/Shares.swift`：526 行拿掉 410 行（78%），剩 email 的附件、內文、寄出。
+- `Sources/Shiyin/Views/ShareSheet.swift`：561 行拿掉 455 行（81%），剩「用 email 寄出」一頁，外框、按鈕列要重接。
+
+**計算**：基準裡被拿掉或換掉的行 ÷ 基準的行，門檻是 30% 以上而且至少 40 行（§F0.3）。
+
+- `Shares.swift`：2、13-273、281-427、510。留 `ShareTarget`、`shareIsBusy`、429 行以後的 email。510 是附件太大的說明，拿掉「或用公司的伺服器分享」。
+- `ShareSheet.swift`：3-5、16-31、33、40、45-53、69-88、91-98、102、109-110、148-379、381-385、389-391、406-443、446-561。留 `emailView`、`packageLabel`、`writeEmail`、`emailFooter`、進度條。
+
+其他檔都沒達到，逐行登記，比例最高的幾個：
+
+| 檔 | 拿掉／基準 | |
+|---|---|---|
+| `Notes/Backends/APIRequest.swift` | 22／104 | 21% |
+| `Services/EnvironmentCheck.swift` | 16／91 | 18% |
+| `Services/Notifier.swift` | 31／244 | 13% |
+| `Notes/Backends/OpenAICompatibleAPI.swift` | 18／148 | 12% |
+| `Transcribe/TranscriptionPipeline.swift` | 64／544 | 12% |
+| `Debug/GoldenDump.swift`（不能接管） | 123／1512 | 8% |
+| `Debug/DebugControl.swift`（不能接管） | 140／2127 | 7% |
+
+接管後的寫法：不新增功能，只刪、只重接。`ShareTarget` 拿掉 `email`，`ShareSheet` 的 `init` 拿掉 `startWithEmail`（只剩一頁）。
+
+**第一個提交實作**（只有 `isolation-check.py`、它的測試、§F0.3 的文字；app 不動）：
+
+1. `ownedFiles` 照 §F0.3 的條件、輸出、跟 `--write`／`--register-removal` 的互動。測試照 §F0.3 列的七例，再加：同一個檔兩個功能都接管（1）、接管的檔還留著 `lines`（1）、接管的檔不見了（1）、`why` 空的（1）、設計文件寫在別的功能的章節（1）、`--write` 之後 `ownedFiles` 不變而且 `upstreamFiles` 有它（0）、`--register-removal` 指定接管的檔（2，manifest 不變）。既有的「manifest 有 `ownedFiles` 是 1」改掉。
+2. 補 AR1 的兩個小漏洞：
+   - **檔尾換行、非 UTF-8**：`verify` 改用原始位元組驗算。沒有 hunk 時直接比兩邊的位元組（只有權限不同才算「只改了檔案權限」）；有 hunk 時保留檔尾有沒有換行。測試「只少最後一個換行」「非 UTF-8 位元組」都是 1；舊版當負對照要放行。
+   - **含 NUL 的文字檔**：`ALWAYS_TEXT` 加 `.html`、`.sql`、`.c`、`.h`、`.m`、`.mm`、`.strings`、`.tsv`，不分大小寫。測試：各塞 NUL 和禁用字樣是 1；圖片是 0。
+3. 這個提交 manifest 還沒有 `ownedFiles`，I1 要 PASS，結果跟之前一樣。
+
+### F28.5 舊資料和舊設定
+
+**整理工具存的是 `enterprise`**。只刪程式的話會出事：`AppSettings.provider` 是「認得的值，否則自動找這台 Mac 的 CLI」，`enterprise` 變成不認得，就會悄悄改用 Claude、Codex、Antigravity 送出去。做法有兩層，放 `Fork/Retired/ForkRetiredSettings.swift`：
+
+1. **讀的時候就擋**（主要）：`JobRunner.swift` 第 76 行的 `chosenProvider` 換成 `ForkRetiredSettings.provider(<存的值>)   // MA-FORK(F28)`。沒存過或空字串照舊是 nil（自動找 CLI）；認得的照舊；**不認得的一律 `.none`**。不靠啟動的順序，啟動參數、DEBUG 版也擋得住，以後再拿掉別的整理工具也適用。
+2. **啟動時整理一次**：`ForkStartup.install` 呼叫 `ForkRetiredSettings.install(model)`（工作佇列的迴圈是 `Task`，會在 `start()` 跑完之後才開始，所以早於第一個工作）：
+   - `llmProvider` 是 `enterprise` → `none`。
+   - `transcriptionEngine` 是 `server` → `accountLocalEngine`（是 `breeze`、`qwen`、`system` 才用），否則 `breeze`。不改的話結果一樣是 Breeze，但設定的選單會是空的，而且以前選 Qwen 的人會被換掉。
+   - 有改到才跳一次說明（上游的 `errorMessage` 視窗，標題是「出了一點問題」，按了才關；`noticeMessage` 幾秒就消失，容易錯過）。文字中性：「之前選的整理工具已經移除，先改成「不整理」。要自動整理，請到「設定 → 整理工具」選一個。」「轉錄改在這台 Mac 上做。」改到哪一項就寫哪一句。
+   - DEBUG 版跑在正式的設定網域時不寫（同 `ForkUpdateURL` 的規則），只靠第 1 層。
+
+不自動換回登入以前的整理工具（`accountPreviousProvider`）：那多半是雲端服務，要讓使用者自己選。
+
+**其他**：
+
+| 資料 | 處理 | 理由 |
+|---|---|---|
+| `enterpriseServerURL`、`enterpriseServerAccount`、`enterpriseModel`、`cloudWorkspace`、`seenShares`、`shareNoticeShown`、`accountPrompt*`、`accountPreviousProvider` | 不讀、不刪 | 沒有作用；設定跟上游的拾音共用，刪掉會影響換回去的人（同 §F27.4） |
+| 鑰匙圈的登入資料（service `com.weiwei.shiyin.apikey`，帳號 `enterpriseServer`） | 不讀、不刪 | 見下面的比較 |
+| `SHIYIN_HOME/enterprise-glossary.json` | 不讀、不刪 | 同上；自己的詞彙表在資料庫，不受影響 |
+| `meetings.shared_from`、`shared_id`、`meeting_shares` | 不動 | 上游的 migration 不改（§F-DB）；刪會議時照舊一起刪 |
+| 排隊的轉錄，payload 裡有 `remoteId` | 照常解析，多的鍵略過，在本機從頭轉錄 | 錄音本來就在本機。伺服器那邊的半成品我們管不到 |
+| 失敗的整理，種類是 `LLMError.quota` | 顯示原本存的訊息和「重試」 | 只是少了「升級方案…」 |
+| `settingsPage` 停在「帳號」 | 打開第一頁 | 程式本來就這樣處理不認得的值 |
+| 以前寄來的分享、改在本機轉錄的通知 | 點了只打開 app | |
+
+鑰匙圈的取捨：
+
+| 做法 | 好處 | 壞處 |
+|---|---|---|
+| **留著、不讀（採用）** | 不碰鑰匙圈，不會跳出系統的存取確認；改回舊版還能用 | 登入過的人會留著一筆沒人用的 token，伺服器那邊到期或撤銷後就失效 |
+| 啟動時刪掉 | 不留登入資料 | 每個人每次（或多記一個「做過了」）都要碰鑰匙圈；為了這台 Mac 沒有的資料多一段程式 |
+| 讀出來、通知伺服器登出再刪 | 最乾淨 | 要留著登入和連線的程式，等於沒拿掉 |
+
+自己想清的話：在「鑰匙圈存取」搜尋 `com.weiwei.shiyin.apikey`，刪掉帳號是 `enterpriseServer` 的那一筆（其他的是整理工具的 API key，不要刪）；`defaults delete com.weiwei.shiyin <上面的鍵>`；刪掉 `enterprise-glossary.json`。
+
+**公司關掉 MCP 的限制**：登入資料不再讀，`mcp: false` 也就沒有作用。以前自己打開過、後來被公司關掉的人，升級後會變回自己存的設定（開）。這是本機的會議、本機的開關，照使用者自己的設定走。
+
+**舊連結**：`AppDelegate` 只剩 `MeetingLink.parse` 和檔案，`shiyin://join`、`shiyin://share` 都不符合，不做事、不連網。不加提示：伺服器都不在了，不會再有新的連結。
+
+### F28.6 零殘留的字樣（`removed.absent`）
+
+- 型別、函式：`EnterpriseServer`、`EnterpriseShares`、`EnterpriseJoin`、`EnterpriseAPI`、`CloudService`、`CloudAccount`、`ServerTranscriber`、`ServerNote`、`CompanyGlossary`、`companyGlossary`、`AccountChooser`、`AccountSheet`、`AccountSettings`、`ImportLinkSheet`、`LinkImport`、`ForkCloud`、`usesEnterpriseTranscription`、`sharedWithMe`、`LLMError.quota`
+- 設定、檔案、協定：`enterpriseServerURL`、`enterpriseServerAccount`、`enterprise-glossary`、`accountPrompt`、`serverSettings`、`X-Shiyin`、`shiyin://join`、`shiyin://share`、`shiyin-cloud`、`fake-cloud-server`
+- 文字：`企業伺服器`、`企业服务器`、`nterprise server`、`公司的伺服器`、`公司的服务器`、`company's server`、`拾音雲端`、`拾音云端`、`Shiyin Cloud`、`與我分享`、`从链接导入`、`從連結匯入`
+
+範圍照 §F0.3：`docs/`、`windows/`、`shared/`、`CLAUDE.md` 不在裡面。`公司`、`雲端`、`帳號`、`"enterprise"` 不列：字表、詞彙表範例、iCloud、提醒事項和 `ForkRetiredSettings` 還會用到。
+
+**例外（`absentAllow`）**：
+
+| 檔 | 字樣 | 為什麼 |
+|---|---|---|
+| `Sources/Shiyin/Store/AppDatabase.swift` | `企業伺服器` | migration v21 的註解，migration 照上游不動 |
+| `scripts/fork/f28-no-enterprise-check.py` | 它要找的、要放進測試資料的字樣 | 檢查自己 |
+
+其他例外要先改這份文件，不能在實作時直接加。
+
+### F28.7 標準答案、翻譯表、授權、隱私說明、Windows
+
+- **標準答案**：刪 `shared/golden/expected/server/` 的 4 個檔（`cloud`、`result`、`settings`、`shares`）；`fixtures.json` 的 `serverSettings`、`serverResults`、`cloud`、`shares` 四個鍵一起刪，沒有人讀了。其他檔案**一個位元組都不能變**：先跑兩次 `dump-golden` 相同，再跟現在的 expected 比，差異只能是少了那 4 個檔。`golden-compare.py` 說明裡的例子 `server/result.json` 換一個，比對的規則不變。
+- **翻譯表**：約少 250 條（2,051 條裡，用移除後的原始碼粗算），`l10n.py check` 會自動刪；改寫的句子（使用說明、分享的提示、`ForkRetiredSettings` 的說明）補英文。實際的條數和清單寫在 commit 訊息。
+- **授權清單、套件**：不變。
+- **隱私說明**：`README.md` 的 9、41、101（整列）、102、110 行和 `.github/README.md` 對應的地方、使用說明的「資料與隱私」。改完的意思：錄音不會離開這台 Mac；文字只送到你選的整理工具。
+- **`CLAUDE.md`**：「企業伺服器（design §36…）」那一條測試說明刪掉。這個檔在主工作目錄有別的還沒提交的修改，只能提交這一條。
+- **Windows**：`windows/`、`scripts/windows/`、Windows 的 workflow 不動。會對不上的：`EnterpriseTests` 三個檔（少了標準答案和 fixtures）；Windows 直接內嵌 Mac 的翻譯表，帳號相關的英文會變回中文（同 §F27.3）。以後要恢復時從 git 歷史拿。`windows.yml` 只在 PR 或推 `windows` 分支時看 `shared/`，推 main 不會觸發。
+
+### F28.8 驗證
+
+| 案例 | 看什麼 | 怎麼跑 | 誰 |
+|---|---|---|---|
+| AC-1 | 登記、零殘留、接管的比例和理由 | I1、I2 | 自動 |
+| AC-2 | 接管的檢查、兩個小漏洞 | I2；`ISOLATION_CHECK` 指到舊版當負對照 | 自動；舊版那次 Claude 跑、寫在 commit 訊息 |
+| AC-3 | 建置結果沒有殘留 | #32 第 1 步 | 自動 |
+| AC-4 | 舊設定：`enterprise`＋`server` 啟動 | #32 第 2 步 | 自動 |
+| AC-5 | 讀的時候就擋：不認得的值是「不整理」，空的照舊自動找 | #32 第 3 步 | 自動 |
+| AC-6 | 舊資料庫、排隊的工作 | #32 第 2、4 步 | 自動 |
+| AC-7 | 舊連結不做事、`shiyin://open` 照舊 | #32 第 4 步，`shiyinctl openlink` | 自動 |
+| AC-8 | email 的附件、匯出再匯入 `.shiyin` | #32 第 5 步（`shareemail` 只做附件，不開郵件 app）、#6、#19、#25 | 自動 |
+| AC-9 | 標準答案只少 4 個檔 | #18；另外跟移除前的 expected 比一次 | 自動；比對由 Claude 跑、寫在 commit 訊息 |
+| AC-10 | MCP 照舊 | 暫存的 `SHIYIN_HOME` 跑 `Shiyin --mcp`，列工具、搜尋、讀一場示範會議 | Claude |
+| AC-11 | 設定每一頁、分享視窗、側欄、「檔案」選單、引導三步、使用說明、詞彙表，中英文 | 隔離的 DEBUG 版 `preview`、`windowshot` | Claude |
+| AC-12 | 其他功能照舊 | 完整的 check.sh；#3 是「需人工」，差異只能是拿掉和改寫的字串 | Codex |
+| AC-13 | 正式版：錄一段、轉錄、整理；「分享」寄一封給自己；匯出 `.shiyin` 再雙擊匯入；設定沒有「帳號」 | 更新後實測 | 使用者 |
+
+**#32 `f28-no-enterprise-check.py`**（新，完整模式）。各步用新的暫存 `SHIYIN_HOME`、測試 bundle id，不連網、不讀鑰匙圈。
+
+- **一定要用假的整理工具**：這一項要測「會不會悄悄改用 CLI」，這台 Mac 裝了真的。用既有的 `-debugToolDirectory <資料夾>`，裡面放假的 `claude`、`codex`、`agy` 三個都要有，被叫到就寫一個檔。放工作進去之前，先確認 app 找到的是假的（`state` 或 `summarizer` 的輸出），不是就停下來算失敗。
+- `check.sh` 的 `start_debug` 固定帶 `-llmProvider none`，啟動參數會蓋過設定，這一項就測不到。加一個只給 #32 用的開關，不帶這個參數；其他項目照舊。
+
+步驟：
+
+1. **建置結果**：#1 的 release、DEBUG 版。執行檔裡沒有 `EnterpriseServer`、`ServerTranscriber`、`CompanyGlossary`、`CloudService`、`X-Shiyin-Workspace`；三個語言的字串表沒有「企業伺服器」、雲端等字（建置時會換品牌，要用換過之後的寫法找，由負對照確認真的找得到）；字串表至少 1,000 條，避免讀錯檔也算過。`Info.plist` 還有 `shiyin` 這個 scheme。
+2. **舊設定**：測試網域先寫 `llmProvider=enterprise`、`transcriptionEngine=server`、`accountLocalEngine=qwen`、`accountPreviousProvider=claude`、假的網址和帳號；家目錄放 `enterprise-glossary.json`、一個排隊的整理。啟動後：值變成 `none`、`qwen`；說明出現一次、重開不再出現；假的 CLI 沒有被叫到；其他鍵和檔案的 SHA-256 不變。設定要寫在測試網域，不能用啟動參數帶。
+3. **只有第 1 層**：用 `-maRetiredSettingsOff YES`（DEBUG 才有）關掉啟動時的整理，`enterprise` 和亂寫的值都是「不整理」、假的 CLI 沒有被叫到；沒存過的時候照舊自動找到假的 CLI。
+4. **舊資料**：會議有 `shared_from`、`shared_id`，`meeting_shares` 有一筆，排隊的轉錄 payload 有 `remoteId`。轉錄在本機做完；改標題、存檔後三個值不變；`openlink shiyin://join…`、`shiyin://share…` 之後狀態不變、`shiyin://open` 會選到那場。
+5. **email**：`shareemail` 做出 PDF、Word、`.shiyin`；沒有錄音和沒有會議紀錄的會議各一次；`.shiyin` 匯入另一個家目錄，內容相同。
+
+**負對照**（實作時跑一次，寫在 commit 訊息）：
+
+- 對拿掉之前的 DEBUG、release 版跑第 1 步，要失敗。
+- 拿掉第 76 行的接點、其他照舊，建一份暫存的 DEBUG 版跑第 3 步：假的 CLI 要被叫到，證明會悄悄改送的問題是真的、也測得到。
+
+其他要加上 32 的地方：`check-lib.sh` 的 `MA_ITEMS`、`check.sh` 的檔頭和 DEBUG 項目清單、`check-test.py`、§F0.4 的範圍。
+
+### F28.9 實作順序
+
+每個提交都要能編譯、I1 PASS、單獨看得懂：
+
+1. **檢查**：§F28.4 的 `ownedFiles` 和兩個小漏洞。先審過、合併，再往下做。
+2. **分享和連結**：兩個接管的檔、`EnterpriseJoin`、`LinkImport`、`ImportLinkSheet`；側欄、選單、會議頁、`AppDelegate`、通知、`AppDatabase`、`Package.swift`、相關的 DEBUG 指令。
+   - `EnterpriseShares.swift` 和 `shares` 的標準答案留到第 3 步：`EnterpriseServer` 的帳號資料用到它的型別，先刪就要去改一個馬上要刪掉的檔。`ShareSheet.swift` 裡的 `ShareDate` 也一樣（`EnterpriseServer`、`AccountViews` 在用）。
+3. **帳號、轉錄、整理、詞彙表**：其他整個刪掉的檔、逐行的部分、`ForkRetiredSettings`、`ForkCloud`、其他的標準答案。**`case enterprise` 拿掉和 `ForkRetiredSettings` 一定要在同一個提交**，中間不能有會悄悄改送的版本。
+4. **收尾**：零殘留的字樣、`brand.json`、`brand-allow.txt`、README、`CLAUDE.md` 那一條、#32 和負對照、完整的 check.sh。
+
+翻譯表在 2、3 各跑一次 `l10n.py check`，跟著那個提交走。零殘留的字樣到 4 才登記，前面還有剩的。
+
+### F28.10 風險和退回
+
+| 風險 | 怎麼防 |
+|---|---|
+| 整理悄悄改送到別的雲端服務 | §F28.5 的兩層、#32 第 2、3 步和負對照 |
+| 剪掉本機也在用的程式（email、封包、詞彙表、整理工具的請求） | §F28.3 的清單；#6、#18、#19、#25、#32 第 5 步 |
+| 接管的兩個檔以後改壞看不出來 | 只免標記和登記，零殘留、聲紋寫入、別的功能的接點照查；拿掉的比例每次印出來 |
+| `ShareSheet` 剩一頁後版面、Esc、Return 不對 | AC-11 看畫面，AC-13 使用者實際寄一次 |
+| 別人存的舊會議欄位被清掉 | 屬性留著，#32 第 4 步 |
+
+- **退回程式**：依相反順序 revert 提交 4、3、2；第 1 個可以留著。
+- **退回已經裝的版本**：直接裝 5.5.5 的 DMG。沒有 migration，資料庫、錄音相容；鑰匙圈和設定沒刪。改成「不整理」的設定不會自己變回來。
+
+估計拿掉 Swift 約 4,390 行（整個刪的 2,627、接管的 865、逐行的約 900）、腳本 388 行、標準答案 4 個檔；新增 `ForkRetiredSettings.swift` 約 60 行、#32 約 300 行、`isolation-check.py` 和測試約 200 行。
+
 ## F30. 說話者辨識的模型只準備一次、缺檔只補那一個（F30，DF37）
 
 requirements F30（2026-12-23；隨 5.5.5 發布，2026-12-28 使用者確認「環境檢查」的「說話者辨識模型」打勾、已下載）。原因見 CHK27；這裡只寫跟設計有關的。FluidAudio 0.17.7。
@@ -3486,7 +3743,8 @@ app 名稱和資料都不變。**都做完了（2026-12-28），留著當紀錄�
 | 上游 5.1 的錄音島（截圖鈕、`ViewThatFits`、截圖權限提示） | F7.7 的「打開 MA」接點搬到 `controlButtons` 的「打開拾音」那行（§F14） |
 | 上游 5.2.2～5.5 的暫停麥克風（R116、§90、§90.1、§90.2） | 取代 fork 的 F3（DF18）。暫停時即時轉錄的混音只用電腦聲音那一聲道（`RecordingWriter` 2 行接點，§F15.2）；上游是跟 0 平均 |
 | 上游 5.5 的即時翻譯（R132、§106）、錄音畫面的暫停時段列 | 即時逐字稿每一句的列是 fork 的 `LiveLineRow`（F2.2）：多收上游的譯文、顯示方式，裡面用上游的 `LiveLineText`；暫停時段的 `MicPauseRow` 在上游的行（`LiveLineRow` 前）；辨識中那一行前面照舊空出名字欄（§F15） |
-| 上游 5.5 的帳號（R136、§109） | 雲端那一格不顯示、帳號彈窗不跳（F15.4、DF19）；公司的伺服器照上游 |
+| 上游 5.5 的帳號（R136、§109） | 雲端那一格不顯示、帳號彈窗不跳（F15.4、DF19）；公司的伺服器照上游。F28 實作後整個拿掉（§F28） |
+| §36（R49～R53）企業伺服器、§99（R125）和 §109（R136、R137）的伺服器分享與雲端 | F28 實作後整個拿掉，留 email 和 `.shiyin` 檔案；整理工具存著不認得的值時是「不整理」，不自動找 CLI（§F28.5、DF39） |
 | 上游 5.5 的分享、email（R125、R134、§99、§108） | 封包帶標記（§F-DB.3）；「還沒有拾音：<官網>」整句拿掉（§F15.5） |
 | 上游 5.5 的紀錄卡片（R127、R128、§101、§102） | 條列頁照 F4，帶入正在播放的底色、時間點的顏色規則（§F4.4 的 5.5.1 段） |
 | 上游 5.5 的聲紋可以不學（R130、§104） | 改名防呆照使用者在改名視窗的選擇（§F12 的 5.5.1 段）；人物頁 fork 的「聲音特徵」在上游的會議列表後面，跟上游每場的聲音圖示並存 |
@@ -3535,3 +3793,4 @@ app 名稱和資料都不變。**都做完了（2026-12-28），留著當紀錄�
 | DF36 | 拿掉上游的程式時，刪掉的檔和行逐一登記在 manifest 的 `removed`（檔用完整路徑，行用基準 v5.5.0 的行號）；從還在的上游檔拿掉或換掉的每一行都要登記，旁邊有接點也一樣；`--write` 不會自動登記，要用 `--register-removal` 逐檔指定；每個功能另外列不能再出現的字樣，由 I1 檢查。大改的檔分層處理：基準的行拿掉 30% 以上而且至少 40 行、規格裡先寫明理由的，可以由 fork 接管（`ownedFiles`），免逐行標記和登記，其他檢查照舊；F28 第一次需要時才實作（§F0.3，2026-12-22，方案 B2 三項共用；分層是統一入口依 REVSPEC-STATS 決定的） | 每個刪除的地方留一行註解當接點：不用改檢查，但企業伺服器牽涉約 30 個檔，原始碼會多一堆只說「這裡拿掉過」的註解，而且一行註解就能放行刪掉任意多行。只有「拿掉的行比接點多」才要登記：既有的只要補 8 處，但接點旁邊誤刪同樣行數還是看不出來。全部逐行登記、不分層：整頁重寫的檔要多幾百條行號和標記，審查看不出重點。只看改了幾處、不看比例就能接管：`AppModel.swift` 這種大檔很容易累積到，核心的檔反而沒人看著。manifest 只列「這個檔允許刪」、沒有門檻：之後在同一個檔誤刪別的上游程式看不出來。把基準換成移除後的 commit：看不出 fork 跟上游 5.5.0 差在哪裡。記刪掉內容的雜湊、不記行號：基準已經固定，行號就對得到內容，審查時也能直接翻到那幾行 |
 | DF37 | 說話者辨識的模型由 fork 自己檢查、載入（F30）：下載還是交給 FluidAudio 的 `ModelHub.download`，但不用它的 `load`、`prepareModels`、`downloadIfNeeded`；所有入口共用一次準備，等待的人取消不影響工作。載入前核對每個檔的 SHA-256（寫在程式裡，模型的版本是固定的），新的在系統給的暫存資料夾備齊、驗證、載入過才一個一個對調（REV-DIARPREP P2-1、P2-2）。換版本時兩組分開換，不保證留著一整套舊版；磁碟不支援對調就不換，保留原件（REV2-DIARPREP P2-1～P2-3）。6 行接點，換掉的上游行登記在 manifest（2026-12-23 使用者要求先修） | 只加一把鎖、照用 FluidAudio 的載入：擋得住同時下載，擋不住下載中斷留下的缺檔，沒有網路時還會刪掉整個資料夾。先檢查缺檔、再照用 FluidAudio 的載入：檔案齊全但載入失敗時（例如記憶體不夠）一樣刪整個資料夾。設 `ModelHub.offlineMode` 擋它刪：是整個 app 共用的開關，會擋到同時在下載的 Nemotron。升級 FluidAudio：要重新評估辨識的準確度，而且要等它改檢查的規則。只檢查缺檔、不核對內容（第一版的做法）：後來實測 `model.mil` 內容壞掉一樣會當掉，而且版本標記不符時只能相信標記；「更新 FluidAudio 時漏改清單」由 #30 擋。先移開原件、換不成再放回去（第一版）：中途被關掉、放回失敗、新的載入失敗時會弄丟原件。整個資料夾一起對調、兩組都備齊才換：短句再確認下載不了時，說話者辨識也不能用，還要多一套切換；而模型版本跟著 FluidAudio 固定，舊版這個 app 用不到，逐檔核對已經保證不會載入混在一起的舊檔。不支援對調時用 `replaceItemAt`：出錯時原件的位置不定，要另外寫跨重啟的復原。固定名稱的暫存留著接著下載（第二版）：分不出是不是自己建的，可能刪到使用者的資料夾 |
 | DF38 | 搬到全新的公開 repo `EdenQ/meeting-assistant`（不是 fork），推完整歷史和 fork 自己的 19 個 tag，發過渡版 5.5.5（F31，2026-12-24 使用者決定）。只發在新 repo；原本還要把同一個 DMG 發到舊 repo，2026-12-28 使用者決定不發：只有這台 Mac 要更新，在設定改更新網址就好（§F31.6）。更新網址從 `github.repository` 組，不用變數；設定裡存著舊網址時啟動就清掉（完全相同才清）。「打包」檢查憑證、網址、版本，不符就停；通過也只建立**草稿** Release，下載驗過、使用者同意才公開，公開後有問題就出新的版本號（REV-NEWREPO P2-4；以後每一版一樣）。舊 tag 裡的 `release.yml` 會直接公開，所以「打包」改名 `mac-release.yml`，預設分支不留舊檔名（REV2-NEWREPO P2-1）。舊 repo 原本要封存，2026-12-28 使用者決定直接刪除（§F31.6） | 打包完直接公開：公開後才驗，發現問題時已經有人可以下載，刪掉會讓他們的更新變成 404。保留 `release.yml` 只加條件：管不到舊 tag 裡的那一份。不搬舊 tag：使用者要保留版本歷史。先手動「打包」、驗 artifact、再用它發布：要另外把 artifact 接到 tag，步驟比草稿多。也在舊 repo 發 5.5.5：沒改設定的 5.5.4 都會自動收到，但現在沒有別台需要，還要多推一次 main 和 tag、多做一次不能收回的發布。只改內建網址、不清設定：存著舊網址的電腦（包括使用者的）會一直看封存的 repo。把更新網址寫死在原始碼的 `Info.plist`：DEBUG 版和自己建的版本也會去檢查更新，測試時會跳出詢問。改寫歷史拿掉信箱：所有 SHA 都變，基準和 tag 對不上，舊 repo 仍然公開 |
+| DF39 | 企業伺服器和底層的雲端整組拿掉（F28，2026-12-22 使用者決定）。整理工具存著 `enterprise`、或任何看不懂的值時，一律當成「不整理」，在讀設定的地方擋；啟動時再整理一次並說明，不換回登入以前的工具。存著的網址、帳號、鑰匙圈的登入資料、資料庫的欄位都不讀、不刪。`ShareSheet.swift`、`Shares.swift` 由 fork 接管，其他逐行登記 | 只刪 `case enterprise`：`provider` 會退到自動找 CLI，逐字稿悄悄送到使用者沒選的雲端服務。只在啟動時改設定、不擋讀取：啟動參數、DEBUG 版、以後再拿掉別的工具時擋不到。自動換回以前的整理工具：多半是雲端服務，沒有問過使用者。啟動時刪掉登入資料：每次都要碰鑰匙圈，為了幾乎不會有的資料多一段程式。拿掉 `sharedFrom`、`sharedId` 屬性：存檔時會清掉使用者資料庫裡的值 |
