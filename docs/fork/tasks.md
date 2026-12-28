@@ -33,13 +33,13 @@
 
 - [ ] **ER1 接管的檢查**：`isolation-check.py` 實作 `ownedFiles`，補兩個小漏洞（檔尾換行和非 UTF-8、含 NUL 的文字檔的副檔名）；§F0.3 的文字從「還沒實作」改成實作後的樣子。app 的程式不動。
   - 驗證：I1、I2 PASS；§F28.4 列的測例都在；`ISOLATION_CHECK` 指到舊版時，兩個小漏洞的測例放行（AC-1、AC-2）。
-- [ ] **ER2 拿掉分享和連結**：§F28.9 第 2 步。
-  - 驗證：能編譯、I1、L；`shareemail` 的附件、`openlink` 照舊；`shares` 以外的標準答案不變。
-- [ ] **ER3 拿掉帳號、轉錄、整理、詞彙表，加上 `ForkRetiredSettings`**：§F28.9 第 3 步，舊設定的保護要在同一個提交。
-  - 驗證：能編譯、I1、L；標準答案只少 `server/` 的 4 個檔（AC-9）。
-- [ ] **ER4 收尾**：零殘留的字樣、品牌設定、README、`CLAUDE.md` 那一條、check.sh #32 和負對照。UP55 要看「帳號」、雲端的那一條一起刪。
-  - 驗證：§F28.8 的 AC-1～AC-12；完整的 check.sh 由 Codex 跑。
-- [ ] **ER5 使用者實測**（發布後）：AC-13。
+- [ ] **ER2 拿掉分享和連結**：§F28.9 第 2 步，照那張分界表。
+  - 驗證：能編譯、I1、L；`shareemail` 的附件、`shiyin://open` 照舊；`maopenurl` 送 `join`、`share` 不連網（AC-18）；標準答案不變。
+- [ ] **ER3 拿掉帳號、轉錄、整理、詞彙表，加上 `ForkRetiredSettings`**：§F28.9 第 3 步，舊設定的保護（§F28.5 表裡的每一處）要在同一個提交；`brand.json`、`brand-allow.txt`、`brand-test.py` 也在這一步。
+  - 驗證：能編譯、I1、L；標準答案只少 `server/` 的 4 個檔（AC-9）；`brand-test.py`、`check-sources`。
+- [ ] **ER4 收尾**：零殘留的字樣、README、`CLAUDE.md` 那一條、check.sh #32 和負對照。UP55 要看「帳號」、雲端的那一條一起刪。
+  - 驗證：§F28.8 除了 AC-13 以外的全部；完整的 check.sh 由 Codex 跑。
+- [ ] **ER5 使用者實測**（發布後，5～8 分鐘）：AC-13，步驟在 design §F28.8。
 
 ## 上游 5.5.1～5.7.1 修過、fork 也有的問題（UPFIX，2026-12-08）
 
