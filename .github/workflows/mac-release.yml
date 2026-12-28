@@ -1,11 +1,12 @@
 # 打包拾音（design §12）：
-# - 推 v* 的 tag（例如 v3.0.1）：建置 DMG、建立 GitHub Release
-# - 在 Actions 頁面手動執行：只建置，DMG 放在這次執行的 artifact
+# - 推 v* 的 tag（例如 v3.0.1）：建置 DMG、建立**草稿** Release；驗過、使用者同意後才公開（CLAUDE.md「發布的步驟」）
+# - 在 Actions 頁面手動執行：只建置，DMG 放在這次執行的 artifact；選了 tag 也一樣，不會發布
 #
-# 需要的設定（Settings → Secrets and variables → Actions），都是選填：
-#   secrets.SHIYIN_SIGNING_P12 / SHIYIN_SIGNING_P12_PASSWORD  自簽憑證（scripts/export-signing-cert.sh 匯出）；沒有就用 ad-hoc
-#   vars.SHIYIN_UPDATE_URL                                     寫進 app 的更新網址（https://…/shiyin-update.json）
-#   vars.SHIYIN_RELEASES_REPO + secrets.SHIYIN_RELEASES_TOKEN  另外發布到公開的 repo（程式碼維持私人時用）
+# 需要的設定（Settings → Secrets and variables → Actions）：
+#   secrets.SHIYIN_SIGNING_P12 / SHIYIN_SIGNING_P12_PASSWORD  自簽憑證（scripts/export-signing-cert.sh 匯出）；沒有的話會用 ad-hoc 簽，被「檢查要發布的檔案」擋下來
+#   vars.SHIYIN_RELEASES_REPO + secrets.SHIYIN_RELEASES_TOKEN  另外發布到公開的 repo（選填，程式碼維持私人時用）
+# 寫進 app 的更新網址從 github.repository 組出來，不用設定（fork design §F31.3）   MA-FORK(F31)
+# 檔名不能改回 release.yml：搬過來的舊 tag 裡有同名的舊版，會直接公開（fork design §F31.1、§F31.3）   MA-FORK(F31)
 name: 打包
 
 on:
@@ -15,6 +16,11 @@ on:
 
 permissions:
   contents: write
+
+# 同一個 tag 一次只跑一個，不取消正在跑的；事件也分開，手動執行不會擠掉推 tag 的那一次   MA-FORK(F31)
+concurrency:
+  group: mac-release-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -30,7 +36,7 @@ jobs:
           sw_vers
 
       - name: 確認 tag 跟版本號一致
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')   # MA-FORK(F31)：手動執行也可以選 tag
         run: |
           VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resources/Info.plist)"
           if [ "v${VERSION}" != "${GITHUB_REF_NAME}" ]; then
@@ -54,7 +60,7 @@ jobs:
         run: scripts/ci/import-signing-cert.sh
 
       - name: 更新內容（tag 的說明文字）
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')   # MA-FORK(F31)：手動執行也可以選 tag
         run: |
           git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
           {
@@ -65,13 +71,16 @@ jobs:
 
       - name: 建置 DMG
         env:
-          SHIYIN_UPDATE_URL: ${{ vars.SHIYIN_UPDATE_URL }}
+          SHIYIN_UPDATE_URL: https://github.com/${{ github.repository }}/releases/latest/download/shiyin-update.json   # MA-FORK(F31)
         run: |
           scripts/make-dmg.sh
           mkdir -p out
           cp ~/Library/Caches/ShiyinBuild/dist/*.dmg ~/Library/Caches/ShiyinBuild/dist/shiyin-update.json out/
           codesign -dr - "$HOME/Library/Caches/ShiyinBuild/app/Meeting Assistant.app" 2>&1 | tail -1
           ls -la out
+
+      - name: 檢查要發布的檔案   # MA-FORK(F31)：任何一項不符就不上傳、不建立 Release
+        run: scripts/fork/check-release.sh out "$GITHUB_REPOSITORY"
 
       - name: 上傳 artifact
         uses: actions/upload-artifact@v7
@@ -80,20 +89,17 @@ jobs:
           path: out/
           if-no-files-found: error
 
-      - name: 建立 GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: 建立草稿 Release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')   # MA-FORK(F31)：手動執行也可以選 tag
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "${GITHUB_REF_NAME}" out/* \
-            --title "會議助手 ${GITHUB_REF_NAME#v}" \
-            --notes "${SHIYIN_RELEASE_NOTES:-會議助手 ${GITHUB_REF_NAME#v}}"
+        run: scripts/fork/create-release.sh out   # MA-FORK(F31)
 
       - name: 發布到公開的 releases repo
-        if: startsWith(github.ref, 'refs/tags/v') && vars.SHIYIN_RELEASES_REPO != ''
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.SHIYIN_RELEASES_REPO != ''   # MA-FORK(F31)
         env:
           GH_TOKEN: ${{ secrets.SHIYIN_RELEASES_TOKEN }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" out/* --repo "${{ vars.SHIYIN_RELEASES_REPO }}" \
+          gh release create "${GITHUB_REF_NAME}" out/* --repo "${{ vars.SHIYIN_RELEASES_REPO }}" --draft \
             --title "會議助手 ${GITHUB_REF_NAME#v}" \
             --notes "${SHIYIN_RELEASE_NOTES:-會議助手 ${GITHUB_REF_NAME#v}}"

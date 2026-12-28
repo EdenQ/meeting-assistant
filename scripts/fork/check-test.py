@@ -5,6 +5,7 @@ source scripts/fork/check-lib.sh，在暫存資料夾放假的 defaults、lsof�
 不讀寫真的設定、不碰任何資料庫、不送訊號。plutil 用系統的（只檢查暫存檔）。
 用法：python3 scripts/fork/check-test.py [-v]；全部符合 exit 0，否則 exit 1。
 """
+import hashlib
 import json
 import os
 import plistlib
@@ -244,7 +245,7 @@ class Lib(unittest.TestCase):
     # ---------- P3-1 --only ----------
     def test_only_validation(self):
         for value, want in (('999', 2), ('', 2), (',', 2), ('3,999', 2), ('3 5', 2), ('3,I1,S', 0),
-                            (',3,5,', 0), ('T', 0), ('13', 0), ('14', 0), ('15', 0), ('16', 0), ('17', 0), ('18', 0), ('19', 0), ('20', 0), ('21', 0), ('22', 0), ('23', 0), ('24', 0), ('25', 0), ('26', 0), ('27', 0), ('28', 0), ('29', 0), ('30', 0), ('31', 2)):
+                            (',3,5,', 0), ('T', 0), ('13', 0), ('14', 0), ('15', 0), ('16', 0), ('17', 0), ('18', 0), ('19', 0), ('20', 0), ('21', 0), ('22', 0), ('23', 0), ('24', 0), ('25', 0), ('26', 0), ('27', 0), ('28', 0), ('29', 0), ('30', 0), ('31', 0), ('32', 2)):
             code, msg = self.call('validate_only', value)
             self.assertEqual(code, want, f'--only {value!r}：{msg}')
 
@@ -885,6 +886,285 @@ class ForkCheckWorkflow(unittest.TestCase):
         self.assertIn('if: always()', js)
         self.assertIn("grep '^|'", js, 'job summary 只放摘要的表格行')
         self.assertEqual(self.text.count('$GITHUB_STEP_SUMMARY'), 2)
+
+
+
+class ReleaseWorkflow(unittest.TestCase):
+    """.github/workflows/mac-release.yml：只有推 v* tag 才建立 Release，而且只建立草稿（fork design §F31.3 第 2 點）"""
+
+    ENTRIES = {'手動、選 main': ('workflow_dispatch', 'refs/heads/main'), '手動、選 tag': ('workflow_dispatch', 'refs/tags/v5.5.5'), '推 tag': ('push', 'refs/tags/v5.5.5')}
+    ALWAYS = {'檢查要發布的檔案', 'actions/upload-artifact'}
+    TAG_ONLY = {'確認 tag 跟版本號一致', '更新內容（tag 的說明文字）', '建立草稿 Release', '發布到公開的 releases repo'}
+
+    def setUp(self):
+        self.text = (ROOT / '.github/workflows/mac-release.yml').read_text(encoding='utf-8')
+
+    @staticmethod
+    def steps_run(text, event, ref):
+        """照每一步的 if: 算出會跑哪些。只認得這個檔用到的寫法，別的寫法直接出錯（要跟著改測試）"""
+        import re
+        ran = set()
+        for step in re.split(r'(?m)^      - (?=name: |uses: )', text)[1:]:
+            name = re.sub(r'^(name|uses): ', '', step.split('\n', 1)[0]).split('@')[0].split('   #')[0]
+            uses = re.search(r'(?m)^(?:        )?uses: ([\w./-]+)@', step)
+            cond = re.search(r'(?m)^        if: (.+?)(?:   #.*)?$', step)
+            ok = True
+            for part in cond.group(1).split(' && ') if cond else []:
+                if m := re.fullmatch(r"github\.event_name == '(\w+)'", part):
+                    ok &= event == m.group(1)
+                elif m := re.fullmatch(r"startsWith\(github\.ref, '([^']+)'\)", part):
+                    ok &= ref.startswith(m.group(1))
+                elif part != "vars.SHIYIN_RELEASES_REPO != ''":   # 當成有設：兩條發布的路都要擋
+                    raise AssertionError(f'{name} 的 if 有不認得的條件：{part}')
+            if ok:
+                ran |= {name} | ({uses.group(1)} if uses else set())
+        return ran
+
+    def test_triggers(self):
+        self.assertRegex(self.text, r'(?m)^on:\n  push:\n    tags: \["v\*"\]\n  workflow_dispatch:\n\n')
+
+    def test_only_tag_push_publishes(self):
+        for title, (event, ref) in self.ENTRIES.items():
+            with self.subTest(title):
+                ran = self.steps_run(self.text, event, ref)
+                self.assertLessEqual(self.ALWAYS, ran, '每一種都要檢查、產出 artifact')
+                self.assertEqual(self.TAG_ONLY & ran, self.TAG_ONLY if event == 'push' else set())
+
+    def test_every_publishing_step_is_known(self):
+        """會建立 Release 的步驟都在 TAG_ONLY 裡，多加一個也會被看到"""
+        import re
+        found = {s.split('\n', 1)[0] for s in re.split(r'(?m)^      - name: ', self.text)[1:] if re.search(r'(?m)^(?!\s*#).*(gh release|create-release\.sh|gh api)', s)}
+        self.assertEqual(found, {'建立草稿 Release', '發布到公開的 releases repo'})
+
+    def test_old_condition_is_caught(self):
+        """負對照：只看 ref 的舊條件，手動選 tag 會走到發布"""
+        old = self.text.replace("github.event_name == 'push' && ", '')
+        self.assertNotEqual(old, self.text)
+        self.assertEqual(self.TAG_ONLY & self.steps_run(old, *self.ENTRIES['手動、選 tag']), self.TAG_ONLY)
+
+    def test_only_drafts(self):
+        script = (ROOT / 'scripts/fork/create-release.sh').read_text(encoding='utf-8')
+        for name, text in (('mac-release.yml', self.text), ('create-release.sh', script)):
+            commands = [c for c in text.replace('\\\n', ' ').splitlines() if 'gh release ' in c and not c.lstrip().startswith('#')]
+            self.assertEqual(len(commands), 1, name)
+            self.assertIn('gh release create ', commands[0])
+            self.assertIn(' --draft ', commands[0], name)
+
+    def test_one_run_per_tag(self):
+        self.assertRegex(self.text, r'(?m)^concurrency:\n  group: mac-release-\$\{\{ github\.event_name \}\}-\$\{\{ github\.ref \}\}\n  cancel-in-progress: false\n')
+
+    def test_old_tags_do_not_have_this_file(self):
+        """5.5.4 以前的 tag 沒有 mac-release.yml，選了也跑不起來；都有會直接公開的 release.yml（所以不能沿用那個檔名）"""
+        git = lambda *a: subprocess.run(['git', '-C', str(ROOT), *a], capture_output=True, text=True, check=True).stdout.split()
+        old = [t for t in git('tag', '-l', 'v[45].*') if tuple(map(int, t[1:].split('.'))) <= (5, 5, 4)]
+        if not old:
+            self.skipTest('這份 clone 沒有舊 tag（CI 的 checkout）')
+        for t in old:
+            files = git('ls-tree', '--name-only', t, '.github/workflows/')
+            self.assertNotIn('.github/workflows/mac-release.yml', files, t)
+            self.assertIn('.github/workflows/release.yml', files, t)
+
+
+class ReleaseDraft(unittest.TestCase):
+    """scripts/fork/release-draft.py：假的 gh 照網址回 responses 資料夾裡的檔，沒有檔就失敗（AC-16）"""
+
+    GH = '''#!/bin/bash
+[ "$1" = api ] || exit 9
+shift; [ "$1" != --paginate ] || shift
+f="$FAKE/$(printf '%s' "$1" | sed 's/?.*//; s,/,_,g')"
+[ -f "$f" ] || { echo 'HTTP 404' >&2; exit 1; }
+cat "$f"
+'''
+    REPO, COMMIT, OBJECT = 'Example/NewRepo', 'c' * 40, 'a' * 40
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix='release-draft-'))
+        self.addCleanup(shutil.rmtree, self.tmp)
+        (self.tmp / 'bin').mkdir()
+        (self.tmp / 'bin/gh').write_text(self.GH)
+        (self.tmp / 'bin/gh').chmod(0o755)
+        (self.tmp / 'out').mkdir()
+        assets = []
+        for name in ('Shiyin-9.9.9.dmg', 'shiyin-update.json'):
+            (self.tmp / 'out' / name).write_text(name)
+            assets.append({'name': name, 'state': 'uploaded', 'digest': 'sha256:' + hashlib.sha256(name.encode()).hexdigest()})
+        self.release = {'id': 7, 'tag_name': 'v9.9.9', 'draft': True, 'name': '會議助手 9.9.9', 'body': '說明\n第二行', 'assets': assets}
+        self.answer('releases', self.release, {**self.release, 'id': 1, 'tag_name': 'v9.9.8', 'draft': False})
+        self.answer('git/ref/tags/v9.9.9', {'type': 'tag', 'sha': self.OBJECT})
+        self.answer(f'git/tags/{self.OBJECT}', {'type': 'commit', 'sha': self.COMMIT})
+
+    def answer(self, path, *objects):
+        (self.tmp / f'repos/{self.REPO}/{path}'.replace('/', '_')).write_text(''.join(json.dumps(o, ensure_ascii=False) + '\n' for o in objects))
+
+    def tool(self, *a):
+        p = subprocess.run([sys.executable, str(ROOT / 'scripts/fork/release-draft.py'), *map(str, a)], capture_output=True, text=True,
+                           env={**os.environ, 'PATH': f'{self.tmp / "bin"}:/usr/bin:/bin', 'FAKE': str(self.tmp)})
+        return p.returncode, p.stdout + p.stderr
+
+    def record(self, commit=COMMIT):
+        return self.tool('record', self.REPO, 'v9.9.9', commit, self.tmp / 'out', self.tmp / 'record.json')
+
+    def verify(self, *a):
+        return self.tool('verify', self.REPO, self.tmp / 'record.json', *a)
+
+    def refused(self, result, why):
+        self.assertEqual(result[0], 1, result[1])
+        self.assertIn(why, result[1])
+        self.assertNotIn('gh api -X PATCH', result[1])
+
+    def test_record_then_verify(self):
+        self.assertEqual(self.record()[0], 0)
+        code, text = self.verify()
+        self.assertEqual(code, 0, text)
+        self.assertIn('gh api -X PATCH repos/Example/NewRepo/releases/7 -F draft=false -f make_latest=true\n', text)
+
+    def test_lightweight_tag(self):
+        self.answer('git/ref/tags/v9.9.9', {'type': 'commit', 'sha': self.COMMIT})
+        self.assertEqual(self.record()[0], 0)
+
+    def test_record_refuses(self):
+        first, second = self.release['assets']
+        cases = [('有 0 個 Release', {'tag_name': 'v9.9.7'}), ('已經公開了', {'draft': False}), ('跟驗過的不一樣', {'assets': [first]}),
+                 ('跟驗過的不一樣', {'assets': [first, second, {**second, 'name': 'extra.txt'}]}), ('跟驗過的不一樣', {'assets': [first, {**second, 'digest': 'sha256:' + '0' * 64}]}),
+                 ('沒有給 SHA-256', {'assets': [first, {**second, 'digest': None}]}), ('還沒傳完', {'assets': [first, {**second, 'state': 'starter'}]})]
+        for why, change in cases:
+            with self.subTest(why, change=change):
+                (self.tmp / 'record.json').write_text('上一次的')
+                self.answer('releases', {**self.release, **change})
+                self.refused(self.record(), why)
+                self.assertFalse((self.tmp / 'record.json').exists(), '失敗時不能留著上一次的記錄')
+
+    def test_two_drafts(self):
+        self.answer('releases', self.release, {**self.release, 'id': 8})
+        self.refused(self.record(), '有 2 個 Release')
+
+    def test_wrong_commit_or_folder(self):
+        self.refused(self.record('d' * 40), '要是 dddd')
+        (self.tmp / 'out/notes.txt').write_text('x')
+        self.refused(self.record(), '要剛好是')
+        self.assertEqual(self.record('abc')[0], 2)
+
+    def test_verify_refuses_any_change(self):
+        first, second = self.release['assets']
+        self.assertEqual(self.record()[0], 0)
+        for key, change in (('id', {'id': 8}), ('notes', {'body': '改過'}), ('title', {'name': 'x'}), ('files', {'assets': [first, {**second, 'digest': 'sha256:' + '0' * 64}]})):
+            with self.subTest(key):
+                self.answer('releases', {**self.release, **change})
+                self.refused(self.verify(), f'{key} 記的是')
+        self.answer('releases', self.release, {**self.release, 'id': 8})
+        self.refused(self.verify(), '有 2 個 Release')
+        self.answer('releases', self.release)
+        self.answer(f'git/tags/{self.OBJECT}', {'type': 'commit', 'sha': 'd' * 40})
+        self.refused(self.verify(), 'commit 記的是')
+        (self.tmp / f'repos/{self.REPO}/git/ref/tags/v9.9.9'.replace('/', '_')).unlink()
+        self.refused(self.verify(), '查不到')
+
+    def test_cannot_list(self):
+        self.assertEqual(self.record()[0], 0)
+        (self.tmp / f'repos/{self.REPO}/releases'.replace('/', '_')).unlink()
+        self.refused(self.verify(), '查不到')
+        self.refused(self.record(), '查不到')
+        self.refused(self.verify(), '讀不到記錄檔')
+
+    def test_published(self):
+        self.assertEqual(self.record()[0], 0)
+        self.refused(self.verify('--published'), '還是草稿')
+        self.answer('releases', {**self.release, 'draft': False})
+        self.refused(self.verify(), '已經公開了')
+        self.answer('releases/latest', {'id': 1, 'tag_name': 'v9.9.8'})
+        self.refused(self.verify('--published'), 'latest 是 v9.9.8')
+        self.answer('releases/latest', {'id': 7, 'tag_name': 'v9.9.9'})
+        self.assertEqual(self.verify('--published')[0], 0)
+
+
+class CreateRelease(unittest.TestCase):
+    """scripts/fork/create-release.sh：真的 git（暫存的遠端）、假的 gh（只記參數）"""
+
+    GH = '''#!/bin/bash
+printf '%s\\n' "$*" >> "$FAKE/gh.log"
+[ "$1" != api ] || { [ -z "${BAD_API:-}" ] || exit 1; printf '%s' "${EXISTING:-}"; }
+'''
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix='create-release-'))
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.repo = self.tmp / 'repo'
+        (self.tmp / 'bin').mkdir()
+        (self.tmp / 'bin/gh').write_text(self.GH)
+        (self.tmp / 'bin/gh').chmod(0o755)
+        self.git('init', '-q', '--bare', self.tmp / 'remote.git', cwd=self.tmp)
+        self.git('init', '-q', '-b', 'main', self.repo, cwd=self.tmp)
+        self.git('remote', 'add', 'origin', self.tmp / 'remote.git')
+        for n in '12':
+            self.git('commit', '-q', '--allow-empty', '-m', n)
+        self.git('tag', '-a', 'v9.9.9', '-m', '說明')
+        self.git('push', '-q', 'origin', 'main', 'v9.9.9')
+        (self.repo / 'out').mkdir()
+        for f in ('Shiyin-9.9.9.dmg', 'shiyin-update.json'):
+            (self.repo / 'out' / f).write_text('x')
+
+    def git(self, *a, cwd=None):
+        env = {'PATH': '/usr/bin:/bin', 'HOME': str(self.tmp), 'GIT_CONFIG_NOSYSTEM': '1', **{f'GIT_{w}_{k}': 'test' if k == 'NAME' else 't@example.invalid' for w in ('AUTHOR', 'COMMITTER') for k in ('NAME', 'EMAIL')}}
+        return subprocess.run(['git', *map(str, a)], cwd=cwd or self.repo, env=env, check=True, capture_output=True, text=True).stdout.strip()
+
+    def create(self, **env):
+        p = subprocess.run([str(ROOT / 'scripts/fork/create-release.sh'), 'out'], cwd=self.repo, capture_output=True, text=True, env={
+            'PATH': f'{self.tmp / "bin"}:/usr/bin:/bin', 'HOME': str(self.tmp), 'FAKE': str(self.tmp), 'GITHUB_REPOSITORY': 'Example/NewRepo', 'GITHUB_EVENT_NAME': 'push',
+            'GITHUB_REF': 'refs/tags/v9.9.9', 'GITHUB_SHA': self.git('rev-parse', 'HEAD'), 'SHIYIN_RELEASE_NOTES': '說明', **env})
+        log = self.tmp / 'gh.log'
+        return p.returncode, [l for l in (log.read_text().splitlines() if log.exists() else []) if l.startswith('release ')], p.stdout + p.stderr
+
+    def refused(self, why, **env):
+        code, made, text = self.create(**env)
+        self.assertEqual((code, made), (1, []), text)
+        self.assertIn(why, text)
+
+    def test_annotated_tag(self):
+        code, made, text = self.create()
+        self.assertEqual(code, 0, text)
+        self.assertEqual(made, ['release create v9.9.9 out/Shiyin-9.9.9.dmg out/shiyin-update.json -R Example/NewRepo --draft --verify-tag --title 會議助手 9.9.9 --notes 說明'])
+
+    def test_event_sha_may_be_the_tag_object(self):
+        self.assertEqual(self.create(GITHUB_SHA=self.git('rev-parse', 'v9.9.9'))[0], 0)
+
+    def test_lightweight_tag(self):
+        self.git('tag', '-f', 'v9.9.9', 'v9.9.9^{commit}')
+        self.git('push', '-qf', 'origin', 'v9.9.9')
+        self.assertEqual(self.create()[0], 0)
+
+    def test_manual_run_on_tag(self):
+        self.refused('只有推 tag 才發布', GITHUB_EVENT_NAME='workflow_dispatch')
+
+    def test_not_a_version_tag(self):
+        for ref in ('refs/heads/main', 'refs/tags/win-v1.0.0', 'refs/tags/v', ''):
+            self.refused('不是 v* tag', GITHUB_REF=ref)
+
+    def test_tag_deleted_during_build(self):
+        self.git('push', '-q', 'origin', ':refs/tags/v9.9.9')
+        self.refused('遠端已經沒有 v9.9.9')
+
+    def test_tag_moved_during_build(self):
+        self.git('tag', '-f', '-a', 'v9.9.9', '-m', '換了', 'HEAD~1')
+        self.git('push', '-qf', 'origin', 'v9.9.9')
+        self.refused('遠端的 v9.9.9 指到')
+
+    def test_built_another_commit(self):
+        self.git('checkout', '-q', 'HEAD~1')
+        self.refused('打包的是', GITHUB_SHA=self.git('rev-parse', 'main'))
+
+    def test_remote_unreachable(self):
+        self.git('remote', 'set-url', 'origin', self.tmp / 'nowhere.git')
+        self.refused('查不到遠端的 tag')
+
+    def test_bad_event_sha(self):
+        for sha in ('', '0' * 40):
+            self.refused('讀不到事件的提交', GITHUB_SHA=sha)
+
+    def test_release_or_draft_exists(self):
+        self.refused('已經有 Release', EXISTING='https://github.com/Example/NewRepo/releases/tag/untagged-1')
+
+    def test_cannot_list_releases(self):
+        self.refused('查不到現有的 Release', BAD_API='1')
 
 
 if __name__ == '__main__':

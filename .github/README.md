@@ -11,7 +11,7 @@ A meeting-notes app for macOS. Record a meeting (in person or online) and watch 
 - Interface in English, Traditional Chinese and Simplified Chinese (follows your macOS language); meetings can be in English, Chinese, Japanese, Cantonese or Korean (experimental)
 - Requires Apple Silicon and macOS 26
 
-Meeting Assistant is a fork of [Shiyin 拾音](https://github.com/juinwei7/Shiyin), an MIT-licensed open-source project (see "License" below).
+Meeting Assistant is based on [Shiyin 拾音](https://github.com/juinwei7/Shiyin), an MIT-licensed open-source project (see "License" below).
 
 ![Meeting notes](../docs/images/en/summary.png)
 
@@ -74,7 +74,7 @@ Meeting Assistant is a fork of [Shiyin 拾音](https://github.com/juinwei7/Shiyi
 
 ## Install
 
-1. Download `Shiyin-<version>.dmg` from this repo's [Releases](https://github.com/EdenQ/Shiyin/releases), open it and drag Meeting Assistant to Applications.
+1. Download `Shiyin-<version>.dmg` from this repo's [Releases](https://github.com/EdenQ/meeting-assistant/releases), open it and drag Meeting Assistant to Applications.
 2. Meeting Assistant isn't notarized by Apple, so macOS blocks it the first time: click Done (not Move to Trash), then go to System Settings → Privacy & Security and click Open Anyway (once). "Install Guide.pdf" in the DMG has the full steps.
 3. The first launch walks you through microphone access, downloading the transcription model and choosing a notes tool. Every step can be skipped and done later in Settings.
 4. When a new version is out, Meeting Assistant asks you and updates itself (from the latest Release of this repo).
@@ -84,8 +84,8 @@ Meeting Assistant is a fork of [Shiyin 拾音](https://github.com/juinwei7/Shiyi
 Requires Xcode 26 (Swift 6.2 or later). The first build downloads GRDB, FluidAudio and the whisper.cpp XCFramework with Swift Package Manager.
 
 ```bash
-git clone https://github.com/EdenQ/Shiyin.git
-cd Shiyin
+git clone https://github.com/EdenQ/meeting-assistant.git
+cd meeting-assistant
 scripts/make-signing-cert.sh --trust   # once: create and trust a self-signed certificate (asks for your login password) so permissions survive updates
 scripts/build-app.sh --install         # build the release app and install it to ~/Applications/Meeting Assistant.app
 ```

@@ -6,11 +6,12 @@
   launch-args                         開 DEBUG 版要多加的參數：不開首次使用的引導（它一打開就自己下載模型，時間不固定）
   port                                印一個沒人用的埠；DEBUG 版用 REGISTRY_URL=http://127.0.0.1:<埠> 啟動，伺服器由下面各段自己開關
   race    <SHIYIN_HOME> <shiyinctl>   下載停在一半時錄音、轉錄、取消、重試；放行後完成，每個檔只下載一次
-  seed    <SHIYIN_HOME> stuck|offline|interrupt  app 關著時弄成缺檔、壞檔（stuck 另外把轉錄的工作改成「意外結束 2 次」的失敗）
+  seed    <SHIYIN_HOME> stuck|offline|interrupt|noswap  app 關著時弄成缺檔、壞檔（stuck 另外把轉錄的工作改成「意外結束 2 次」的失敗）
   stuck   <SHIYIN_HOME> <shiyinctl>   按重試：轉錄完成、只補缺的那一個
   offline-app <SHIYIN_HOME> <shiyinctl>  連不上時重新辨識說話者明確失敗、不當機；連得上後再試成功
   interrupt <SHIYIN_HOME> <shiyinctl>  換壞掉的模型、下載停住時直接結束 app（這支自己送 SIGKILL）：原本的檔還在
   resume  <SHIYIN_HOME> <shiyinctl>   重開後原本的檔還在；換版本時下載失敗、換不上、下載的內容不對，都一個檔沒少；model.mil 是亂碼時不當掉、換好
+  noswap  <SHIYIN_HOME> <shiyinctl>   app 用 -maDebugNoSwap YES 開（當成 exFAT）：說換不了、寫出位置；log 沒有路徑（F31.9）
 
 app 內的幾段都要 --cache --port --pid --app（測試版的 .app）--out。race 加 --expect-crash 是負對照（對修正前的版本，會讓 DEBUG 版當掉，check.sh 不跑）。
 exit 0 通過、1 不符、2 沒辦法跑。
@@ -47,6 +48,7 @@ MARKER = '.fluidaudio-revision'
 BAD_CORE, BAD_MIL, BAD_MIL2 = 'Embedding.mlmodelc/coremldata.bin', 'Embedding.mlmodelc/model.mil', 'wespeaker_v2.mlmodelc/model.mil'
 HOLD_DIARIZER, HOLD_RECHECK = 'Embedding.mlmodelc/model.mil', 'wespeaker_v2.mlmodelc/model.mil'
 MESSAGE, INCOMPLETE = '說話者辨識的模型下載不了', '說話者辨識的模型下載後還是不完整'
+CANNOT = '這個磁碟的格式又不能安全地換掉它'
 KEEPSAKE = FOLDER + '-new'   # 假裝是使用者放在旁邊的備份，不能動
 GONE = 'DEBUG 版意外結束或無法確認身分'
 PLDA, BROKEN = 'plda-parameters.json', '{"broken": true}'   # 檔案在、不是空的，內容讀不起來
@@ -668,7 +670,7 @@ class App:
         temp = subprocess.run(['getconf', 'DARWIN_USER_TEMP_DIR'], capture_output=True, text=True, check=True).stdout.strip()
         self.temp, self.log = Path(temp, 'TemporaryItems'), self.out / f'{a.step}-log.txt'
         self.logger = subprocess.Popen(['/usr/bin/log', 'stream', '--level', 'info', '--style', 'compact', '--predicate',
-                                        f'processID == {a.pid} AND subsystem == "com.weiwei.shiyin" AND category == "transcribe"'],
+                                        f'processID == {a.pid} AND subsystem == "com.weiwei.shiyin"' + ('' if a.step == 'noswap' else ' AND category == "transcribe"')],
                                        stdout=self.log.open('w'), stderr=subprocess.DEVNULL)
         atexit.register(self.logger.kill)
         time.sleep(2)   # log stream 要一下才接上
@@ -853,9 +855,9 @@ def race(app, expect_crash):
 
 def seed(home, kind, out):
     folder = home / FOLDER
-    if kind == 'interrupt':
+    if kind in ('interrupt', 'noswap'):
         damage(folder / BAD_CORE)
-        (out / 'seed-interrupt.json').write_text(json.dumps(snapshot(folder)))
+        (out / f'seed-{kind}.json').write_text(json.dumps(snapshot(folder)))
         return check(f'弄壞 {BAD_CORE}（大小不變）', True)
     target = {'stuck': HOLD_RECHECK, 'offline': HOLD_DIARIZER}[kind]
     (folder / target).unlink()
@@ -1038,9 +1040,34 @@ def resume(app):
     check('錄音檔沒有變', app.audio() == before)
 
 
+def noswap(app):
+    """磁碟不能換模型（F31.9、AC-11）：畫面寫出實際位置；三條會用到模型的路，log 都沒有路徑"""
+    meeting, before, folder = app.meeting()['id'], app.audio(), str(app.folder.resolve())
+    said = lambda text: CANNOT in text and 'Embedding.mlmodelc' in text and f'「{folder}」' in text
+    app.ctl('diarizer')
+    check('設定頁按下載：說換不了，寫出位置和要移走的', app.wait('下載失敗', lambda: app.diarizer().startswith('failed'), 40) and said(app.diarizer()), app.diarizer())
+    app.ctl('rediarize', meeting, 'auto')
+    check('重新辨識說話者：失敗，一樣寫出位置', app.wait('重新辨識失敗', lambda: app.job(meeting, 'rediarize')['status'] == 'failed', 60)
+          and said(app.job(meeting, 'rediarize')['error'] or ''), str(app.job(meeting, 'rediarize').get('error')))
+    old = app.job(meeting, 'transcribe')['id']
+    app.ctl('retranscribe', meeting)   # retry 只重跑失敗的
+    check('重新轉錄：照舊完成，只是沒有分說話者', app.wait('重新轉錄', lambda: app.job(meeting, 'transcribe')['id'] != old
+                                             and app.job(meeting, 'transcribe')['status'] == 'done', 120), str(app.job(meeting, 'transcribe').get('error')))
+    orig = json.loads((app.out / 'seed-noswap.json').read_text())
+    check('原本的檔一個都沒變，錄音檔也沒變', app.files() == orig and app.audio() == before)
+    text = lambda: app.log.read_text(errors='replace')
+    app.wait('log', lambda: 'diarization failed' in text(), 10)
+    time.sleep(2)
+    lines = [l for l in text().splitlines() if 'com.weiwei.shiyin' in l]
+    refused = [l for l in lines if 'not replaced: CannotSwap Embedding.mlmodelc' in l]
+    check('log 有換不成的紀錄和模型的檔名（三次）、有辨識失敗的紀錄', len(refused) >= 3 and any('diarization failed' in l for l in lines), f'{len(refused)} 次；共 {len(lines)} 行')
+    leaks = [l for l in lines if any(p in l for p in (str(app.home), str(app.home.resolve()), folder, FOLDER, '/Users/'))]
+    check('log 沒有任何一行寫出路徑', bool(lines) and not leaks, f'{len(leaks)} 行：{[l.split("] ", 1)[-1][:40] for l in leaks[:5]]}')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('step', choices=['fetch', 'offline', 'launch-args', 'port', 'race', 'seed', 'stuck', 'offline-app', 'interrupt', 'resume'])
+    ap.add_argument('step', choices=['fetch', 'offline', 'launch-args', 'port', 'race', 'seed', 'stuck', 'offline-app', 'interrupt', 'resume', 'noswap'])
     ap.add_argument('paths', nargs='*', type=Path)
     ap.add_argument('--out', type=Path)
     ap.add_argument('--cache', type=Path)
@@ -1056,7 +1083,7 @@ def main():
         with socket.socket() as s:
             s.bind(('127.0.0.1', 0))
             return print(s.getsockname()[1])
-    in_app = a.step in ('race', 'stuck', 'offline-app', 'interrupt', 'resume')
+    in_app = a.step in ('race', 'stuck', 'offline-app', 'interrupt', 'resume', 'noswap')
     if (a.step != 'fetch' and not a.out) or (a.step in ('fetch', 'offline') or in_app) and not a.cache \
             or in_app and not (len(a.paths) == 2 and a.port and a.pid and a.app) or a.step == 'seed' and len(a.paths) != 2:
         ap.error(f'{a.step} 的參數不對')
@@ -1071,10 +1098,10 @@ def main():
     else:
         app = App(a)
         {'race': lambda: race(app, a.expect_crash), 'stuck': lambda: stuck(app), 'offline-app': lambda: offline_app(app),
-         'interrupt': lambda: interrupt(app), 'resume': lambda: resume(app)}[a.step]()
+         'interrupt': lambda: interrupt(app), 'resume': lambda: resume(app), 'noswap': lambda: noswap(app)}[a.step]()
         if not a.expect_crash and a.step != 'interrupt':
             check('最後 app 還在', app.alive())
-        if a.step in ('stuck', 'offline-app', 'interrupt', 'resume'):
+        if a.step in ('stuck', 'offline-app', 'interrupt', 'resume', 'noswap'):
             check('旁邊使用者自己的資料夾沒有動過', snapshot(app.home / KEEPSAKE) == json.loads((a.out / 'keepsake.json').read_text()))
     sys.exit(1 if failed else 0)
 

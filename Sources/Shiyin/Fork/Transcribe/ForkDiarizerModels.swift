@@ -120,11 +120,17 @@ enum ForkDiarizerModels {
                 try await download(items, to: staging)
             }, load: tryLoading)
         } catch {
-            log.error("diarizer models: not replaced: \(String(describing: error), privacy: .public)")
+            // 路徑可能帶使用者名稱，log 只公開種類和模型的檔名（F31.9）
             switch error {
-            case is ForkModelBundle.Damaged: throw Failure.incomplete
-            case let e as ForkModelBundle.CannotSwap: throw Failure.cannotSwap(names: e.names, folder: e.folder)
-            default: throw error
+            case let e as ForkModelBundle.Damaged:
+                log.error("diarizer models: not replaced: Damaged \(e.name, privacy: .public)")
+                throw Failure.incomplete
+            case let e as ForkModelBundle.CannotSwap:
+                log.error("diarizer models: not replaced: CannotSwap \(e.names.joined(separator: ", "), privacy: .public)")
+                throw Failure.cannotSwap(names: e.names, folder: e.folder)
+            default:
+                log.error("diarizer models: not replaced: \(error.logSummary, privacy: .public) \(String(describing: error), privacy: .private)")
+                throw error
             }
         }
     }

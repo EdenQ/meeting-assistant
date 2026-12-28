@@ -48,7 +48,7 @@ struct ForkModelBundle {
         try fm.createDirectory(at: parent, withIntermediateDirectories: true)
         let occupied = bad.contains { fm.fileExists(atPath: folder.appendingPathComponent($0).path) }
         let place = (fm.fileExists(atPath: folder.path) ? folder : parent).resolvingSymlinksInPath()   // 使用者可能把資料夾連到別的磁碟
-        if occupied, try place.resourceValues(forKeys: [.volumeSupportsSwapRenamingKey]).volumeSupportsSwapRenaming == false {
+        if occupied, try !Self.canSwap(place) {
             let names = Set(sha256.keys.map { String($0.prefix { $0 != "/" }) }).sorted()
             throw CannotSwap(names: names.filter { fm.fileExists(atPath: folder.appendingPathComponent($0).path) && !isIntact($0, in: folder) },
                              folder: place.path)
@@ -70,6 +70,13 @@ struct ForkModelBundle {
         }
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         for name in bad { try Self.put(staged.appendingPathComponent(name), at: folder.appendingPathComponent(name)) }
+    }
+
+    private static func canSwap(_ place: URL) throws -> Bool {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "maDebugNoSwap") { return false }   // check.sh #30：當成不支援對調的磁碟
+        #endif
+        return try place.resourceValues(forKeys: [.volumeSupportsSwapRenamingKey]).volumeSupportsSwapRenaming != false
     }
 
     /// 新舊對調（`RENAME_SWAP`）是一次完成的：任何時候被中斷，原處不是舊的就是新的。失敗時原處沒變

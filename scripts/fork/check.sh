@@ -2,7 +2,7 @@
 # fork 的回歸檢查（fork design §F0.4；PLAN-fork-5.0 §8.1、階段 3a）：一個指令跑完能自動化的 1～12 項，輸出 markdown 摘要。
 # 用法：scripts/fork/check.sh [--quick] [--only 3,5,I1] [--base-app <舊版.app> | --base-ref <tag>] [--out <資料夾>] [--keep] [--clean-cache]
 #   --quick        只跑靜態的（不建 app、不開 DEBUG 版）：3（原始碼）、4（repo）、T、I1、I2、L、11、12
-#   --only         只跑這幾項（逗號分隔，只收 1～30、I1、I2、L、T、S；不認得或一項都沒有就 exit 2）；
+#   --only         只跑這幾項（逗號分隔，只收 1～31、I1、I2、L、T、S；不認得或一項都沒有就 exit 2）；
 #                  需要的建置、DEBUG 版會自己做（加 --quick 時 3、4 只做靜態的部分，選到的其他項目照常建置）
 #   --base-app     品牌逐鍵比對的基準；預設用 HEAD^ 之前最近的 fork tag 在本機建（快取在 ~/Library/Caches/ShiyinBuild/check/base/<tag>）
 #   --out          摘要、log、截圖放這裡（預設 $TMPDIR/shiyin-check-<時間>）
@@ -104,7 +104,7 @@ item() {
   echo "${status}（$(( $(date +%s) - t0 )) 秒）${NOTE:+：$NOTE}"
   ROWS+=("$id|$title|$status|$(( $(date +%s) - t0 ))|$EVID|$NOTE")
 }
-add_row() { ROWS+=("$1|$2|$3|$4|$5|$6"); printf '%-4s %s … %s%s\n' "$1" "$2" "$3" "${6:+：$6}"; }   # 不經過 item 的列（4u、C）
+add_row() { ROWS+=("$1|$2|$3|$4|$5|$6"); printf '%-4s %s … %s%s\n' "$1" "$2" "$3" "${6:+：$6}"; }   # 不經過 item 的列（C）
 # 在 log 裡記一行指令並執行
 run() { echo "\$ $*"; "$@"; local c=$?; echo "→ exit $c"; return $c; }
 
@@ -193,11 +193,10 @@ i_f1() {
     need_build || { NOTE="建置失敗"; return 1; }
     apps=(--app "$REL_APP" --app "$DBG_APP")
   fi
-  run python3 "$ROOT/scripts/fork/check-f1.py" ${apps[@]+"${apps[@]}"} --update-url || fail=1
+  run python3 "$ROOT/scripts/fork/check-f1.py" ${apps[@]+"${apps[@]}"} || fail=1
   run xcrun swiftc -swift-version 5 -module-cache-path "$RUN/mc" -o "$RUN/brand-hooks" \
     "$ROOT/scripts/fork/brand-hooks-test/main.swift" "$ROOT/Sources/Shiyin/Fork/Brand.swift" && run "$RUN/brand-hooks" || fail=1
-  if [ $fail = 1 ]; then NOTE="$(grep -E '^FAIL|^ok   |^FAIL ' "$LOG" | grep '^FAIL' | head -2 | cut -c6-80 | tr '\n' '；')"
-  elif grep -q '^SKIP' "$LOG"; then NOTE="子項 SKIP：$(grep '^SKIP' "$LOG" | head -1 | cut -c6-60)…"; fi
+  if [ $fail = 1 ]; then NOTE="$(grep -E '^FAIL|^ok   |^FAIL ' "$LOG" | grep '^FAIL' | head -2 | cut -c6-80 | tr '\n' '；')"; fi
   return $fail
 }
 
@@ -227,6 +226,10 @@ i_l10n() {
 }
 
 # ---------- DEBUG 版 ----------
+make_test_app() {   # 測試專用 bundle id 的複本：不寫正式網域、不搶 shiyin://、.shiyin（fork design §F0.4）；已經有的就重做
+  TEST_APP="$(isolate_debug_app "$DBG_APP" "$RUN/debug-test")" || { echo "做不出測試 id 的 DEBUG 版"; TEST_APP=""; return 1; }
+  echo "DEBUG 版複本：${TEST_APP}（bundle id ${MA_TEST_DOMAIN}）"
+}
 start_debug() {   # start_debug <AppleLanguages 的語言：zh-Hant、en>（只寫 zh 會解析成簡體）
   # DBG_ISLAND=YES：錄音島開著、放在桌面層（#15；平常 NO，不出現在畫面上）；home 另外開一個資料夾
   local lang="$1" home="$RUN/home-$1${DBG_ISLAND:+-island}" exe pid="" island="${DBG_ISLAND:-NO}" behind=""
@@ -234,10 +237,7 @@ start_debug() {   # start_debug <AppleLanguages 的語言：zh-Hant、en>（只�
   local running
   running="$(debug_apps)" || { echo "列不出程序"; return 1; }
   [ -z "$running" ] || { echo "已經有 DEBUG 版在跑：$running"; return 1; }
-  if [ -z "$TEST_APP" ]; then   # 測試專用 bundle id 的複本：不寫正式網域、不搶 shiyin://、.shiyin（fork design §F0.4）
-    TEST_APP="$(isolate_debug_app "$DBG_APP" "$RUN/debug-test")" || { echo "做不出測試 id 的 DEBUG 版"; TEST_APP=""; return 1; }
-    echo "DEBUG 版複本：${TEST_APP}（bundle id ${MA_TEST_DOMAIN}）"
-  fi
+  [ -n "$TEST_APP" ] || make_test_app || return 1
   exe="$TEST_APP/Contents/MacOS/Shiyin"
   # DBG_ENV=名稱=值：只在這次啟動多給一個環境變數（#30 的 REGISTRY_URL）
   # KEEP_HOME=1：沿用上一次的暫存 SHIYIN_HOME（#16 測重啟），不清空
@@ -453,21 +453,37 @@ i_f27() {   # F27 使用統計拿掉了（fork design §F27.6）：建置結果�
   stop_debug || { NOTE="DEBUG 版結束不了"; return 1; }
   return $c
 }
-i_f30() {   # F30 說話者辨識的模型（fork design §F30.5）：離線；假的 Hugging Face 伺服器，下載中轉錄、缺檔重試、連不上網路、換檔途中被關掉、重開各開一次 DEBUG 版
+i_f30() {   # F30 說話者辨識的模型（fork design §F30.5）：離線；假的 Hugging Face 伺服器，下載中轉錄、缺檔重試、連不上網路、換檔途中被關掉、重開、磁碟不能換模型各開一次 DEBUG 版
   local s="$ROOT/scripts/fork/f30-diarizer-models-check.py" models="$CACHE/diarizer-models" home="$RUN/home-zh-Hant" port phase c=0
   EVID="logs/30.log、f30/"
   run python3 "$s" fetch --cache "$models" || { NOTE="拿不到測試用的模型（第一次跑要網路）"; return 1; }
   run python3 "$s" offline --out "$OUT/f30" --cache "$models" --control || c=1
   port="$(python3 "$s" port)" || return 1
   stop_debug || { NOTE="前一個 DEBUG 版結束不了"; return 1; }
-  for phase in race stuck offline interrupt resume; do
+  for phase in race stuck offline interrupt resume noswap; do
     if [ "$phase" != race ] && [ "$phase" != resume ]; then run python3 "$s" seed "$home" "$phase" --out "$OUT/f30" || return 1; fi
-    KEEP_HOME="$([ "$phase" = race ] || echo 1)" DBG_EXTRA="$(python3 "$s" launch-args)" DBG_ENV="REGISTRY_URL=http://127.0.0.1:$port" start_debug zh-Hant \
+    KEEP_HOME="$([ "$phase" = race ] || echo 1)" DBG_EXTRA="$(python3 "$s" launch-args) $([ "$phase" != noswap ] || echo "-maDebugNoSwap YES")" DBG_ENV="REGISTRY_URL=http://127.0.0.1:$port" start_debug zh-Hant \
       || { NOTE="DEBUG 版開不起來（${phase}）"; return 1; }
     run python3 "$s" "${phase/offline/offline-app}" "$HOME_DIR" "$CTL" --out "$OUT/f30" --cache "$models" --port "$port" --pid "$DBG_PID" --app "$TEST_APP" || c=1
     if [ "$phase" = interrupt ] && ! owned_pid "$DBG_PID" "$TEST_APP"; then DBG_PID=""; fi   # 腳本自己結束它的
     stop_debug || { NOTE="DEBUG 版結束不了（${phase}）"; return 1; }
   done
+  return $c
+}
+i_f31() {   # F31 搬 repo（fork design §F31.8 AC-1、AC-4）：發布檢查、憑證匯出的負對照；清掉舊更新網址各開一次 DEBUG 版
+  local s="$ROOT/scripts/fork/f31-update-url-check.py" phase c=0
+  EVID="logs/31.log、f31/"
+  run python3 "$ROOT/scripts/fork/f31-release-check-test.py" --out "$OUT/f31" || c=1
+  run python3 "$s" offline --out "$OUT/f31" --control || c=1
+  for phase in builtin nobuiltin custom builtin-off nobuiltin-off; do   # -off：不呼叫（失效對照）
+    stop_debug || { NOTE="DEBUG 版結束不了"; return 1; }
+    make_test_app || return 1
+    run python3 "$s" seed "$phase" --app "$TEST_APP" --domain "$MA_TEST_DOMAIN" --out "$OUT/f31" || return 1
+    DBG_EXTRA="$([ "$phase" = "${phase%-off}" ] || echo "-maUpdateURLOff YES")" start_debug zh-Hant || { NOTE="DEBUG 版開不起來（${phase}）"; return 1; }
+    run python3 "$s" app "$phase" --ctl "$CTL" --pid "$DBG_PID" --domain "$MA_TEST_DOMAIN" --out "$OUT/f31" || c=1
+  done
+  stop_debug || { NOTE="DEBUG 版結束不了"; return 1; }
+  make_test_app || return 1   # 之後的項目用沒改過 Info.plist 的
   return $c
 }
 i_ig2() {   # F17 的後續 IG2、第八次整併（fork design §F17.5、§F0.7）：另外開一次 DEBUG 版；復原撞名要重開（app 關著時放檔），修正前的對照用 -maImportGuardOff YES 啟動
@@ -549,11 +565,8 @@ item I1 "接點隔離（isolation-check）" i_iso
 item I2 "隔離檢查的回歸測試" i_isotest
 item L "介面字串（l10n.py check）" i_l10n
 item 4 "F1 名稱、網址、圖示、接點" i_f1
-if want 4 && grep -q '^SKIP' "$OUT/logs/4.log" 2>/dev/null; then   # 唯一定義成可選的子項（fork design §F0.4）
-  add_row 4u "CI 的更新網址（vars.SHIYIN_UPDATE_URL）" SKIP 0 logs/4.log "$(grep '^SKIP' "$OUT/logs/4.log" | head -1 | cut -c6-90)"
-fi
 SESSION_REASON=""
-if want 5 || want 6 || want 7 || want 9 || want 10 || want 14 || want 15 || want 16 || want 17 || want 18 || want 19 || want 20 || want 21 || want 22 || want 23 || want 24 || want 25 || want 27 || want 28 || want 29 || want 30 || want S; then
+if want 5 || want 6 || want 7 || want 9 || want 10 || want 14 || want 15 || want 16 || want 17 || want 18 || want 19 || want 20 || want 21 || want 22 || want 23 || want 24 || want 25 || want 27 || want 28 || want 29 || want 30 || want 31 || want S; then
   DEBUG_WANTED=1; HANDLERS_REQUIRED=1
   # 必要條件（fork design §F0.4）：任一步不成立，5～10、14、15、S 全部 FAIL，不會沒核對就照跑
   {
@@ -586,9 +599,10 @@ if want 5 || want 6 || want 7 || want 9 || want 10 || want 14 || want 15 || want
     item 28 "F25 開始錄音時先暫停麥克風（雙聲道從 0 秒是 0、mic_pauses 從 0、關著與只錄麥克風照舊）" i_f25
     item 29 "F27 使用統計拿掉了（建置結果、舊的檔案不動、錄音後不產生）" i_f27
     item 30 "F30 說話者辨識的模型（下載中轉錄不當機、缺檔和壞檔只換那一個、換不成不會少檔、連不上時明確失敗）" i_f30
+    item 31 "F31 搬 repo（清掉存著的舊更新網址、發布檢查、憑證匯出）" i_f31
   else
     cat "$OUT/logs/debug-start.log"
-    for id in 5 6 7 18 20 9 10 14 S 16 15 17 19 21 22 23 24 25 27 28 29 30; do item "$id" "DEBUG 版的項目" i_session_fail; done
+    for id in 5 6 7 18 20 9 10 14 S 16 15 17 19 21 22 23 24 25 27 28 29 30 31; do item "$id" "DEBUG 版的項目" i_session_fail; done
   fi
 fi
 item 11 "DF5（TSan LockedValue）" i_tsan
