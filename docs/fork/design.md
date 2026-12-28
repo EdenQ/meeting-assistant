@@ -2965,7 +2965,7 @@ SIGSEGV 沒辦法用 `catch` 擋，所以要在交給 CoreML 之前核對內容�
      - 伺服器恢復：只補 `wespeaker_v2`，裝好、標記更新、沒有暫存、重新辨識說話者成功。
   6. `noswap`（F31.9）：弄壞 `Embedding` 的 `coremldata.bin`，用 `-maDebugNoSwap YES` 啟動，`ForkModelBundle` 就當成磁碟不支援對調（真的 exFAT 由離線那一段測；app 去讀掛載的映像，macOS 可能跳出「取用卸除式磁碟」的詢問）。按下載、重新辨識說話者、重新轉錄各一次：前兩個失敗，訊息寫出 `Embedding.mlmodelc` 和資料夾的實際位置；轉錄照舊完成、不分說話者。這段時間 app 的 log（`com.weiwei.shiyin` 全部的類別）有換不成、辨識失敗的紀錄和模型的檔名，沒有任何一行寫出 `SHIYIN_HOME` 或模型資料夾的路徑。
   - 每一段前後錄音檔的 SHA-256 都一樣；第一次轉錄完成後 app 會壓成 m4a（上游的功能），那一次比長度。
-- **負對照**（會讓 DEBUG 版當掉，所以不放進 check.sh）：`--phase race --expect-crash` 對修正前的版本跑，要看到 app 不見、錄音檔還在。實作時由 Claude 跑一次，結果寫在 commit 訊息。`interrupt`、`resume` 也對 b138adab（FIX2-DIARPREP 之前）跑一次，要判成不符。`stuck` 對 3d188055（FIX3-DIARPREP 之前）跑一次，旁邊使用者的資料夾會被刪掉，要判成不符。
+- **負對照**（會讓 DEBUG 版當掉，所以不放進 check.sh）：`--phase race --expect-crash` 對修正前的版本跑，要看到 app 不見、錄音檔還在。實作時由 Claude 跑一次，結果寫在 commit 訊息。`interrupt`、`resume` 也對 cd7b6cc8（FIX2-DIARPREP 之前）跑一次，要判成不符。`stuck` 對 c220e186（FIX3-DIARPREP 之前）跑一次，旁邊使用者的資料夾會被刪掉，要判成不符。
 - 受影響的既有項目：#5、#16、#17、#26、#27。
 
 ### F30.6 其他模型
@@ -2985,7 +2985,7 @@ SIGSEGV 沒辦法用 `catch` 擋，所以要在交給 CoreML 之前核對內容�
 
 ## F31. 搬到新的 repo，發過渡版 5.5.5（F31，DF38）
 
-requirements F31（2026-12-24 使用者決定）。現況是 2026-12-24 對 main `2ba74bfe`、兩個 repo 的唯讀查詢。下面「舊 repo」是 `EdenQ/Shiyin`，「新 repo」是 `EdenQ/meeting-assistant`。
+requirements F31（2026-12-24 使用者決定）。現況是 2026-12-24 對 main `3082cc2a`、兩個 repo 的唯讀查詢。下面「舊 repo」是 `EdenQ/Shiyin`，「新 repo」是 `EdenQ/meeting-assistant`。
 
 ### F31.1 現況
 
@@ -3151,8 +3151,9 @@ GitHub 的文件寫一次推超過 3 個 tag 不會產生事件，但不能只�
   - 每個提交的作者名字和信箱（git 的正常內容，含上游作者和貢獻者）；
   - 2 個上游提交的訊息裡有一個測試登入用的信箱；
   - `scripts/fork/check-test.py` 的家目錄路徑是假名。
-- 上面這些在舊 repo 都已經公開。**不改寫歷史**：改了所有 SHA 都會變，接點的基準、19 個 tag、文件裡引用的提交全部對不上，也違反「保留原作者的提交紀錄」；舊 repo 封存後仍然公開，改寫也藏不住。
-- 之後的提交要不要換成 GitHub 的 noreply 信箱，由使用者決定（只影響之後的）。
+- 上面這些在舊 repo 都已經公開。**已經公開的歷史（`3fbcaaa2` 和更早的提交、19 個 tag）不改寫**：改了所有 SHA 都會變，接點的基準、19 個 tag、文件裡引用的提交全部對不上，也違反「保留原作者的提交紀錄」；舊 repo 封存後仍然公開，改寫也藏不住。
+- 之後的提交用 GitHub 的 noreply 信箱（U0，2026-12-24 起）。
+- **還沒推送的提交改寫過**（使用者 2026-12-28 同意）：B2 之前檢查 `3fbcaaa2` 之後的 29 個提交，拿掉 `design.md` 裡的本機專案路徑，作者和提交者的舊信箱換成 noreply。除了路徑那兩行，檔案內容不變；提交訊息和文件裡引用的 SHA 跟著改。
 
 ### F31.6 舊 repo 的 5.5.5 怎麼發
 
@@ -3402,7 +3403,7 @@ app 名稱和資料都不變。每一步等統一入口說可以了再做，不�
 |---|---|---|
 | 1 | Windows 的三個 workflow 要不要在新 repo 停用 | **待使用者確認**：停用兩個，`release-windows.yml` 和 `windows-gpu-pack.yml`（U2）。會議助手只做 Mac，用不到；選到它們手動執行時可能建立 Release（§F31.1），Windows 的檔又不改。`windows.yml`（測試）不用停用：不發布，平常也不會觸發。原本建議三個都不用停用，REV2-NEWREPO 查到舊 tag 的問題後改的。使用者不同意的話，B3 之前先改 U2、B3 和 AC-17 的清單，並寫明這兩個不手動執行 |
 | 2 | 舊的 19 個 Release 要不要搬到新 repo | 不搬。舊 repo 封存後還看得到；搬過去的舊版 app 內建的還是舊網址 |
-| 3 | 之後的提交要不要換成 GitHub 的 noreply 信箱 | 要，而且在實作 NR1 之前換（U0）。提交的信箱會一直公開；只改這個專案的 git 設定，舊的提交不動 |
+| 3 | 之後的提交要不要換成 GitHub 的 noreply 信箱 | 要，而且在實作 NR1 之前換（U0）。提交的信箱會一直公開；只改這個專案的 git 設定。已經公開的提交不動；`3fbcaaa2` 之後還沒推送的，使用者 2026-12-28 同意改寫成 noreply（§F31.5） |
 | 4 | 什麼時候封存 | 場次 10 通過就封存。封存可以解除，舊 repo 仍然供 5.5.4 更新 |
 | 5 | 同不同意代理在搬遷期間操作新 repo | 同意，範圍照 §F31.7「A0 要使用者同意的範圍」。沒有這個同意，B2 之後都不能做 |
 
