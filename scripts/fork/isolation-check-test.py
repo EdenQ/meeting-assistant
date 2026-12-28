@@ -623,6 +623,11 @@ def design(*listed, fid='F2', heading='由 fork 接管的上游檔', fence=''):
             f'#### {heading}\n\n{fence}\n{items}\n{fence}\n\n#### 計算\n\n- `{BIG}`：只是提到\n\n## F99. 後面的功能\n\n- `{BIG}`：只是提到\n')
 
 
+def fake(before='', item=None, heading='#### 由 fork 接管的上游檔', chapter='## F2. 這個功能', after='', lead=''):
+    """設計文件只有一份清單，前後可以夾東西：看起來像清單、畫面上不是的都不能算。lead 在章的標題前面，before、after 夾著清單"""
+    return f'# 設計\n\n{lead}{chapter}\n\n{before}{heading}\n\n{item or f"- `{BIG}`：版面重寫"}\n{after}\n'
+
+
 def own(says, path=BIG, drop=range(1, 43), entries=None, doc=None, after=None, then=None, fid='F2'):
     """拿掉 drop、加一行沒標記的，登記接管、寫設計文件，再做 then；輸出要有 says（每一項，失敗的原因要對）"""
     def setup(repo):
@@ -703,6 +708,54 @@ def o_unseen(repo):
 
 NO_MARK, UNREGISTERED = '加的這一行沒有 MA-FORK 標記', f'{BIG}（基準第 1-42 行）'
 VOICE_SQL = 'func f() { try db.execute(sql: "INSERT INTO voiceprints (a) VALUES (1)") }'
+ITEM, HEAD = f'- `{BIG}`：版面重寫', '#### 由 fork 接管的上游檔'
+# 畫面上不是正式清單的（REV-F28-1 P2-1 和同一類）
+FAKES = [
+    ('tilde', design(BIG, fence='~~~')),
+    ('tilde-heading', fake('~~~text\n', after='~~~\n')),
+    ('backtick-heading', fake('```text\n', after='```\n')),
+    ('fence-indented', fake('   ~~~\n', heading='   ' + HEAD, item='   ' + ITEM, after='   ~~~\n')),
+    ('fence-other-kind', fake('~~~\n```\n', after='~~~\n')),
+    ('fence-shorter-close', fake('`````\n```\n', after='`````\n')),
+    ('fence-close-with-text', fake('```\n``` 不是結尾\n', after='```\n')),
+    ('fence-unclosed', fake('~~~\n')),
+    ('fence-unclosed-earlier', fake(lead='## F1. 別的\n\n```\n\n')),
+    ('fence-inline-code-first', fake('```a``` 是行內程式碼，不是圍欄\n\n```\n', after='```\n')),
+    ('fence-after-literal', fake('    ```\n\n```\n', after='```\n')),   # 第一個是縮排的程式碼
+    ('fence-in-list-ended', fake('- 項目\n\n  ```\n  內容\n\n```\n', after='```\n')),
+    ('fence-after-list-mark', fake('- ```\n  內容\n  ```\n\n```\n', after='```\n')),
+    ('indented-code', fake(item='    ' + ITEM)),
+    ('indented-item', fake(item='  ' + ITEM)),
+    ('tab-item', fake(item='\t' + ITEM)),
+    ('indented-heading', fake(heading='    ' + HEAD)),
+    ('html-comment', fake(item='<!--\n' + ITEM, after='-->\n')),
+    ('html-comment-heading', fake('<!--\n', after='-->\n')),
+    ('html-comment-chapter', fake(lead='<!--\n', after='-->\n')),
+    ('html-comment-fence', fake('<!--\n```\n-->\n```\n', after='```\n')),
+    ('html-comment-in-list', fake('- <!--\n  ```\n  -->\n\n```\n', after='```\n')),
+    ('html-pre', fake('<pre>\n', after='</pre>\n')),
+    ('html-details', fake('<details>\n', after='</details>\n')),
+    ('quote', fake(item='> ' + ITEM)),
+    ('quote-heading', fake(heading='> ' + HEAD)),
+    ('other-content-first', fake(item='以前的寫法：\n\n' + ITEM)),
+    ('other-bullet', fake(item='* ' + ITEM[2:])),
+    ('strikethrough', fake(item=f'- ~~`{BIG}`~~：版面重寫')),
+    ('fenced-chapter', fake(lead='## F1. 別的\n\n~~~\n', chapter='## F2. 例子\n~~~')),
+    ('fenced-chapter-end', fake(lead='## F1. 別的\n\n```\n## F2. 例子\n```\n\n', chapter='### F1.1 別的')),
+    ('indented-next-chapter', fake('  ## F3. 下一章\n\n')),
+    ('tab-next-chapter', fake('##\tF3. 下一章\n\n')),
+    ('underlined-next-chapter', fake('F3. 下一章\n---\n\n')),
+    ('underlined-title', fake('另一份\n===\n\n')),
+]
+# 正式的清單，前面有各種正常的寫法
+LISTS = [
+    ('plain', fake()),
+    ('blank-between', fake(item=f'- `{SMALL}`：另一個\n\n{ITEM}')),
+    ('fences-before', fake(lead='## F1. 別的\n\n~~~text\n```\n## F3. 假的\n~~~\n\n````\n```\n<!--\n````\n\n')),
+    ('fake-chapter-in-fence', fake('```\n## F3. 圍欄裡的假標題，不會讓這一章提早結束\n```\n\n')),
+    ('fence-in-list', fake(lead='- 項目\n\n  ```json\n  "a": [\n  ]\n  ```\n\n      ```bash\n      x\n      ```\n\n')),
+    ('html-after', fake(after='\n<!-- 後面的註解 -->\n')),
+]
 OWNED_CASES = [
     # 門檻：30% 以上而且至少 40 行，剛好在線上的算、少一行不算
     ('owned', own([f'接管 {BIG}：由 F2 接管：基準 140 行，拿掉、換掉 42 行（30.0%），加 1 行。版面重寫', 'PASS']), 0),
@@ -738,6 +791,8 @@ OWNED_CASES = [
     ('owned-design-other-heading', own('沒有列在 docs/fork/design.md', doc=design(BIG, heading='由 fork 接管的上游檔（草稿）')), 1),
     ('owned-design-no-reason', own('沒有列在 docs/fork/design.md', doc=design(BIG).replace('：版面重寫', '：')), 1),
     ('owned-design-example', own('沒有列在 docs/fork/design.md', doc=design(BIG, fence='```')), 1),
+    *[(f'owned-design-{name}', own(['沒有列在 docs/fork/design.md', UNREGISTERED], doc=doc), 1) for name, doc in FAKES],
+    *[(f'owned-design-ok-{name}', own('PASS', doc=doc), 0) for name, doc in LISTS],
     # 只免標記和登記，其他照掃
     ('owned-other-file', own(NO_MARK, then=lambda repo: write(repo, SMALL, read(repo, SMALL) + 'let extra = 1\n')), 1),
     ('owned-absent', own('還有「RemovedFoo」', then=o_absent), 1),

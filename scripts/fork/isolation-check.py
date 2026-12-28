@@ -197,26 +197,45 @@ def owned_paths(f):
     return [e['file'] for e in entries if isinstance(e, dict) and isinstance(e.get('file'), str)] if isinstance(entries, list) else []
 
 
+FENCE = re.compile(r'( {0,3})(`{3,}|~{3,})(.*)')
+LIST_MARK = r'(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)'
+
+
 def owned_in_design(fid):
-    """docs/fork/design.md 的「## F#.」那一章裡，標題剛好是 OWN_HEADING 的那一段列的檔：一行一個「- `完整路徑`：理由」。
-    別的章、別的段提到的都不算；``` 裡的也不算"""
+    """docs/fork/design.md 核准接管的檔：回傳 (路徑, 從第幾行起看不準、不再算（沒有就是 0）)。只認一種固定的寫法，全部頂格：
+      「## F#. …」那一章 → 剛好是 OWN_HEADING 的標題 → 緊接著的「- `完整路徑`：理由」，一行一個，中間可以空行；
+      出現別的內容清單就結束（縮排的程式碼、引用、註解、內文都是「別的內容」）。
+    這不是完整的 Markdown 解析，只要求一件事：畫面上不是正式清單的，不能算。圍欄照開頭的種類和長度找結尾，沒關就到檔尾；
+    標題多認幾種（縮排、===、---），只會讓章提早結束；看不準的（圍欄外的 HTML、清單記號後面的圍欄、縮排比開頭少的圍欄內容）
+    從那一行起都不算"""
     try:
         text = open(os.path.join(ROOT, 'docs', 'fork', 'design.md'), encoding='utf-8').read()
     except FileNotFoundError:
-        return set()
-    out, chapter, listing, fence = set(), False, False, False
-    for line in text.split('\n'):
-        if line.lstrip().startswith('```'):
-            fence = not fence
-        elif fence:
-            continue
-        elif m := re.match(r'(#{1,6}) +(.*?)\s*$', line):
-            if len(m.group(1)) <= 2:
-                chapter = m.group(1) == '##' and m.group(2).startswith(fid + '.')
-            listing = chapter and m.group(2) == OWN_HEADING
-        elif listing and (m := re.match(r'- `([^`]+)`：\s*\S', line)):
-            out.add(m.group(1))
-    return out
+        return set(), 0
+    out, chapter, listing, fence = set(), False, False, None
+    for n, line in enumerate(text.split('\n'), 1):
+        if fence:
+            indent, char, length = fence
+            if line.strip(' \t') and len(line.expandtabs(4)) - len(line.expandtabs(4).lstrip(' ')) < indent:
+                return out, n   # 清單項目裡的圍欄，項目結束就跟著結束；也可能是頂層的圍欄，分不出來
+            if re.fullmatch(rf' {{0,3}}{re.escape(char)}{{{length},}}[ \t]*', line):
+                fence = None
+        elif (m := FENCE.fullmatch(line)) and not (m[2][0] == '`' and '`' in m[3]):
+            fence, listing = (len(m[1]), m[2][0], len(m[2])), False
+        elif re.match(rf' {{0,3}}(?:{LIST_MARK}*<|{LIST_MARK}+(?:```|~~~))', line):
+            return out, n
+        elif re.match(r' {0,3}#{1,6}(?:[ \t]|$)', line):
+            if re.match(r' {0,3}#{1,2}(?:[ \t]|$)', line):
+                chapter = line.startswith(f'## {fid}.')
+            listing = chapter and re.fullmatch(rf'#{{3,6}} {re.escape(OWN_HEADING)}', line) is not None
+        elif re.fullmatch(r' {0,3}(?:=+|-+)[ \t]*', line):   # 上一行可能是標題
+            chapter = listing = False
+        elif listing and line.strip(' \t'):
+            m = re.match(r'- `([^`]+)`：\s*\S', line)
+            listing = m is not None
+            if m:
+                out.add(m[1])
+    return out, 0
 
 
 def read_owned(manifest, base):
@@ -226,7 +245,7 @@ def read_owned(manifest, base):
     for fid, f in manifest['features'].items():
         if 'ownedFiles' not in f:
             continue
-        where, design = f'manifest {fid}.ownedFiles', owned_in_design(fid)
+        where, (design, unsure) = f'manifest {fid}.ownedFiles', owned_in_design(fid)
         if not isinstance(f['ownedFiles'], list):
             problems.append(f'{where}：要是陣列')
             continue
@@ -240,7 +259,8 @@ def read_owned(manifest, base):
             if path in NOT_OWNABLE:
                 bad.append(f'{where}：{path} 不能接管：有別的檢查靠它的接點或原始碼（isolation-check.py 的 NOT_OWNABLE）')
             if path not in design:
-                bad.append(f'{where}：{path} 沒有列在 docs/fork/design.md「## {fid}.」那一章的「{OWN_HEADING}」底下（一行「- `完整路徑`：理由」）')
+                bad.append(f'{where}：{path} 沒有列在 docs/fork/design.md「## {fid}.」那一章的「{OWN_HEADING}」底下（標題後面緊接著，一行「- `完整路徑`：理由」'
+                           + (f'；第 {unsure} 行起看不準、不算，見 owned_in_design）' if unsure else '）'))
             if path in first:
                 bad.append(f'{where}：{path} 重複登記（{first[path]} 已經接管）')
                 owned.pop(path, None)
