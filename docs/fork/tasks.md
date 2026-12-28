@@ -109,10 +109,13 @@
   - 問題：`scripts/fork/f16-voice-learn-check.py:111` 的 `win()` 送出改名後最多等 3 秒資料庫寫入，逾時也不報錯就往下走，後面的斷言才失敗，看起來像產品問題（`:1659` 同樣寫法）。
   - 做法：逾時時直接記成前置條件失敗（寫明是等待逾時），上限改得寬一點（例如 10 秒，與 `wait_until` 預設相同）。
   - 驗證：#17 連跑 3 次都 PASS；人為把 DEBUG 的送出延後超過上限時，報的是「前置：等待逾時」而不是後面的斷言。
-- [ ] **P3-7 F20 DEBUG 假通知中心晚到的回呼會覆寫狀態**（REV2-UF5 之後的審查；只影響 DEBUG，待確認重現）
+- [ ] **P3-7 F20 的測試：假通知中心晚到的回呼會覆寫狀態、別的工作的通知會擠進來**（REV2-UF5 之後的審查；REL555B 的 #22。只影響 DEBUG 和測試，第一點待確認重現）
   - 問題：`ForkQuietFakeCenter`（`Sources/Shiyin/Fork/Quiet/QuietDebug.swift:60`）切換假／真（`set`，`:92`）或 `release`（`:109`）之後，前一個狀態留下、晚到的回呼仍會寫入權限狀態或 `ForkQuietRecording` 的紀錄，蓋掉新的狀態，check.sh #22（F20）的判斷可能看到舊值。正式版沒有假通知中心。
   - 做法：每次切換加一個世代編號，回呼帶著發出時的編號，不是目前的世代就丟掉（只記一筆 `stale`）。
   - 驗證：DEBUG `maquiet center hold on` 卡住一個回呼 → 切回 real 再切 fake → `release`：狀態維持最後設的值；失效對照不比世代時會被覆寫。check.sh #22 PASS。
+  - 另一個問題（2026-12-28，5.5.5 的完整 check.sh 偶發 FAIL，單獨重跑兩次都 PASS）：`scripts/fork/f20-quiet-recording-check.py:126` 的 `boundary()` 沒等前一段測試錄音的轉錄做完。它的「轉錄失敗」通知剛好卡進同一個假通知中心，放行時先把假權限改成「允許」，被測的那一則不用再問，測試就報「沒有走到授權詢問」（`:144`）。被測的通知在錄音中交出、沒有聲音，產品行為是對的。這時提早返回，又沒停掉錄音、沒切回真實，後面 `maquiet early on` 的對照跟著失敗。
+  - 另一個做法：`boundary()`、`switch_real()` 開始前先等 `jobs` 沒有排隊、執行中的工作，再清掉紀錄；`boundary()` 不管從哪裡返回，都要停掉自己開始的錄音、放開卡住的回呼、切回真實（`try`／`finally`）。
+  - 另一個驗證：故意讓前一段的轉錄在假通知中心開著時結束，修正前 FAIL、修正後 PASS；故意讓第一次授權那一項失敗，後面的對照不跟著失敗；#22 連跑 3 次都 PASS。
 - [ ] **P3-8 復原說話者時，非合併的復原也跑 `isLegacyMerge`**（F16 FIX-S9 的審查）
   - 問題：`SpeakerUndo.swift:110` 在 `mergeFrom` 是 nil（不是這版記下的合併）時，都會呼叫 `ForkUndoNotice.isLegacyMerge`（`Sources/Shiyin/Fork/Voiceprints/UndoNotice.swift:28`）。它對快照裡每兩位說話者各組 4 種合併說明比對，說話者多時是 O(n²) 的字串組合，在復原的資料庫交易裡跑。
   - 做法：先用 label 的固定字樣（「合併到」「into」「合并到」）快速排除，再做兩兩比對；或先從 label 拆出兩個名字再查。結果要跟現在完全相同。
