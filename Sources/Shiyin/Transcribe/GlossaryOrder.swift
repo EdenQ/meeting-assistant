@@ -15,7 +15,7 @@ enum GlossaryOrder {
         var related: Int
     }
 
-    /// groups[i] 是 terms[i] 在哪些群組（design §100.2；公司的詞是空的，長度不夠當成沒有）
+    /// groups[i] 是 terms[i] 在哪些群組（design §100.2；長度不夠當成沒有）   // MA-FORK(F28)
     static func rank(_ terms: [String], _ context: GlossaryContext, groups: [[Int64]] = []) -> Ranked {
         let meeting = folded(context.meeting), folder = context.folder.map(folded), recent = context.recent.map(folded)
         let keys = terms.map(folded)

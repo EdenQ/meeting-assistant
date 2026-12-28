@@ -21,33 +21,23 @@ struct EnvironmentStatus: Equatable {
         let codex = codexTool?.url
         let agy = Paths.findTool("agy")
         let mic = AVCaptureDevice.authorizationStatus(for: .audio)
-        // 正式轉錄用企業伺服器：這台 Mac 不用轉錄模型（R50.7）
-        let server = AppSettings.usesEnterpriseTranscription
-        var items: [Item] = []
-        if let account = EnterpriseServer.shared.account {
-            let signedIn = EnterpriseServer.shared.isSignedIn
-            items.append(Item(name: EnterpriseServer.named(String(localized: "企業伺服器"), cloud: String(localized: "拾音雲端")), ok: signedIn,
-                              detail: String(localized: "已登入 \(account.email)（\(account.serverName)）"),
-                              fix: String(localized: "登入已失效：到「設定 → 帳號」重新登入"), required: server))
-        }
         // 第一項是預設會議語言的模型（Qwen3-ASR 或 Breeze，design §32.6、§41.3）；預設語言用 large-v3-turbo 時看中文的
         let defaultLanguage = AppSettings.defaultMeetingLanguage
         let main = defaultLanguage.usesTurbo ? MeetingLanguage.zh : defaultLanguage
         let qwen = ModelStore.transcription(for: main) == .qwen
-        return EnvironmentStatus(items: items + [
+        return EnvironmentStatus(items: [   // MA-FORK(F28)
             // 預設開日文會議的人不一定需要中文、英文的模型
             Item(name: !qwen ? String(localized: "轉錄模型 Breeze ASR 25") : String(localized: "轉錄模型 Qwen3-ASR 1.7B"),
-                 ok: models.isInstalled(transcriptionFor: main) || AppSettings.useSystemTranscriber || server,
-                 detail: server && !models.isInstalled(transcriptionFor: main) ? EnterpriseServer.named(String(localized: "沒有下載，正式轉錄用企業伺服器"), cloud: String(localized: "沒有下載，正式轉錄用拾音雲端")) : models.isInstalled(transcriptionFor: main)
+                 ok: models.isInstalled(transcriptionFor: main) || AppSettings.useSystemTranscriber,   // MA-FORK(F28)
+                 detail: models.isInstalled(transcriptionFor: main)   // MA-FORK(F28)
                      ? (!qwen ? String(localized: "已下載（1.66 GB）") : String(localized: "已下載（2.5 GB）")) : AppSettings.useSystemTranscriber ? String(localized: "沒有下載，正式轉錄使用 macOS 內建辨識") : String(localized: "還沒下載"),
                  fix: String(localized: "到設定的「模型與空間」下載，或在「轉錄」把正式轉錄改成 macOS 內建"),
-                 required: !defaultLanguage.usesTurbo && !server),
-            Item(name: String(localized: "\(MeetingLanguage.uiNames(model: "turbo"))轉錄模型"), ok: models.isInstalled(.japanese) || AppSettings.useSystemTranscriber || server,
+                 required: !defaultLanguage.usesTurbo),   // MA-FORK(F28)
+            Item(name: String(localized: "\(MeetingLanguage.uiNames(model: "turbo"))轉錄模型"), ok: models.isInstalled(.japanese) || AppSettings.useSystemTranscriber,   // MA-FORK(F28)
                  detail: models.isInstalled(.japanese) ? String(localized: "已下載（574 MB）")
-                     : server ? EnterpriseServer.named(String(localized: "沒有下載，正式轉錄用企業伺服器"), cloud: String(localized: "沒有下載，正式轉錄用拾音雲端"))
                      : AppSettings.useSystemTranscriber ? String(localized: "沒有下載，正式轉錄使用 macOS 內建辨識")
                      : String(localized: "還沒下載，第一次轉錄\(MeetingLanguage.uiNames(model: "turbo"))會議時會自動下載"),
-                 fix: String(localized: "到設定的「模型與空間」下載"), required: defaultLanguage.usesTurbo && !AppSettings.useSystemTranscriber && !server),
+                 fix: String(localized: "到設定的「模型與空間」下載"), required: defaultLanguage.usesTurbo && !AppSettings.useSystemTranscriber),   // MA-FORK(F28)
             Item(name: String(localized: "語言偵測模型"), ok: models.isInstalled(.languageDetection) || !AppSettings.autoDetectLanguage,
                  detail: models.isInstalled(.languageDetection) ? String(localized: "已下載（60 MB）")
                      : AppSettings.autoDetectLanguage ? String(localized: "還沒下載，下載好之前錄音不會自動偵測語言") : String(localized: "沒有開自動偵測會議語言"),

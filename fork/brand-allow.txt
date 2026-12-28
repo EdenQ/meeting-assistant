@@ -6,7 +6,6 @@
 Sources/Shiyin/MCP/MCPServer.swift | Shiyin
 Sources/Shiyin/MCP/MCPSetup.swift | # 拾音的 MCP 伺服器（design §44.3）。拾音每次啟動時重寫，指到目前這份拾音；不要手動改
 Sources/Shiyin/MCP/MCPTools.swift | Shiyin (拾音) is the user's meeting recorder on this computer. These tools read the user's recorded meetings (read-only):
-Sources/Shiyin/MCP/MCPTools.swift | Your company's Shiyin server has turned off reading meetings from AI tools.
 Sources/Shiyin/MCP/MCPTools.swift | Reading meetings is turned off in Shiyin. Ask the user to turn on…
 Sources/Shiyin/MCP/MCPTools.swift | Shiyin has no meetings yet.
 Sources/Shiyin/MCP/MCPTools.swift | Shiyin was updated and its meeting database needs a one-time upgrade. Ask the user to open Shiyin once, then try again.
@@ -35,8 +34,3 @@ Sources/Shiyin/Debug/GoldenDump.swift | Redis\n拾音\n
 Sources/Shiyin/Debug/GoldenDump.swift | 拾音\n
 Sources/Shiyin/Debug/GoldenDump.swift | 拾音、詞彙表
 Sources/Shiyin/Debug/GoldenDump.swift | 拾音、詞彙表,Redis
-
-# 上游 5.5 跟伺服器之間的 HTTP 標頭（R125、R136）：通訊協定的名字，使用者看不到，改了伺服器認不得（F15）
-Sources/Shiyin/Services/EnterpriseServer.swift | X-Shiyin-Workspace
-Sources/Shiyin/Services/EnterpriseShares.swift | X-Shiyin-Share-Password
-Sources/Shiyin/Services/EnterpriseShares.swift | X-Shiyin-Share-Version

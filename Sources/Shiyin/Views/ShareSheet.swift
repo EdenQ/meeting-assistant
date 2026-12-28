@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 分享視窗（R125.11、design §99.4；彈窗的樣子照 §80）：用 email 寄出。
-/// 由 fork 接管（F28，fork design §F28.4）：上游透過企業伺服器分享的名單、連結、期限拿掉了，只留這一頁
+/// 由 fork 接管（F28，fork design §F28.4）：上游透過伺服器分享的名單、連結、期限拿掉了，只留這一頁
 struct ShareSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -100,15 +100,5 @@ struct ShareSheet: View {
                 .keyboardShortcut(.defaultAction)
                 .disabled(model.shareBusy || chosenAttachments.isEmpty)
         }
-    }
-}
-
-/// 伺服器給的時間（ISO 8601、UTC）換成這台電腦的日期
-enum ShareDate {
-    static func day(_ stamp: String) -> String {
-        let parser = ISO8601DateFormatter()
-        parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        guard let date = parser.date(from: stamp) ?? ISO8601DateFormatter().date(from: stamp) else { return stamp }
-        return DateText.string(date)
     }
 }

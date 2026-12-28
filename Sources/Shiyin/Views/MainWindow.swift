@@ -19,10 +19,7 @@ struct RootView: View {
                 model.openWindowById = { open(id: $0) }
                 // 第一次使用：打開引導（R10.2）
                 if !hasCompletedOnboarding { openWindow(id: "onboarding") }
-                model.promptAccountIfNeeded()
             }
-            // 錄音中不跳帳號的彈窗（R136.4），錄完再跳
-            .onChange(of: model.recorder.isRecording) { _, recording in if !recording { model.promptAccountIfNeeded() } }
             .fileImporter(isPresented: $model.showFileImporter,
                           allowedContentTypes: Importer.contentTypes + Importer.otherTypes,
                           allowsMultipleSelection: true) { result in
@@ -31,7 +28,6 @@ struct RootView: View {
             .sheet(isPresented: $model.showImportSheet) { ImportSheet(urls: model.pendingImport) }
             .sheet(isPresented: $model.showExportSheet) { ExportSheet() }
             .sheet(item: $model.shareTarget) { ShareSheet(meetingId: $0.meetingId) }   // MA-FORK(F28)：只有「用 email 寄出」（F28.3）
-            .sheet(isPresented: $model.showAccountSheet) { AccountSheet() }
             .sheet(isPresented: $model.showRediarizeSheet) { RediarizeSheet() }
             .sheet(isPresented: $model.showStopTimerSheet) { StopTimerSheet() }
             .alert("出了一點問題", isPresented: Binding(get: { model.errorMessage != nil },

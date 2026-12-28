@@ -1585,13 +1585,6 @@ final class AppDatabase: @unchecked Sendable {
         }
     }
 
-    /// 工作的 payload 換掉（企業伺服器的工作 id，design §36.3）
-    func setJobPayload(_ jobId: Int64, _ payload: String?) throws {
-        try pool.write { db in
-            try db.execute(sql: "UPDATE jobs SET payload = ? WHERE id = ?", arguments: [payload, jobId])
-        }
-    }
-
     /// app 啟動時：上次沒跑完的工作改回排隊
     /// 啟動時：還是 running 的工作表示上次執行時拾音意外結束（design §20.5、D26）。
     /// 意外結束累計 2 次就標成失敗，不再自動重跑；不到 2 次才改回排隊
@@ -1749,7 +1742,7 @@ final class AppDatabase: @unchecked Sendable {
         }
     }
 
-    /// 轉錄排序用（design §100.2）：每個詞在哪些群組；自己的詞照完全相同的字對，公司的詞沒有群組
+    /// 轉錄排序用（design §100.2）：每個詞在哪些群組；詞照完全相同的字對   // MA-FORK(F28)
     func glossaryGroups(of terms: [String]) throws -> [[Int64]] {
         let ids = Dictionary(try glossary().compactMap { t in t.id.map { (t.term, $0) } }, uniquingKeysWith: { a, _ in a })
         let memberships = try glossaryMemberships()

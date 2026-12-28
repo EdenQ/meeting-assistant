@@ -18,9 +18,6 @@ enum MeetingStatus: Equatable {
         switch self {
         case .recording: return String(localized: "錄音中")
         case .queued: return String(localized: "排隊中")
-        case .transcribing(_, let stage) where stage == ServerTranscriber.waitingStage:
-            // 在等企業伺服器（R50.5）：不接「中」、不顯示百分比
-            return stage
         case .transcribing(let p, let stage):
             let name = stage.isEmpty || stage == String(localized: "轉錄") ? String(localized: "轉錄中") : String(localized: "\(stage)中")
             return p.map { "\(name) \(Int($0 * 100))%" } ?? name
@@ -393,16 +390,12 @@ final class AppModel {
     var glossarySuggestions: [GlossarySuggestion] = []
     /// 分享（R125.11）：分享視窗開著的會議、做附件的進度   // MA-FORK(F28)
     var shareTarget: ShareTarget?
-    /// 舊用戶的「帳號」彈窗（R136.4）
-    var showAccountSheet = false
     var shareProgress: Double?
     var shareBusy = false
     /// 做「用 email 寄出」的附件（分享視窗的「取消」停掉它）   // MA-FORK(F28)
     var shareTask: Task<Void, Never>?
     /// 匯出對話框打開時先選好的項目（分享視窗的「用檔案分享…」選封包）
     var exportInitialItem: ExportItem?
-    /// 公司詞彙表（R53）：設定頁顯示、建議的新詞要排除
-    var companyGlossary: [String] = CompanyGlossary.terms
     var templates: [TemplateRecord] = []
 
     var searchQuery = "" { didSet { runSearch() } }
@@ -545,11 +538,6 @@ final class AppModel {
         if AppSettings.mcpEnabled { _ = try? MCPSetup.installLauncher() }
         // claude、codex 的登入狀態（design §34.1）：沒登入時不自動整理
         Task { await CLILogin.refreshIfStale() }
-        // 企業伺服器：公司在後台加了模型、改了設定，不用重新登入（R51.5）
-        Task {
-            await EnterpriseServer.shared.refreshInfo()
-            refreshSummarizerProblem()
-        }
         refreshSummarizerProblem()
         // 設定（整理工具、模型、網址）、key、登入狀態、暫停變了就重算
         for name in [UserDefaults.didChangeNotification, .summarizerStateChanged] {
@@ -557,12 +545,6 @@ final class AppModel {
                 MainActor.assumeIsolated { AppModel.shared.refreshSummarizerProblem() }
             })
         }
-        summarizerObservers.append(NotificationCenter.default.addObserver(forName: .companyGlossaryChanged, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated {
-                AppModel.shared.companyGlossary = CompanyGlossary.terms
-                AppModel.shared.reload()
-            }
-        })
         cleanUpPreviousRun()
         purgeExpiredTrash()
         purgeExpiredEdits()
@@ -613,8 +595,7 @@ final class AppModel {
             glossary = try db.glossary()
             glossaryGroups = try db.glossaryGroups()
             glossaryMemberships = try db.glossaryMemberships()
-            // 公司已經有的詞不再建議（R53.3）
-            glossarySuggestions = try db.glossarySuggestions().filter { !CompanyGlossary.contains($0.term) }
+            glossarySuggestions = try db.glossarySuggestions()   // MA-FORK(F28)
             templates = try db.templates()
             meetingPeople = try db.meetingPeople()
             folderRules = try db.folderRules()
@@ -639,7 +620,7 @@ final class AppModel {
 
     /// 這場會議是用 macOS 內建辨識（模型下載好之前）或 Breeze 轉的，現在目前引擎的模型下載好了，可以重新轉錄（design §21.17、§32.6）
     func canUpgradeTranscript(_ meeting: Meeting) -> Bool {
-        guard !AppSettings.useSystemTranscriber, !AppSettings.usesEnterpriseTranscription, meeting.hasAudio, meeting.deletedAt == nil,
+        guard !AppSettings.useSystemTranscriber, meeting.hasAudio, meeting.deletedAt == nil,   // MA-FORK(F28)
               models.isInstalled(transcriptionFor: meeting.meetingLanguage) else { return false }
         let older = ModelStore.transcription(for: meeting.meetingLanguage) == .qwen ? ["system", "breeze"] : ["system"]
         return older.contains(meeting.transcribedWith)
@@ -2601,82 +2582,12 @@ final class AppModel {
     }
 
     private func jobFinished(_ job: Job, error: Error?) {
-        // 用了雲端的方案（轉錄的分鐘、整理的次數）：設定頁的用量跟著更新（design §109.3）
-        if EnterpriseServer.shared.kind == .cloud { Task { await EnterpriseServer.shared.refreshCloudAccount(force: true) } }
         guard let meeting = try? db.meeting(job.meetingId) else { return }
         notifier.jobFinished(job, meeting: meeting, error: error)
     }
 }
 
 extension AppModel {
-    /// 登入企業伺服器後預設轉錄、整理都用它（R49.3）：設定頁的登入、加入連結共用
-    /// 轉錄改用伺服器（公司或雲端）、改回這台電腦（R136.6）：改用伺服器前記住原本的本機引擎，改回時用它。
-    /// 引導、彈窗的「轉錄」選單和設定頁的開關共用
-    func setServerTranscription(_ on: Bool) {
-        let defaults = UserDefaults.standard
-        let engine = defaults.string(forKey: AppSettings.transcriptionEngineKey) ?? "breeze"
-        if on {
-            if engine != "server" { defaults.set(engine, forKey: "accountLocalEngine") }  // l10n-skip
-            defaults.set("server", forKey: AppSettings.transcriptionEngineKey)
-        } else {
-            let local = defaults.string(forKey: "accountLocalEngine") ?? "breeze"  // l10n-skip
-            defaults.set(local == "server" ? "breeze" : local, forKey: AppSettings.transcriptionEngineKey)
-        }
-        runner.wake()
-        refreshEnvironment()
-    }
-
-    func applyEnterpriseDefaults(llm: Bool) {
-        // 記住登入前的設定：取消「用企業伺服器轉錄／整理」時改回去（ServerUseToggles）
-        let defaults = UserDefaults.standard
-        if let engine = defaults.string(forKey: AppSettings.transcriptionEngineKey), engine != "server" { defaults.set(engine, forKey: "accountLocalEngine") }
-        if llm, let provider = defaults.string(forKey: AppSettings.providerKey), provider != LLMProvider.enterprise.rawValue {
-            defaults.set(provider, forKey: "accountPreviousProvider")
-        }
-        defaults.set("server", forKey: AppSettings.transcriptionEngineKey)
-        if llm { defaults.set(LLMProvider.enterprise.rawValue, forKey: AppSettings.providerKey) }
-        runner.wake()
-        refreshEnvironment()
-        NotificationCenter.default.post(name: .summarizerStateChanged, object: nil)
-    }
-
-    /// 舊用戶更新後跳一次「帳號」彈窗（R136.4、R136.8、design §109.3）：完成過引導、沒登入、不在錄音，而且還沒跳過
-    /// （或跳的時候雲端還沒開放、現在開放了，再跳一次）；已經登入公司伺服器的人直接記成跳過了。打開時就記，當掉也不會一直跳
-    func promptAccountIfNeeded() {
-        guard !ForkCloud.hidden else { return }   // MA-FORK(F15)：會議助手不跳帳號彈窗（F15.4；主視窗出來時就判斷，比 ForkStartup 早）
-        let defaults = UserDefaults.standard
-        let shown = defaults.bool(forKey: AppSettings.accountPromptShownKey)
-        let sawCloud = defaults.bool(forKey: AppSettings.accountPromptCloudKey)
-        guard defaults.bool(forKey: "hasCompletedOnboarding"), !shown || (!sawCloud && CloudService.isAvailable) else { return }
-        if EnterpriseServer.shared.kind != .none { Self.markAccountPrompt(); return }
-        guard !recorder.isRecording, !showAccountSheet else { return }
-        Self.markAccountPrompt()
-        Task { @MainActor in
-            // 主視窗先出來
-            try? await Task.sleep(for: .seconds(1))
-            guard !self.recorder.isRecording else { defaults.set(false, forKey: AppSettings.accountPromptShownKey); return }
-            self.showAccountSheet = true
-        }
-    }
-
-    /// 帳號那一步看過了（舊用戶的彈窗、走完引導）：記下當時雲端開放了沒，開放後沒看過的再跳一次（R136.8）
-    static func markAccountPrompt() {
-        UserDefaults.standard.set(true, forKey: AppSettings.accountPromptShownKey)
-        UserDefaults.standard.set(CloudService.isAvailable, forKey: AppSettings.accountPromptCloudKey)
-    }
-
-    /// 「升級方案…」（R136.5、R136.7）：雲端給的方案頁；還沒拿到帳號資料時用雲端網址的 /pricing
-    func openCloudPricing() {
-        let server = EnterpriseServer.shared
-        NSWorkspace.shared.open(server.cloudAccount?.pricingURL ?? (server.savedURL ?? CloudService.url).appending(path: "pricing"))
-    }
-
-    /// 「管理帳號…」：雲端的帳號頁（名字、密碼、兩步驟驗證、付款、刪除帳號）
-    func openCloudAccountPage() {
-        let server = EnterpriseServer.shared
-        NSWorkspace.shared.open(server.cloudAccount?.accountURL ?? (server.savedURL ?? CloudService.url).appending(path: "account"))
-    }
-
     func refreshSummarizerProblem() {
         let problem = AppSettings.summarizerProblem
         if problem != summarizerProblem { summarizerProblem = problem }

@@ -814,9 +814,8 @@ def check_debug_commands(manifest):
                 problems += bad
     if found - sub_parents != commands:
         problems.append(f'ForkDebug.commands 跟 Fork/*Debug.swift 比對的指令不同：只在清單 {sorted(commands - found)}、只在程式 {sorted(found - sub_parents - commands)}')
-    # fork 的接點行（intercept）不算上游的指令；換成空行，行號照舊
-    up_lines = ['' if 'MA-FORK' in l else l for l in open(upstream, encoding='utf-8').read().splitlines()]
-    up_cases, bad = command_names(upstream, '\n'.join(up_lines))
+    # 接點行也照讀：拿掉的話，改過的那一行開頭或結尾的大括號會不見，接點行裡的指令名稱也看不到（F28）
+    up_cases, bad = command_names(upstream, open(upstream, encoding='utf-8').read())
     problems += bad
     if not up_cases:
         problems.append('上游 DebugControl 找不到 DEBUG 指令的 switch（switch name／args[0]／args.first），看不出會不會撞名（fork design §F0.7）')

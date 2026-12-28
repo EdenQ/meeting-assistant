@@ -8,9 +8,6 @@ let log = Logger(subsystem: "com.weiwei.shiyin", category: "app")
 /// 設定（UserDefaults）。介面用 @AppStorage 讀寫同樣的 key。
 enum AppSettings {
     static let providerKey = "llmProvider"
-    /// 舊用戶的「帳號」彈窗跳過了（R136.4）
-    static let accountPromptShownKey = "accountPromptShown"
-    static let accountPromptCloudKey = "accountPromptCloud"   // 跳舊用戶彈窗（或走完引導）時拾音雲端開放了沒（R136.8）
     static let autoSummarizeKey = "autoSummarize"
     static let compressAudioKey = "compressAudio"
     static let diarizeKey = "diarize"
@@ -48,8 +45,6 @@ enum AppSettings {
     static let recordingIslandKey = "recordingIsland"   // 在螢幕上方顯示錄音島，預設開（design §57.2）
     static let autoStopOnMeetingEndKey = "autoStopOnMeetingEnd"   // 會議結束時倒數後自動停止錄音，預設開（design §69）
     static let transcriptViewKey = "transcriptView"   // 逐字稿：original（原文）／clean（精簡，design §70）
-    static let seenSharesKey = "seenShares"            // 看過的「與我分享」：id → 版本（新的、更新過的才通知，design §99.4）
-    static let shareNoticeShown = "shareNoticeShown"   // 第一次透過伺服器分享時的說明看過了（R125.3）
     static let emailShareItems = "emailShareItems"     // 「用 email 寄出」上次勾的附件：pdf、docx、shiyin（R125.11）
     static let glossarySortKey = "glossarySort"       // 詞彙表的排序：added（加入順序）／recent（最近加入）／alpha（字母順序，design §100.3）
     static let meetingSortKey = "meetingSort"   // 會議列表的排序（design §71）
@@ -73,7 +68,7 @@ enum AppSettings {
     #endif
 
     /// 使用者選過的整理工具；沒選過（或不是認得的值）是 nil（R35）
-    static var chosenProvider: LLMProvider? { LLMProvider(rawValue: d.string(forKey: providerKey) ?? "") }
+    static var chosenProvider: LLMProvider? { ForkRetiredSettings.provider(d.string(forKey: providerKey)) }   // MA-FORK(F28)：不認得的值是「不整理」，不自動找 CLI（F28.6）
 
     /// 沒選過時自動用這台 Mac 上有的 CLI（先 claude、再 codex、最後 agy），都沒有就先不整理（R35.1、R121.3、design §19.6）。
     /// 每次都重新找：之後裝了 CLI 就自動用上
@@ -162,11 +157,7 @@ enum AppSettings {
     /// 正式轉錄引擎（design §32.6）：breeze（預設，聯發科）、qwen（阿里巴巴，可選）、system；不認得的值當 breeze
     static var transcriptionEngine: String {
         let value = d.string(forKey: transcriptionEngineKey) ?? ""
-        return ["breeze", "qwen", "system", "server"].contains(value) ? value : "breeze"
-    }
-    /// 正式轉錄用企業伺服器（design §36.3、R50.1）：選了而且登入過（登入失效也算，工作停著等重新登入）
-    @MainActor static var usesEnterpriseTranscription: Bool {
-        transcriptionEngine == "server" && EnterpriseServer.shared.hasAccount
+        return ["breeze", "qwen", "system"].contains(value) ? value : "breeze"   // MA-FORK(F28)
     }
     /// 中文會議用簡體（R71、design §47.2）：設定是簡體、會議語言是中文時。轉錄、整理、匯出各自在做的時候看
     static func simplifiedChinese(for language: MeetingLanguage) -> Bool {
@@ -216,11 +207,9 @@ struct SummarizePayload: Codable {
     private enum CodingKeys: String, CodingKey { case draft, people, review }
 }
 
-/// 轉錄工作的 payload（design §35.3）：until 是只轉錄到第幾秒（沒人說話太久而自動停止的錄音）；
-/// remoteId 是企業伺服器上還沒拿到結果的工作（design §36.3），app 重開時接著傳、接著等
+/// 轉錄工作的 payload（design §35.3）：until 是只轉錄到第幾秒（沒人說話太久而自動停止的錄音）   // MA-FORK(F28)：舊資料多出來的鍵略過
 struct TranscribePayload: Codable {
     var until: Double?
-    var remoteId: String?
 }
 
 /// 工作佇列：轉錄線、整理線各跑一個迴圈，互不等待（沿用 v2 §4）
@@ -232,8 +221,6 @@ final class JobRunner {
         var startedAt = Date()
         var stage = ""                 // 目前階段，顯示用
         var progress: Double?
-        /// 轉錄交給企業伺服器時的狀態：有值就顯示「改在這台電腦轉錄」（R50.3、R50.5）
-        var server: ServerNote?
         var provider: LLMProvider?
         @ObservationIgnored var cancelAction: (() -> Void)?
 
@@ -260,18 +247,8 @@ final class JobRunner {
     /// 再找不確定的地方做完：會議 id、多找到幾題（design §88）
     @ObservationIgnored var onMoreReview: ((Int64, Int) -> Void)?
 
-    /// 使用者按了「改在這台電腦轉錄」的工作（R50.5）：只在記憶體，app 重開後照設定
-    @ObservationIgnored private var localJobs: Set<Int64> = []
-
     init(db: AppDatabase) {
         self.db = db
-    }
-
-    /// 這場會議正在等企業伺服器的轉錄改在這台 Mac 轉（R50.5）
-    func transcribeLocally(meetingId: Int64) {
-        guard let job = running[.transcribe]?.job, job.meetingId == meetingId, let id = job.id else { return }
-        localJobs.insert(id)
-        log.info("job \(id) switched to local transcription")
     }
 
     func start() {
@@ -316,7 +293,7 @@ final class JobRunner {
             let job: Job?
             // 模型還沒下載好的語言先用 macOS 內建辨識轉錄（design §21.17），模型在背景下載；
             // 日文模型在日文會議第一次要轉錄時才下載（design §18.2）
-            if lane == .transcribe && !AppSettings.useSystemTranscriber && !AppSettings.usesEnterpriseTranscription {
+            if lane == .transcribe && !AppSettings.useSystemTranscriber {   // MA-FORK(F28)
                 for language in MeetingLanguage.allCases where !ModelStore.hasTranscriptionModel(for: language)
                     && (try? db.hasQueuedTranscribe(language: language)) == true {
                     AppModel.shared.models.autoStartTranscription(for: language)
@@ -402,8 +379,8 @@ final class JobRunner {
         return try await task.value
     }
 
-    /// 自己的詞＋公司的詞（R53.2）：轉錄、猜說話者、校正、整理共用
-    private func glossaryTerms() throws -> [String] { CompanyGlossary.merged(try db.glossary().map(\.term)) }
+    /// 詞彙表：轉錄、猜說話者、校正、整理共用   // MA-FORK(F28)
+    private func glossaryTerms() throws -> [String] { try db.glossary().map(\.term) }   // MA-FORK(F28)
 
     /// 轉錄用的詞彙表（R124、design §98.3）：跟這場有關的詞排前面，提示放不下的才是不相關的詞。
     /// 要讀之前十幾場的逐字稿、逐詞比對，在背景做；log 不寫詞
@@ -424,30 +401,12 @@ final class JobRunner {
         guard let meeting = try db.meeting(job.meetingId) else { return }
         let payload = (try? JSONDecoder().decode(TranscribePayload.self, from: Data((job.payload ?? "{}").utf8))) ?? TranscribePayload()
         let glossary = try await transcriptionGlossary(job.meetingId)
-        func makePipeline(local: Bool) throws -> TranscriptionPipeline {
-            var pipeline = TranscriptionPipeline(options: .current(language: meeting.meetingLanguage,
-                                                                    glossary: glossary,
-                                                                    channels: meeting.channels, minSpeakers: meeting.minSpeakers, local: local))
-            pipeline.stage = { [weak self] in self?.running[lane]?.stage = $0 }
-            pipeline.progress = { [weak self] value in Task { @MainActor in self?.running[lane]?.progress = value } }
-            pipeline.setCancel = { [weak self] in self?.running[lane]?.cancelAction = $0 }
-            pipeline.shouldContinue = { [weak self] in self?.isStillRunning(job) ?? false }
-            // 企業伺服器（design §36.3）：記下伺服器上的工作，app 重開時接著傳；等伺服器時畫面可以改在這台 Mac 轉
-            pipeline.remoteId = payload.remoteId
-            pipeline.onRemoteId = { [weak self] remoteId in
-                var updated = payload
-                updated.remoteId = remoteId
-                if let id = job.id, let data = try? JSONEncoder().encode(updated) {
-                    try? self?.db.setJobPayload(id, String(decoding: data, as: UTF8.self))
-                }
-            }
-            pipeline.onServer = { [weak self] note in
-                if self?.running[lane]?.server != note { self?.running[lane]?.server = note }
-            }
-            pipeline.switchToLocal = { [weak self] in job.id.map { self?.localJobs.contains($0) ?? false } ?? false }
-            return pipeline
-        }
-        var pipeline = try makePipeline(local: false)
+        var pipeline = TranscriptionPipeline(options: .current(language: meeting.meetingLanguage, glossary: glossary,   // MA-FORK(F28)
+                                                               channels: meeting.channels, minSpeakers: meeting.minSpeakers))   // MA-FORK(F28)
+        pipeline.stage = { [weak self] in self?.running[lane]?.stage = $0 }   // MA-FORK(F28)
+        pipeline.progress = { [weak self] value in Task { @MainActor in self?.running[lane]?.progress = value } }   // MA-FORK(F28)
+        pipeline.setCancel = { [weak self] in self?.running[lane]?.cancelAction = $0 }   // MA-FORK(F28)
+        pipeline.shouldContinue = { [weak self] in self?.isStillRunning(job) ?? false }   // MA-FORK(F28)
         if pipeline.options.engine == .system && !AppSettings.useSystemTranscriber {
             log.info("transcription model not ready, using the system recognizer")
         }
@@ -456,22 +415,8 @@ final class JobRunner {
         let trimmed = try until.flatMap { try AudioTrim.prefix(of: meeting.audioURL, seconds: $0) }
         defer { if let trimmed { try? FileManager.default.removeItem(at: trimmed.deletingLastPathComponent()) } }
         if let until, trimmed != nil { log.info("transcribing only the first \(Int(until))s (idle auto-stop)") }
-        let result: TranscriptionResult
-        do {
-            guard let value = try await pipeline.run(trimmed ?? meeting.audioURL) else { return }
-            result = value
-        } catch let switched as ServerTranscriber.SwitchToLocal {
-            // 改在這台 Mac 轉（R50.5）：用本機的引擎，模型還沒下載好就先下載、先用 macOS 內建（同 D35）；
-            // 連不上太久自動改的（R93）發通知
-            running[lane]?.server = nil
-            if switched.automatic { AppModel.shared.notifier.serverFallback(meeting: meeting) }
-            pipeline = try makePipeline(local: true)
-            if !AppSettings.useSystemTranscriber { AppModel.shared.models.autoStartTranscription(for: meeting.meetingLanguage) }
-            guard let value = try await pipeline.run(trimmed ?? meeting.audioURL) else { return }
-            result = value
-        }
-        if let id = job.id { localJobs.remove(id) }
-        let transcribedWith = result.transcribedWith ?? pipeline.options.transcribedWith
+        guard let result = try await pipeline.run(trimmed ?? meeting.audioURL) else { return }   // MA-FORK(F28)
+        let transcribedWith = pipeline.options.transcribedWith   // MA-FORK(F28)
         let (transcribed, speakers, duration) = (result.segments, result.speakers, result.duration)
         // 只轉錄前段時，會議長度維持整個錄音（播放、資訊列用）
         let savedDuration = trimmed != nil ? max(Double(meeting.durationSeconds ?? 0), duration) : duration

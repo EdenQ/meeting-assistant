@@ -22,13 +22,6 @@ enum ForkUpstream55 {
     }
 }
 
-/// 上游的「拾音雲端」（R136）在會議助手不顯示（F15.4、DF19）
-enum ForkCloud {
-    /// 帳號的雲端那一格（引導、設定、彈窗共用的 `AccountChooser.visibleRows`）、舊用戶的帳號彈窗（R136.4，
-    /// `AppModel.promptAccountIfNeeded` 開頭）：各 `// MA-FORK(F15)` 1 行
-    nonisolated static let hidden = true
-}
-
 extension Brand {
     /// 上游在一段文字前面接 "\n\n" 的那一段（`ShareMailText` 的「還沒有拾音：<官網>」，`// MA-FORK(F15)` 1 行）：
     /// 品牌把整句換成空字串時（F15.5）連空行一起拿掉，內文最後不多出空行

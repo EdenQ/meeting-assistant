@@ -382,6 +382,7 @@ exit 0：沒有 FAIL（SKIP、需人工不算失敗）；1：有 FAIL；2：沒�
      - 不完整解析 Swift，改成保守（HK-fix2，REV-HK-2 P2-2）：`where` 條件裡有 `{`、`}` 或 `?`（閉包、三元運算、optional chaining）時，冒號可能屬於條件本身，一律報錯、要人工核對，不繼續猜。條件裡只有比較、`&&`、呼叫、下標、字典字面值的照常收；`case` 本體裡的閉包、三元運算不受影響（本體的大括號照常算深度）。
      - 掃描提早結束的保險：switch 結尾的 `}` 要自己在一行的開頭、縮排跟 `switch` 那一行一樣；不是的話（裡面的結構讓深度提早歸零，或一行寫完的 switch），報錯、要人工核對。case 找不到結尾的冒號、switch 找不到結尾的大括號也一樣。
      - 同一個主旨跟字串比對（`name == "x"`、`"x" == args[0]`），檔裡任何地方都算。
+     - 接點行也照讀（F28 起）。原本先把有 `MA-FORK` 的行換成空行：F28 換掉的一行結尾是 `{`，拿掉後大括號對不起來，後面的指令全部漏掉；接點行裡的指令名稱也看不到。
      - 最外層的 pattern 不是字串字面值（`let x where …`、運算式、有插值的字串），或上游找不到這樣的 `switch`：報錯、要人工核對，不默默少算。現在的上游、fork 程式都沒有這種寫法，不需要白名單。
      - 回歸測試在 `isolation-check-test.py` 的 `DEBUG_CASES`：上游寫成有空白、沒空白、跨行、中間有註解、帶 `where`、`if name ==` 的撞名，fork 端沒空白、跨行的未列名稱，兩邊看不懂的 pattern 都要失敗；`where` 裡的閉包加三元運算（REV-HK-2 的兩個反例）、巢狀閉包、字串插值、沒有括號的三元運算、optional chaining，case 本體裡的閉包之後的撞名，switch 結尾不在行首，也都要失敗；只出現在註解裡、本體裡的三元運算和閉包、`where` 裡的字典字面值、正常的要通過。
 2. DebugControl `case "hotkey":` 那一行（F3 加了 `mute` 的分支）→ 還原成上游原樣。`hotkey mute` 改在 `intercept` 裡先接（`args[0] == "hotkey" && args[1] == "mute"` 才接，其他的 `hotkey`、`hotkey bookmark` 照樣交給上游）。
@@ -1357,6 +1358,8 @@ CREATE TABLE ma_retranscribe_suggestion (   -- 對不上的舊名字建議，等
 - 見 §F14.1 的 5.5.1 段。check.sh #7 改成上游暫停麥克風的 DEBUG 檢查（`scripts/fork/f15-micpause-check.py`：`micpause`、`hotkey mic` 切換，錄音檔那段左聲道是 0、電腦聲音照常、`mic_pauses` 兩筆、⌃⌥⌘M 只在錄音中註冊）；#8（F3 的提醒）拿掉。
 
 ### F15.4 藏起雲端（DF19）
+
+**2026-12-28 起用不到**：F28 把帳號和雲端整個拿掉，`ForkCloud`、兩行接點、`brand.json` 的雲端字樣都刪了（§F28.2）。下面留著當紀錄。
 
 - `AccountChooser.visibleRows`（引導、設定的帳號頁、舊用戶的彈窗共用）：上游那行後面 1 行接點把 `.cloud` 拿掉（`ForkCloud.hidden`，固定 true）。
 - 帳號彈窗（R136.4）：`AppModel.promptAccountIfNeeded` 開頭 1 行接點，`ForkCloud.hidden` 時直接回去，不跳也不寫設定。原本打算在 `ForkStartup` 把 `accountPromptShown`、`accountPromptCloud` 設成 true（不用接點），DEBUG 實測主視窗的 `onAppear` 比 `AppModel.start()` 早判斷，彈窗照樣跳出來，改成接點（實作時發現）。DEBUG 的 `accountprompt`（直接打開彈窗）不受影響。
@@ -2876,7 +2879,7 @@ requirements F28。上游的設計在 §36（R49～R53）、§99（R125）、§1
 
 ### F28.2 拿掉什麼
 
-**整個刪掉的上游檔**（`removed.files`，12 個；Swift 2,627 行、腳本 388 行）：
+**整個刪掉的上游檔**（`removed.files`，16 個：下面 12 個，Swift 2,627 行、腳本 388 行；加上 §F28.7 的標準答案 4 個）：
 
 | 檔 | 行 | 內容 |
 |---|---|---|
@@ -2895,9 +2898,9 @@ requirements F28。上游的設計在 §36（R49～R53）、§99（R125）、§1
 
 `AccountViews.swift` 裡有 F15 的 1 行接點（`ForkCloud.hidden`），一起拿掉。
 
-**由 fork 接管的上游檔**（2 個，拿掉約 865 行）見 §F28.4。
+**由 fork 接管的上游檔**（2 個，拿掉 885 行）見 §F28.4。
 
-**逐行登記的上游檔**（25 個，約 900 行）：
+**逐行登記的上游檔**（26 個，938 行；下表 25 個，加上 `GlossaryOrder.swift` 1 行）：
 
 | 檔 | 基準的行 | 內容 |
 |---|---|---|
@@ -2928,6 +2931,8 @@ requirements F28。上游的設計在 §36（R49～R53）、§99（R125）、§1
 | `Debug/GoldenDump.swift` | 35-37、880-999 | `server/` 的標準答案 |
 
 `Transcribe/GlossaryOrder.swift` 第 18 行的註解提到公司的詞，換一行。
+
+實作時多出來的（提交 3）：`LLMClient.swift` 8、21 的註解（把公司列在整理工具裡）、`JobRunner.swift` 的 `seenSharesKey`、`shareNoticeShown`、`accountPrompt*` 幾個設定鍵（用到的程式都拿掉了）、`DebugControl.swift` 的 `preview settings` 說明（設定少一頁，編號變成 0～9）。
 
 - 只剩半行要改的（`||` 的一邊、參數少一個、說明文字）換成標 `MA-FORK(F28)` 的行，整行登記。被 F16、F27、F31 登記過的行，改由 F28 登記的那一段蓋掉時，要從原本的功能拿掉：`Shares.swift` 的 3 行（F27，檔被接管）、`TranscriptionPipeline.swift` 的 244（F31，連標記）。F27 剩 10 個檔、94 行，§F27.2、§F27.6 AC-1 的數字已經改了。
 - **函式簽章**：§F0.1「不改上游函式的簽章」是為了合併，這裡拿掉的是只有企業伺服器會給的參數（`local:`、`shared:`、`session:`、`name:`、`requiresModel:`、`plainServerErrors:`），都有預設值，留下的呼叫都沒有給。例外只限這幾個。
@@ -2967,9 +2972,9 @@ requirements F28。上游的設計在 §36（R49～R53）、§99（R125）、§1
 #### 由 fork 接管的上游檔
 
 - `Sources/Shiyin/Store/Shares.swift`：526 行拿掉 421 行（80%），剩 email 的附件、內文、寄出。
-- `Sources/Shiyin/Views/ShareSheet.swift`：561 行拿掉 454 行（81%），剩「用 email 寄出」一頁，外框、按鈕列要重接。
+- `Sources/Shiyin/Views/ShareSheet.swift`：561 行拿掉 464 行（83%），剩「用 email 寄出」一頁，外框、按鈕列要重接。
 
-**計算**：基準裡被拿掉或換掉的行 ÷ 基準的行，門檻是 30% 以上而且至少 40 行（§F0.3）。分母是 v5.5.0 的行數；`Shares.swift` 在 main 現在是 523 行（F27 拿掉 3 行，也算在裡面）。上面兩個數字是提交 2 做完後 `isolation-check.py` 算的，下面的行號是規劃時列的，差在外框重接和兩個 `extension` 合成一個；`ShareDate` 提交 3 才拿掉，到時候再多 9 行左右。
+**計算**：基準裡被拿掉或換掉的行 ÷ 基準的行，門檻是 30% 以上而且至少 40 行（§F0.3）。分母是 v5.5.0 的行數；`Shares.swift` 在 main 現在是 523 行（F27 拿掉 3 行，也算在裡面）。上面兩個數字是提交 3 做完後 `isolation-check.py` 算的（`ShareDate` 在提交 3 拿掉），下面的行號是規劃時列的，差在外框重接和兩個 `extension` 合成一個。
 
 - `Shares.swift`：2、13-273、281-427、510。留 `ShareTarget`、`shareIsBusy`、429 行以後的 email。510 是附件太大的說明，拿掉「或用公司的伺服器分享」。
 - `ShareSheet.swift`：3-5、16-31、33、40、45-53、69-88、91-98、102、109-110、148-379、381-385、389-391、406-443、446-561。留 `emailView`、`packageLabel`、`writeEmail`、`emailFooter`、進度條。
@@ -2982,9 +2987,9 @@ requirements F28。上游的設計在 §36（R49～R53）、§99（R125）、§1
 | `Services/EnvironmentCheck.swift` | 16／91 | 18% |
 | `Services/Notifier.swift` | 31／244 | 13% |
 | `Notes/Backends/OpenAICompatibleAPI.swift` | 18／148 | 12% |
-| `Transcribe/TranscriptionPipeline.swift` | 64／544 | 12% |
+| `Transcribe/TranscriptionPipeline.swift` | 63／544 | 12% |
 | `Debug/GoldenDump.swift`（不能接管） | 123／1512 | 8% |
-| `Debug/DebugControl.swift`（不能接管） | 140／2127 | 7% |
+| `Debug/DebugControl.swift`（不能接管） | 143／2127 | 7% |
 
 接管後的寫法：不新增功能，只刪、只重接。`ShareTarget` 拿掉 `email`，`ShareSheet` 的 `init` 拿掉 `startWithEmail`（只剩一頁）。Esc 照舊由「取消」負責（`.cancelAction`），`SheetHeader` 不要設 `escCloses`：兩個不能同時設（`SheetStyle.swift` 的說明）。
 
@@ -3034,7 +3039,7 @@ requirements F28。上游的設計在 §36（R49～R53）、§99（R125）、§1
 | `SettingsView.swift` 1085、1235 轉錄的選單 | 直接綁存的值，不認得時選單是空的 | **改**：顯示的值改用解析後的引擎，選了才寫。說明文字（`engineDescription`）不認得時本來就是 Breeze 的 |
 | `AccountViews.swift` 239、419，`DebugControl.swift` 71 | 帳號頁 | 刪 |
 
-實作時再找一次；多出來的地方照同一個原則處理，並補進這張表。
+提交 3 實作時再找過一次，沒有多出來的地方。
 
 不自動換回登入以前的整理工具（`accountPreviousProvider`）：那多半是雲端服務，要讓使用者自己選。
 
@@ -3085,7 +3090,7 @@ requirements F28。上游的設計在 §36（R49～R53）、§99（R125）、§1
 ### F28.7 標準答案、翻譯表、授權、隱私說明、Windows
 
 - **標準答案**：刪 `shared/golden/expected/server/` 的 4 個檔（`cloud`、`result`、`settings`、`shares`）；`fixtures.json` 的 `serverSettings`、`serverResults`、`cloud`、`shares` 四個鍵一起刪，沒有人讀了。其他檔案**一個位元組都不能變**：先跑兩次 `dump-golden` 相同，再跟現在的 expected 比，差異只能是少了那 4 個檔。`golden-compare.py` 說明裡的例子 `server/result.json` 換一個，比對的規則不變。
-- **翻譯表**：約少 250 條（2,051 條裡，用移除後的原始碼粗算），`l10n.py check` 會自動刪；改寫的句子（使用說明、分享的提示、`ForkRetiredSettings` 的說明）補英文。實際的條數和清單寫在 commit 訊息。
+- **翻譯表**：2,051 條變 1,788 條（提交 2 到 1,933；提交 3 刪 147、加 2），`l10n.py check` 會自動刪；改寫的句子（使用說明、分享的提示、`ForkRetiredSettings` 的說明）補英文。實際的條數和清單寫在 commit 訊息。
 - **授權清單、套件**：不變。
 - **隱私說明**：`README.md` 的 9、41、101（整列）、102、110 行和 `.github/README.md` 對應的地方、使用說明的「資料與隱私」。改完的意思：錄音不會離開這台 Mac；文字只送到你選的整理工具。
 - **`CLAUDE.md`**：「企業伺服器（design §36…）」那一條測試說明刪掉。這個檔在主工作目錄有別的還沒提交的修改，只能提交這一條。
@@ -3122,7 +3127,7 @@ requirements F28。上游的設計在 §36（R49～R53）、§99（R125）、§1
 
 步驟：
 
-0. **離線**：把 `ForkRetiredSettings` 的純函式編成小程式（做法同 #31）。
+0. **離線**（提交 3 做完，`offline --control`）：把 `ForkRetiredSettings` 的純函式和讀設定的程式編成小程式（做法同 #31），用自己的測試網域。也檢查原始碼：§F28.5 表裡的接點都在，沒有別的地方自己解析存的值。
    - 整理工具：沒存過、空字串、每一個認得的值、`enterprise`、亂寫的值。
    - 啟動時要改什麼：`enterprise`、`server` 各配上 `accountLocalEngine` 是三種引擎、沒有、`server`、亂寫；**`isDebug` 加上正式的 bundle id 一律不寫**；release 加正式的 bundle id 要寫。
    - 說明的文字：只改一項、兩項都改（中間空一行）、都沒改（沒有文字）。
@@ -3211,7 +3216,7 @@ requirements F28。上游的設計在 §36（R49～R53）、§99（R125）、§1
 - **退回程式**：依相反順序 revert 提交 4、3、2；第 1 個可以留著。
 - **退回已經裝的版本**：直接裝 5.5.5 的 DMG。沒有 migration，資料庫、錄音相容；鑰匙圈和設定沒刪。改成「不整理」的設定不會自己變回來。
 
-估計拿掉 Swift 約 4,390 行（整個刪的 2,627、接管的 865、逐行的約 900）、腳本 388 行、標準答案 4 個檔；新增 `ForkRetiredSettings.swift` 約 80 行、#32 約 450 行、`isolation-check.py` 和測試約 200 行。
+拿掉 Swift 約 4,450 行（整個刪的 2,627、接管的 885、逐行的 938）、腳本 388 行、標準答案 4 個檔；新增 `ForkRetiredSettings.swift` 約 80 行、#32 約 450 行、`isolation-check.py` 和測試約 200 行。
 
 ### F28.11 發布說明要提的事
 

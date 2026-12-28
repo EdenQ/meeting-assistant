@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 
 /// 設定的每一頁（R108、design §82、D184）：側欄的順序、分組、圖示和顏色、搜尋用的關鍵字
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case provider, templates, recording, transcription, models, speakers, glossary, general, ai, enterprise, status
+    case provider, templates, recording, transcription, models, speakers, glossary, general, ai, status   // MA-FORK(F28)
 
     var id: String { rawValue }
     static let storageKey = "settingsPage"
@@ -21,7 +21,6 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .glossary: String(localized: "詞彙表")
         case .general: String(localized: "一般")
         case .ai: String(localized: "AI 工具")
-        case .enterprise: String(localized: "帳號")
         case .status: String(localized: "檢查與更新")
         }
     }
@@ -37,7 +36,6 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .glossary: "character.book.closed.fill"
         case .general: "gearshape.fill"
         case .ai: "puzzlepiece.extension.fill"
-        case .enterprise: "person.crop.circle.fill"
         case .status: "checkmark.seal.fill"
         }
     }
@@ -53,14 +51,13 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .speakers: Color(red: 0.11, green: 0.66, blue: 0.68)
         case .glossary: Color(red: 0.62, green: 0.44, blue: 0.28)
         case .ai: Color(red: 0.35, green: 0.35, blue: 0.86)
-        case .enterprise: Color(red: 0.33, green: 0.45, blue: 0.62)
         case .status: Color(red: 0.2, green: 0.68, blue: 0.36)
         }
     }
 
     /// 側欄的分組（組和組之間空一點）
     static let groups: [[SettingsPage]] = [[.provider, .templates], [.recording, .transcription, .models], [.speakers, .glossary],
-                                           [.general, .ai, .enterprise, .status]]
+                                           [.general, .ai, .status]]   // MA-FORK(F28)
 
     /// 搜尋用（R108.4）：那一頁項目的名稱，加上常用的說法
     var keywords: [String] {
@@ -87,7 +84,6 @@ enum SettingsPage: String, CaseIterable, Identifiable {
             [String(localized: "會議內容的文字大小"), String(localized: "分享畫面時藏起拾音的視窗"), String(localized: "重新顯示首次使用引導"),
              String(localized: "重建搜尋索引")]   // MA-FORK(F27)
         case .ai: [String(localized: "讓 AI 工具讀取會議"), "MCP", "Claude Code", "Claude Desktop", "Codex"]
-        case .enterprise: [String(localized: "網址"), String(localized: "登入"), String(localized: "企業伺服器"), String(localized: "拾音雲端"), String(localized: "方案"), String(localized: "登出")]
         case .status: [String(localized: "更新"), String(localized: "檢查更新"), String(localized: "目前版本"), String(localized: "環境檢查")]
         }
     }
@@ -109,7 +105,7 @@ extension OpenWindowAction {
 /// 設定視窗（R108、design §82）：左邊側欄、右邊那一頁
 struct SettingsView: View {
     #if DEBUG
-    /// shiyinctl preview settings <頁面>：預覽視窗一開始停在哪一頁（代號或 0～10）
+    /// shiyinctl preview settings <頁面>：預覽視窗一開始停在哪一頁（代號或 0～9）   // MA-FORK(F28)
     nonisolated(unsafe) static var previewPage: SettingsPage?
     /// shiyinctl preview settings <頁面> height=<點>：拉高看下面的段落（桌面層的預覽視窗捲不了）
     nonisolated(unsafe) static var previewHeight: CGFloat?
@@ -220,7 +216,6 @@ struct SettingsPageView: View {
         case .glossary: Form { Section { GlossarySettings() } }.formStyle(.grouped)
         case .general: AdvancedSettings(part: .general)
         case .ai: Form { Section { MCPSettings() } }.formStyle(.grouped)
-        case .enterprise: AccountSettings()
         case .status: AdvancedSettings(part: .status)
         }
     }
@@ -249,12 +244,10 @@ struct ProviderSettings: View {
     @State private var login: CLILogin.Status?
     @State private var checkingLogin = false
     @State private var recheckCount = 0
-    /// 公司提供的模型（R51.1）：nil 是還沒取到或取不到
-    @State private var companyModels: [EnterpriseAPI.Model]?
 
     /// 選單顯示的值：沒選過時顯示自動選到的那一個，找不到 CLI 時是「之後再設定」（空字串）；改了才寫進設定（R35.3）
     private var provider: String {
-        if LLMProvider(rawValue: storedProvider) != nil { return storedProvider }
+        if let stored = ForkRetiredSettings.provider(storedProvider) { return stored.rawValue }   // MA-FORK(F28)：不認得的值是「不整理」（F28.6）
         let detected = AppSettings.detectedProvider
         return detected == .none ? "" : detected.rawValue
     }
@@ -266,10 +259,9 @@ struct ProviderSettings: View {
                 // 這台 Mac 沒有 claude、codex、agy 時才有：選它等於清掉設定，回到「還沒設定」
                 if AppSettings.detectedProvider == .none { Text("之後再設定（先不整理）").tag("") }
                 // 沒安裝的 CLI 不能選（R45.3）；目前選的就是它時照樣顯示
-                // 公司：登入了企業伺服器、公司有提供整理才出現（R51.1、D124；登入在進階）
-                ForEach(LLMProvider.allCases.filter { $0 != .enterprise || EnterpriseServer.shared.account?.llm == true || $0 == current }) { item in
+                ForEach(LLMProvider.allCases) { item in   // MA-FORK(F28)
                     let missing = item.cliName.map { Paths.findTool($0) == nil } ?? false
-                    Text(missing ? String(localized: "\(item.label)（沒有安裝）") : item == .enterprise ? companyLabel : item.label).tag(item.rawValue)
+                    Text(missing ? String(localized: "\(item.label)（沒有安裝）") : item.label).tag(item.rawValue)   // MA-FORK(F28)
                         .selectionDisabled(missing && item != current)
                 }
             }
@@ -339,10 +331,6 @@ struct ProviderSettings: View {
                 Text("關掉時只送畫面上辨識出的文字。模型不能看圖時拾音會自動改成只送文字。")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            // 公司：模型由公司的後台決定，這裡只顯示（R51.1）
-            if current == .enterprise && EnterpriseServer.shared.isSignedIn && EnterpriseServer.shared.account?.llm == true {
-                companyModelRow
-            }
             if current.usesAPIKey {
                 SecureField("API key", text: $key, prompt: Text(keySaved ? "已儲存在鑰匙圈（輸入新的會取代）"
                                                                  : current.keyOptional ? "可以不填（本機的 Ollama、LM Studio 不需要）" : "貼上 API key"))
@@ -363,10 +351,9 @@ struct ProviderSettings: View {
                 }
                 if let url = current.apiKeyURL { Link("取得 API key", destination: url) }
             }
-            if current != .none && current != .enterprise {
+            if current != .none {   // MA-FORK(F28)
                 HStack {
                     TextField("模型", text: $modelName, prompt: Text(current == .openaiCompatible ? "必填"
-                                                                    : current == .enterprise ? "留空使用公司設定的預設模型"
                                                                     : current.defaultModel.isEmpty ? "留空使用預設模型" : "預設：\(current.defaultModel)"))
                     if canListModels {
                         Button("選擇", action: openModelPicker)
@@ -376,7 +363,7 @@ struct ProviderSettings: View {
                 .onChange(of: modelName) { _, value in UserDefaults.standard.set(value, forKey: current.modelKey) }
             }
             // 測試：送一個很短的請求，確認登入、key、模型都能用（使用者回報：開完會才發現登入過期）
-            if current != .none && (current != .enterprise || EnterpriseServer.shared.isSignedIn) {
+            if current != .none {   // MA-FORK(F28)
                 LabeledContent("測試") {
                     HStack(spacing: 8) {
                         if let testResult {
@@ -406,14 +393,6 @@ struct ProviderSettings: View {
         .formStyle(.grouped)
         .onAppear(perform: load)
         .onChange(of: storedProvider) { _, _ in load() }
-        // 在這頁登入、重新登入之後取公司的模型
-        .onChange(of: EnterpriseServer.shared.account) { _, account in
-            guard current == .enterprise, account != nil else { return }
-            Task {
-                let models = await EnterpriseAPI.models()
-                if current == .enterprise { companyModels = models }
-            }
-        }
         #if DEBUG
         .onChange(of: model.debugSettingsAction) { _, action in
             guard let action else { return }
@@ -498,9 +477,6 @@ struct ProviderSettings: View {
         case .notInstalled?, .notLoggedIn?: return String(localized: "設定好之前不會自動整理。")
         case .missingKey?: return String(localized: "還沒有存 API key：貼上之後按「儲存 key」。設定好之前不會自動整理。")
         case .incomplete?: return String(localized: "還沒有填網址或模型。設定好之前不會自動整理。")
-        case .enterpriseSignedOut?: return EnterpriseServer.named(String(localized: "公司的伺服器還沒登入或登入已失效：到「帳號」那一頁登入。設定好之前不會自動整理。"),
-                                                                  cloud: String(localized: "拾音雲端還沒登入或登入已失效：到「帳號」那一頁登入。設定好之前不會自動整理。"))
-        case .enterpriseNoModels?: return String(localized: "公司的伺服器還沒有提供整理用的模型：請管理者在伺服器後台的「整理模型」加上模型。")
         case .paused(_, let detail)?:
             let reason = MeetingLanguage.uiStored(detail.trimmingCharacters(in: CharacterSet(charactersIn: "。. ")))   // l10n-skip
             return String(localized: "上次整理失敗：\(reason)。改好設定，或按「測試整理工具」成功之後，才會再自動整理。")
@@ -513,8 +489,6 @@ struct ProviderSettings: View {
         login = nil
         Task { await checkLogin() }
         modelName = UserDefaults.standard.string(forKey: current.modelKey) ?? ""
-        companyModels = nil
-        Task { await refreshCompany() }
         baseURL = UserDefaults.standard.string(forKey: OpenAICompatibleAPI.baseURLKey) ?? ""
         // 只看有沒有存，不讀出 key：打開設定頁不能跳出鑰匙圈的確認（R18.7、R21.1）
         keySaved = current.usesAPIKey && Keychain.exists(current.keychainAccount)
@@ -524,49 +498,10 @@ struct ProviderSettings: View {
         loadingModels = false
     }
 
-    /// 選單上的「公司（範例公司）」
-    private var companyLabel: String {
-        let name = EnterpriseServer.shared.account?.serverName ?? ""
-        return name.isEmpty ? LLMProvider.enterprise.label : String(localized: "公司（\(name)）")
-    }
-
-    /// 重新讀伺服器的資訊（R51.5）：公司後來才提供整理，選單就多「公司」；選的是公司時再取模型
-    private func refreshCompany() async {
-        guard EnterpriseServer.shared.isSignedIn else { return }
-        await EnterpriseServer.shared.refreshInfo()
-        guard current == .enterprise else { return }
-        let models = await EnterpriseAPI.models()
-        guard current == .enterprise else { return }
-        companyModels = models
-    }
-
-    /// 公司提供的模型（R51.1、design §36.3）：「公司的預設」存空字串；選過的不在清單裡了就當成預設，設定不清掉
-    @ViewBuilder private var companyModelRow: some View {
-        if let models = companyModels, !models.isEmpty {
-            let fallback = models.first { $0.isDefault } ?? models[0]
-            if models.count == 1 {
-                LabeledContent("模型") { Text(fallback.name) }
-            } else {
-                Picker("模型", selection: Binding(
-                    get: { models.contains { $0.id == modelName } ? modelName : "" },
-                    set: { modelName = $0; UserDefaults.standard.set($0, forKey: current.modelKey) })) {
-                    Text("公司的預設（\(fallback.name)）").tag("")
-                    ForEach(models) { item in Text(item.name).tag(item.id) }
-                }
-            }
-        } else {
-            LabeledContent("模型") {
-                Text(companyModels == nil ? "正在取得公司的模型…" : "公司的預設").foregroundStyle(.secondary)
-            }
-        }
-        Text("模型和 API key 由公司在伺服器的後台設定。").font(.caption).foregroundStyle(.secondary)
-    }
-
     /// 可以從清單選模型：API 要有存 key，OpenAI 相容 API 要有網址
     private var canListModels: Bool {
         switch current {
         case .openaiCompatible: OpenAICompatibleAPI.normalized(baseURL) != nil
-        case .enterprise: EnterpriseServer.shared.isSignedIn
         // agy 的模型清單問它自己（agy models，R121.6）
         case .antigravity: Paths.findTool("agy") != nil
         default: current.usesAPIKey && keySaved
@@ -650,15 +585,6 @@ struct ProviderSettings: View {
             return String(localized: "整理、提問、猜說話者時會把逐字稿文字、你的筆記、詞彙表和會議基本資料送到 Google（Gemini）。錄音檔不會送出。")
         case .antigravity:
             return String(localized: "整理、提問、猜說話者時會把逐字稿文字、你的筆記、詞彙表和會議基本資料送到 Google（Antigravity）。錄音檔不會送出。")
-        case .enterprise:
-            // 送到公司的伺服器，再由公司設定的模型整理（R51.4、design §36.5）
-            let host = EnterpriseServer.shared.host
-            if EnterpriseServer.shared.kind == .cloud {
-                return String(localized: "整理、提問、猜說話者時會把逐字稿文字、你的筆記、詞彙表和會議基本資料送到拾音雲端整理，不會留著。錄音檔不會因為整理而送出。")
-            }
-            return host.isEmpty
-                ? String(localized: "整理、提問、猜說話者時會把逐字稿文字、你的筆記、詞彙表和會議基本資料送到公司的伺服器，再由公司設定的模型整理。錄音檔不會因為整理而送出。")
-                : String(localized: "整理、提問、猜說話者時會把逐字稿文字、你的筆記、詞彙表和會議基本資料送到 \(host)（公司的伺服器），再由公司設定的模型整理。錄音檔不會因為整理而送出。")
         case .openaiCompatible:
             // 說清楚送到哪一台主機；本機的服務不會離開電腦（design §19.3、R17.5）
             guard let url = OpenAICompatibleAPI.normalized(baseURL), let host = url.host(percentEncoded: false) else {
@@ -1087,9 +1013,6 @@ struct RecordingSettings: View {
     /// 正式轉錄引擎的說明；Breeze、Qwen3-ASR 後面接不跟著這個設定的語言
     private var engineDescription: String {
         switch engine {
-        case "server":
-            return EnterpriseServer.named(String(localized: "錄音會送到 \(EnterpriseServer.shared.host)（公司的伺服器）轉錄，轉完就刪；說話者辨識和聲紋在這台 Mac 上做，聲紋不會送出。會參考詞彙表。連不上時會等，也可以改在這台 Mac 轉錄。"),
-                                          cloud: String(localized: "錄音會送到拾音雲端轉錄，轉完就刪，扣方案的雲端轉錄分鐘；說話者辨識和聲紋在這台 Mac 上做，聲紋不會送出。會參考詞彙表。連不上時會等，也可以改在這台 Mac 轉錄。"))
         case "system":
             return String(localized: "不用下載模型，速度快很多；但不參考詞彙表，英文專有名詞、人名比較容易錯。")
         case "qwen":
@@ -1231,11 +1154,7 @@ struct RecordingSettings: View {
     private var transcriptionSections: some View {
         Section("轉錄") {
             // 正式轉錄引擎（R4.1、design §6.2.1、D11；Qwen3-ASR 見 §32.6）
-            Picker("正式轉錄", selection: $engine) {
-                // 企業伺服器（R50.1）：登入過才有
-                if let account = EnterpriseServer.shared.account {
-                    Text(EnterpriseServer.shared.displayName).tag("server")
-                }
+            Picker("正式轉錄", selection: Binding(get: { AppSettings.transcriptionEngine }, set: { engine = $0 })) {   // MA-FORK(F28)：顯示實際用的引擎，存著不認得的值時不會是空的
                 Text("Breeze ASR 25（聯發科，建議）").tag("breeze")
                 Text("Qwen3-ASR 1.7B（阿里巴巴）").tag("qwen")
                 Text("macOS 內建").tag("system")

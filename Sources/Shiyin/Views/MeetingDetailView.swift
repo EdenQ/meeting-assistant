@@ -413,13 +413,9 @@ struct StatusBanner: View {
             case let ahead?: return AnyView(Label("排隊等待轉錄，前面還有 \(ahead) 場在排隊", systemImage: "clock"))
             case nil: return AnyView(Label("排隊等待轉錄", systemImage: "clock"))
             }
-        case .transcribing(_, _) where running?.server?.waiting == true:
-            // 在等企業伺服器（連不上、登入失效，R50.5）：不顯示百分比
-            return AnyView(Label(running?.server?.text ?? "", systemImage: "clock").lineLimit(2))
         case .transcribing(let progress, let stage):
-            let note = running?.server?.text ?? ""
             return AnyView(HStack(spacing: 10) {
-                Text(transcribingText(progress, stage: stage, remaining: running?.remaining) + (note.isEmpty ? "" : String(localized: "，\(note)")))
+                Text(transcribingText(progress, stage: stage, remaining: running?.remaining))   // MA-FORK(F28)
                     .monospacedDigit()
                 if let progress {
                     ProgressView(value: progress).frame(width: 160).tint(.signal)
@@ -453,12 +449,6 @@ struct StatusBanner: View {
     @ViewBuilder
     private func actions(_ status: MeetingStatus) -> some View {
         switch status {
-        case .transcribing where model.runner.runningJob(for: detail.meeting.id!)?.server != nil:
-            // 企業伺服器在排隊、連不上時，可以改在這台 Mac 轉錄（R50.5）
-            Button("改在這台電腦轉錄") { model.runner.transcribeLocally(meetingId: detail.meeting.id!) }
-            // 雲端的額度用完（R136.7）
-            if model.runner.runningJob(for: detail.meeting.id!)?.server?.quota == true { Button("升級方案…") { model.openCloudPricing() } }
-            Button("取消") { model.cancelJobs() }
         case .queued where (model.queuePosition(detail.meeting.id!) ?? 0) > 0:
             // 先轉錄這場（R122.3、design §96.3）：已經是下一個時不放
             Button("先轉錄這場") { model.prioritizeTranscription([detail.meeting.id!], announce: false) }
@@ -483,8 +473,6 @@ struct StatusBanner: View {
                         ?? String(localized: "重新登入 \(AppSettings.provider.shortLabel)")
                     Button(title) { CLILogin.openLogin(AppSettings.provider) }
                 }
-                // 雲端的整理次數用完（R136.7）
-                if kind != .transcribe, detail.latestJob?.errorKind == "LLMError.quota" { Button("升級方案…") { model.openCloudPricing() } }
                 Button("重試") { model.retry() }
             }
         case .cancelled: Button("重新轉錄") { model.retry() }

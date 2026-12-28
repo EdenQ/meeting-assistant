@@ -1,11 +1,10 @@
 import Foundation
 
 enum LLMProvider: String, CaseIterable, Identifiable {
-    /// enterprise：公司的企業伺服器（R51、design §36.3），選單一直有（D124），模型由公司的後台設定
-    case claude, codex, antigravity, anthropic, openai, gemini, openaiCompatible, enterprise, none
+    case claude, codex, antigravity, anthropic, openai, gemini, openaiCompatible, none   // MA-FORK(F28)
     var id: String { rawValue }
 
-    /// 使用者自己安裝、登入的命令列工具（claude、codex、agy）的執行檔名稱；API、公司、不整理是 nil
+    /// 使用者自己安裝、登入的命令列工具（claude、codex、agy）的執行檔名稱；API、不整理是 nil   // MA-FORK(F28)
     var cliName: String? {
         switch self {
         case .claude: return "claude"
@@ -18,14 +17,14 @@ enum LLMProvider: String, CaseIterable, Identifiable {
     /// CLI 的產品名稱：登入按鈕、說明用（「登入 Claude Code」）
     var cliProductName: String { self == .claude ? "Claude Code" : shortLabel }
 
-    /// 整理時送會議中的畫面的圖片本身（design §83.5、D188）：OpenAI 相容 API 看設定（很多本機模型不能看圖），企業伺服器先只送文字
+    /// 整理時送會議中的畫面的圖片本身（design §83.5、D188）：OpenAI 相容 API 看設定（很多本機模型不能看圖）   // MA-FORK(F28)
     @MainActor
     var sendsScreenImages: Bool {
         switch self {
         case .claude, .codex, .anthropic, .openai, .gemini: true
         case .openaiCompatible: AppSettings.compatibleSendsImages
         // agy 一次跑完的模式不能附圖（R121.5）
-        case .antigravity, .enterprise, .none: false
+        case .antigravity, .none: false   // MA-FORK(F28)
         }
     }
 
@@ -38,7 +37,6 @@ enum LLMProvider: String, CaseIterable, Identifiable {
         case .openai: return "OpenAI API"
         case .gemini: return "Gemini API"
         case .openaiCompatible: return String(localized: "OpenAI 相容 API")
-        case .enterprise: return EnterpriseServer.named(String(localized: "公司"), cloud: String(localized: "拾音雲端"))
         case .none: return String(localized: "不整理")
         }
     }
@@ -53,7 +51,6 @@ enum LLMProvider: String, CaseIterable, Identifiable {
         case .openai: return "OpenAI API"
         case .gemini: return "Gemini API"
         case .openaiCompatible: return String(localized: "OpenAI 相容 API")
-        case .enterprise: return EnterpriseServer.named(String(localized: "公司的模型"), cloud: String(localized: "拾音雲端"))
         case .none: return String(localized: "不整理")
         }
     }
@@ -86,7 +83,7 @@ enum LLMProvider: String, CaseIterable, Identifiable {
 
     /// 結果格式不對時附加的說明：OpenAI 相容 API 的模型不一定支援 JSON 輸出（design §19.3）
     var badOutputHint: String {
-        self == .openaiCompatible || self == .enterprise ? " " + String(localized: "這個模型可能不支援 JSON 輸出，可以換一個模型試試。") : ""
+        self == .openaiCompatible ? " " + String(localized: "這個模型可能不支援 JSON 輸出，可以換一個模型試試。") : ""   // MA-FORK(F28)
     }
 }
 
@@ -133,8 +130,6 @@ enum LLMError: LocalizedError {
     case rejected(String)
     /// 額度或用量上限：HTTP 429、claude／codex 的 usage limit
     case limited(String)
-    /// 拾音雲端這個月的整理次數用完（R136.7、design §109.4）：會議頁給「升級方案…」
-    case quota(String)
     /// 連不到服務（網路）
     case unreachable(String)
     /// OpenAI 相容 API 沒填網址或模型、網址不對；整理工具是「不整理」
@@ -169,7 +164,7 @@ enum LLMError: LocalizedError {
             default: return String(localized: "Claude Code 還沒登入或登入已過期，請重新登入後再試一次（終端機指令：claude auth login）。")
             }
         case .missingKey(let name): return String(localized: "還沒有填 \(name) 的 API key，請到設定 → 整理工具填寫")
-        case .rejected(let detail), .limited(let detail), .quota(let detail), .unreachable(let detail), .notConfigured(let detail): return detail
+        case .rejected(let detail), .limited(let detail), .unreachable(let detail), .notConfigured(let detail): return detail   // MA-FORK(F28)
         case .failed(let detail, _): return detail
         case .badOutput(let detail): return String(localized: "回傳的會議紀錄格式不正確：\(detail)")
         case .badAnswer(let detail): return String(localized: "回傳的回答格式不正確：\(detail)")
@@ -180,7 +175,7 @@ enum LLMError: LocalizedError {
     var isSetupProblem: Bool {
         switch self {
         case .notInstalled, .notLoggedIn, .missingKey, .rejected, .notConfigured: return true
-        case .limited, .quota, .unreachable, .failed, .badOutput, .badAnswer: return false
+        case .limited, .unreachable, .failed, .badOutput, .badAnswer: return false   // MA-FORK(F28)
         }
     }
 
@@ -250,7 +245,6 @@ extension Error {
             case .missingKey(let name): return "LLMError.missingKey(\(name))"
             case .rejected: return "LLMError.rejected"
             case .limited: return "LLMError.limited"
-            case .quota: return "LLMError.quota"
             case .unreachable: return "LLMError.unreachable"
             case .notConfigured: return "LLMError.notConfigured"
             case .failed(_, let cause): return cause == .unknown ? "LLMError.failed" : "LLMError.failed.\(cause.rawValue)"
@@ -285,7 +279,6 @@ extension LLMProvider {
         case .openai: return OpenAIAPI(model: model.isEmpty ? defaultModel : model)
         case .gemini: return GeminiAPI(model: model.isEmpty ? defaultModel : model)
         case .openaiCompatible: return OpenAICompatibleAPI(model: model, baseURL: OpenAICompatibleAPI.savedBaseURL)
-        case .enterprise: return EnterpriseAPI(model: model)
         case .none: return nil
         }
     }

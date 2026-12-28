@@ -5,7 +5,7 @@
    llm/mac-requests.jsonl 由 fake-llm-server 另外錄，不是 dump-golden 產生的，比清單時也扣掉。
 2. 兩次輸出逐檔相同（含根回執以外的所有檔）。
 3. 檔案清單：扣掉根回執後，輸出和 expected 完全相同。
-4. db/schema.sql 以外的每個檔（含 server/result.json）逐位元組相同；不同時只允許品牌替換（方案 A）：兩邊都是 JSON，
+4. db/schema.sql 以外的每個檔（子資料夾裡的 result.json 也算）逐位元組相同；不同時只允許品牌替換（方案 A）：兩邊都是 JSON，
    逐值對照，字串不同時 expected 要符合 app 翻譯表裡含「拾音／Shiyin」的鍵，輸出要等於 brand.py 的 brand(expected, zh-Hant)。
 5. db/schema.sql 按物件比：拆成每一句 CREATE，排除 manifest rules.forkSchemaObjects 精確列名的 fork 物件
    （表、索引、觸發器；用名稱和所屬的表判斷，不用前綴猜），其餘物件的集合、每一句的文字要跟 expected 相同。

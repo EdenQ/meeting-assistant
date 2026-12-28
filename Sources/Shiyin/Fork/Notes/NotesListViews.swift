@@ -91,7 +91,7 @@ struct ForkNotesList<Header: View>: View {
                     }
                 }
                 if let by = detail.meeting.notesBy {
-                    Text("由 \(LLMProvider(rawValue: by)?.shortLabel ?? by) 整理．\(templateName)")
+                    Text("由 \(ForkRetiredSettings.notesLabel(by)) 整理．\(templateName)")
                         .contentFont(.caption)
                         .foregroundStyle(.tertiary)
                 }

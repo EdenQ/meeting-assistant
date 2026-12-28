@@ -5,7 +5,8 @@ import SwiftUI
 @MainActor
 enum ForkStartup {
     static func install(_ model: AppModel) {
-        ForkUpstream55.install()    // F15：F3 退場的設定搬移、不跳拾音雲端的帳號彈窗
+        ForkUpstream55.install()    // F15：F3 退場的設定搬移
+        ForkRetiredSettings.install(model)   // F28：設定存著拿掉的整理工具、引擎時改掉，說明一次（要早於第一個工作）
         ForkUpdateURL.install()     // F31：清掉存著的舊 repo 更新網址（要早於自動檢查更新）
         ForkBackup.install(model)   // F10：定期備份資料庫
         ForkIsland.install(model)   // F11：記下主視窗所在的螢幕（錄音島放在哪個螢幕）

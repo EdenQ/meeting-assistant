@@ -172,8 +172,9 @@ FORK_HANDLER = '''enum MuteDebug {
 '''
 
 
-def debug_repo(root, name, upstream, handler='        case "micmute": break', commands=('micmute',), shadowed=()):
-    """上游 DebugControl 的 switch 本體是 upstream；fork 加接點、ForkDebug（commands、shadowed）、MuteDebug（handler）"""
+def debug_repo(root, name, upstream, handler='        case "micmute": break', commands=('micmute',), shadowed=(), edit=None):
+    """上游 DebugControl 的 switch 本體是 upstream；fork 加接點、ForkDebug（commands、shadowed）、MuteDebug（handler）；
+    edit 是 (上游的字, 換成什麼)：fork 改上游的 DebugControl，拿掉的行照規定登記"""
     repo = os.path.join(root, name)
     os.makedirs(repo)
     git(repo, 'init', '-q', '-b', 'main')
@@ -187,10 +188,15 @@ def debug_repo(root, name, upstream, handler='        case "micmute": break', co
     git(repo, 'tag', 'base')
     path = os.path.join(repo, 'Sources/Shiyin/Debug/DebugControl.swift')
     text = open(path, encoding='utf-8').read().replace('else { return }\n', 'else { return }\n        if ForkDebug.intercept(args) { return }   // MA-FORK(F0)\n', 1)
+    if edit:
+        assert text.count(edit[0]) == 1
+        text = text.replace(*edit)
     write(repo, 'Sources/Shiyin/Debug/DebugControl.swift', text)
     quote = lambda xs: ', '.join(f'"{x}"' for x in xs)
     write(repo, 'Sources/Shiyin/Fork/Debug/ForkDebug.swift', FORK_DEBUG % (quote(commands), quote(shadowed)))
     write(repo, 'Sources/Shiyin/Fork/Mute/MuteDebug.swift', FORK_HANDLER % handler)
+    if edit:
+        run(repo, '--register-removal', 'F0', 'Sources/Shiyin/Debug/DebugControl.swift')
     run(repo, '--write')
     return repo
 
@@ -221,6 +227,11 @@ DEBUG_CASES = [
     ('body-ternary-ok', '        case "state":\n            let x = args.count > 1 ? 1 : 0\n            _ = x', {}, 0),
     ('body-closure-ok', '        case "state":\n            let f = { (x: Bool) -> Int in x ? 1 : 0 }\n            _ = f(true)\n        case "info": break', {}, 0),
     ('where-dict-ok', '        case "state" where ["a": 1]["a"] == 1: break', {}, 0),
+    # F28：接點行照讀。改過的那一行結尾是 {，不能當成少一個大括號；接點行裡的指令名稱也要算
+    ('hook-open-brace-ok', '        case "state":\n            if args.count > 1 {\n                _ = 1\n            }\n        case "info": break',
+     {'edit': ('            if args.count > 1 {', '            if args.count > 2 {   // MA-FORK(F0)')}, 0),
+    ('clash-in-hook-line', '        case "state": break\n        case "info": break',
+     {'edit': ('        case "info": break', '        case "micmute": break   // MA-FORK(F0)')}, 1),
     ('fork-compact-ok', '        case "state": break',
      {'handler': '        case "micmute","tagui": break', 'commands': ('micmute', 'tagui')}, 0),
     ('fork-spaced-unlisted', '        case "state": break', {'handler': '        case "micmute", "state": break'}, 1),
