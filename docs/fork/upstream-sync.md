@@ -1,6 +1,6 @@
 # 版本號與上游的授權沿革
 
-上游：`https://github.com/juinwei7/Shiyin`（拾音）；會議助手：`https://github.com/EdenQ/meeting-assistant`（5.5.5 起，在 GitHub 上不是上游的 fork；requirements F31）。5.5.4 以前在 `https://github.com/EdenQ/Shiyin`，5.5.5 確認更新正常後封存，不刪除：還沒更新的人要從那裡更新到 5.5.5。
+上游：`https://github.com/juinwei7/Shiyin`（拾音）；會議助手：`https://github.com/EdenQ/meeting-assistant`（5.5.5 起，在 GitHub 上不是上游的 fork；requirements F31）。5.5.4 以前在 `https://github.com/EdenQ/Shiyin`，停在 5.5.4、不發 5.5.5（design §F31.6）；5.5.5 確認更新正常後封存，不刪除：5.5.4 以前的 DMG 留在那裡。
 
 **2026-12-22 起 fork 不再合併上游的程式**（requirements F26、design DF35）：只參考上游新增功能的描述（Release 說明、issue），使用者挑中的照一般的新功能流程自己寫。以前合併上游的流程（接回歷史、`merge-tree`、rerere、上游監看）、新舊 SHA 對照表都在 git 歷史（這份文件 2026-12-22 以前的版本）。
 
