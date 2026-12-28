@@ -101,7 +101,7 @@
     2. 基準的行被拿掉或換掉 **30% 以上，而且至少 40 行**，用現在的檔算。加的行不算：要加新程式就放 `Fork/`。達不到就失敗，改回逐行登記。目前被 fork 改最多的 Swift 檔是 `NotesTabs.swift`，7.1%，離門檻很遠。
     3. `why` 有寫，而且這個檔列在**那個功能的設計章節（`## F#.`）裡的接管清單**：固定標題「由 fork 接管的上游檔」底下，一個檔一行完整路徑加理由。檢查只讀那一段。很多上游檔的路徑本來就會在別的地方提到，只搜尋整份 `design.md` 分不出「提過」和「核准接管」。
     4. 一個檔只能由一個功能接管。
-    5. 不在「不能接管」的清單裡：有專門的檢查靠它的接點、原始碼或函式位置，包括 `DebugControl.swift`、`GoldenDump.swift`、`Voiceprints.swift`、`GlobalHotKey.swift`、`AppDatabase.swift`、`AudioSources.swift`、`Recorder.swift`、`Subprocess.swift`、`SpeakerRecheck.swift`、`ShiyinApp.swift`、`ReleaseNotes.swift`。以後有新的檢查指定某個上游檔時，一起加進清單。
+    5. 不在「不能接管」的清單裡：有專門的檢查靠它的接點、原始碼或函式位置，包括 `DebugControl.swift`、`GoldenDump.swift`、`Voiceprints.swift`、`GlobalHotKey.swift`、`AppDatabase.swift`、`AudioSources.swift`、`Recorder.swift`、`Subprocess.swift`、`SpeakerRecheck.swift`、`ShiyinApp.swift`、`ReleaseNotes.swift`、`Updater.swift`、`AppModel.swift`（#31 讀這兩個檔的原始碼），和三支腳本 `build-app.sh`、`make-dmg.sh`、`export-signing-cert.sh`（#4、#31 用到）。以後有新的檢查指定某個上游檔時，一起加進清單（`isolation-check.py` 的 `NOT_OWNABLE`）。
   - **接管只免兩件事**：加的行不用標 `MA-FORK`、拿掉的行不用登記在 `lines`（那個檔原本的 `lines` 一起移除）。
   - **跟 `--write` 的互動**：`write_manifest` 算 `upstreamFiles` 時，也要算進 `ownedFiles` 的檔，不然沒有接點、沒有 `lines` 的接管檔會被清掉；`--write` 一樣不新增、不修改、不刪除 `ownedFiles`，`--register-removal` 拒絕接管的檔。
   - **其他照舊**：
@@ -2858,6 +2858,8 @@ requirements F27（2026-12-22 實作）。上游的設計在 §30（R40）。檔
 
 ## F28. 移除企業伺服器（F28，DF39）
 
+使用者 2026-12-28 同意開始實作；「分享」按鈕不改名；做完單獨發 5.5.6，發布前再問一次。
+
 requirements F28。上游的設計在 §36（R49～R53）、§99（R125）、§109（R136、R137）。行號是基準 v5.5.0 的；行數以 main `5100e1a7` 為準。**行號是盤點用的，登記時以 `--register-removal` 印出來的為準**。
 
 ### F28.1 現況
@@ -3529,7 +3531,7 @@ GitHub 的文件寫一次推超過 3 個 tag 不會產生事件，但不能只�
 - 舊的 19 個 Release 跟著刪除。刪除前留了 5.5.4 的 DMG 和 19 個 Release 的說明，使用者本機有備份；**4.5.0～5.5.3 的 DMG 沒有留**，要的話只能從 tag 重建。
 - 程式的歷史不受影響：main 的完整歷史和 19 個舊 tag 都在新 repo。
 - **不要再建同名的 `EdenQ/Shiyin`**：5.5.4 以前的 app 把那個網址當成更新來源。
-- 「啟動時清掉存著的舊網址」（F31.4、`ForkUpdateURL`）先留著，沒有壞處：從 5.5.4 以前直接裝 DMG、設定裡還存著舊網址的電腦會用到。要不要拿掉見 tasks NR7。這次使用者先換掉了網址，沒有走到這條路，由 #31（AC-1）驗。
+- 「啟動時清掉存著的舊網址」（F31.4、`ForkUpdateURL`）先留著，沒有壞處：從 5.5.4 以前直接裝 DMG、設定裡還存著舊網址的電腦會用到。F32 會拿掉（§F32）。這次使用者先換掉了網址，沒有走到這條路，由 #31（AC-1）驗。
 
 原本的做法（用 `gh` 把同一個 DMG 手動發到舊 repo；確認後改說明、封存）在 git 歷史（這一節 `df89f4a8`、`c1000917` 的版本）。
 
@@ -3752,6 +3754,53 @@ app 名稱和資料都不變。**都做完了（2026-12-28），留著當紀錄�
 | 5 | 同不同意代理在搬遷期間操作新 repo | 同意，範圍照 §F31.7「A0 要使用者同意的範圍」。沒有這個同意，B2 之後都不能做 |
 | 6 | 舊 repo 要不要也發 5.5.5 | **不發**（使用者 2026-12-28 決定）：只有這台 Mac 要更新，改設定就好。理由和取捨見 §F31.6 |
 
+## F32. 拿掉設定的「更新網址」（F32，DF40）
+
+requirements F32。**NR6 通過之前不開始**；開始前先照當時的 main 重看一次行號。
+
+### F32.1 改哪裡
+
+| 檔 | 改什麼 |
+|---|---|
+| `Services/Updater.swift` `feedURLString` | 換成接點，交給 `ForkUpdateFeed` |
+| `Services/Updater.swift` `UpdateError.noURL` 的文字 | 「還沒有設定更新網址」換成「這個版本沒有更新網址，請從下載頁安裝新版」。選單「檢查更新…」的對話框（`AppModel.checkForUpdatesFromMenu`）會接在「檢查更新失敗：」後面，同一句，一起看過 |
+| `Views/SettingsView.swift` 更新那一節 | 拿掉 `updateURL` 屬性、輸入框、說明。沒有內建網址時，按鈕旁邊的狀態顯示 `noURL` 那一句 |
+| `Fork/Update/ForkUpdateFeed.swift`（新） | 選網址：正式版只讀 `Info.plist` 的 `ShiyinUpdateURL`；`#if DEBUG` 才先讀 `updateURL`。輸入是兩個字串，不直接碰設定，可以離線測 |
+| `Fork/Update/ForkUpdateURL.swift`、`ForkStartup` 的呼叫 | 刪（tasks 原本的 NR7） |
+| `docs/fork/manifest.json` | F31 拿掉 `ForkUpdateURL` 的檔、符號、設定鍵，和兩筆 `absentAllow`（它和 #31 的腳本是唯二還寫著舊 repo 網址的檔）；登記 F32 |
+| 翻譯表 | 新的一句補英文；沒人用的條目拿掉 |
+
+- `Updater.urlKey`、DEBUG 指令 `setupdateurl`、`make-update-fixtures.sh` 不動。
+- `Updater.validated` 不動：DEBUG 版還要用 `http://127.0.0.1` 測。
+- 存著的 `updateURL` 不刪：設定跟上游的拾音、5.5.5 以前的版本共用。
+
+### F32.2 check.sh #31
+
+| | 內容 | |
+|---|---|---|
+| 留 | `f31-release-check-test.py` | `check-release.sh`、`export-signing-cert.sh` 的負對照，跟更新網址的設定無關 |
+| 拿掉 | `f31-update-url-check.py` 整支，連同它開的五次 DEBUG 版 | 它測的是 `ForkUpdateURL` |
+| 新增 | `f32-update-feed-check.py`，離線 | 見 AC-1 |
+
+`check.sh` 的 #31 說明、`check-test.py`、§F0.4 的表、§F31.8 的 AC-1 一起改。#4 對內建網址的核對照舊：以後它是唯一的來源，更不能錯。
+
+### F32.3 影響
+
+- **自己在本機建給使用者用的版本一定要帶 `SHIYIN_UPDATE_URL`**（§F31.3 第 3 點）。以前忘了帶還能在設定補，之後只能重裝。
+- 以後又搬 repo，見 requirements F32「以後又要搬 repo」。舊 repo 刪掉的話，就只剩手動下載 DMG 這條路；目前只有使用者自己在用，可以接受。
+- 退回 5.5.6 以前的版本：那些版本會再讀 `updateURL`，存著什麼就用什麼。
+
+### F32.4 驗證
+
+| 案例 | 看什麼 | 怎麼跑 | 誰 |
+|---|---|---|---|
+| AC-1 | 存的網址、內建的網址各種組合（有、沒有、只有空白） | `ForkUpdateFeed.swift` 用 `swiftc` 編兩次：不帶 `DEBUG` 一律用內建的；帶 `-D DEBUG` 先用存的 | 自動 |
+| AC-2 | AC-1 真的測得到 | 負對照：把 `#if DEBUG` 拿掉再編，不帶 `DEBUG` 的那一組要失敗；另外核對 `Updater.feedURLString` 真的接到 `ForkUpdateFeed` | 自動 |
+| AC-3 | DEBUG 版完整更新一次 | `make-update-fixtures.sh`＋`setupdateurl`，四種更新檔；設定用測試網域 | Claude |
+| AC-4 | 有、沒有內建網址時的設定頁和選單的對話框，中英文 | 隔離的 DEBUG 版 | Claude |
+| AC-5 | 回歸 | 完整的 check.sh | Codex |
+| AC-6 | 從前一版更新過來，之後「檢查更新」說已是最新版本，設定沒有那一格 | 更新後實測 | 使用者 |
+
 ## F-DB. 資料庫規則（PLAN-fork-5.0 §6）
 
 ### F-DB.1 規則
@@ -3895,3 +3944,4 @@ app 名稱和資料都不變。**都做完了（2026-12-28），留著當紀錄�
 | DF37 | 說話者辨識的模型由 fork 自己檢查、載入（F30）：下載還是交給 FluidAudio 的 `ModelHub.download`，但不用它的 `load`、`prepareModels`、`downloadIfNeeded`；所有入口共用一次準備，等待的人取消不影響工作。載入前核對每個檔的 SHA-256（寫在程式裡，模型的版本是固定的），新的在系統給的暫存資料夾備齊、驗證、載入過才一個一個對調（REV-DIARPREP P2-1、P2-2）。換版本時兩組分開換，不保證留著一整套舊版；磁碟不支援對調就不換，保留原件（REV2-DIARPREP P2-1～P2-3）。6 行接點，換掉的上游行登記在 manifest（2026-12-23 使用者要求先修） | 只加一把鎖、照用 FluidAudio 的載入：擋得住同時下載，擋不住下載中斷留下的缺檔，沒有網路時還會刪掉整個資料夾。先檢查缺檔、再照用 FluidAudio 的載入：檔案齊全但載入失敗時（例如記憶體不夠）一樣刪整個資料夾。設 `ModelHub.offlineMode` 擋它刪：是整個 app 共用的開關，會擋到同時在下載的 Nemotron。升級 FluidAudio：要重新評估辨識的準確度，而且要等它改檢查的規則。只檢查缺檔、不核對內容（第一版的做法）：後來實測 `model.mil` 內容壞掉一樣會當掉，而且版本標記不符時只能相信標記；「更新 FluidAudio 時漏改清單」由 #30 擋。先移開原件、換不成再放回去（第一版）：中途被關掉、放回失敗、新的載入失敗時會弄丟原件。整個資料夾一起對調、兩組都備齊才換：短句再確認下載不了時，說話者辨識也不能用，還要多一套切換；而模型版本跟著 FluidAudio 固定，舊版這個 app 用不到，逐檔核對已經保證不會載入混在一起的舊檔。不支援對調時用 `replaceItemAt`：出錯時原件的位置不定，要另外寫跨重啟的復原。固定名稱的暫存留著接著下載（第二版）：分不出是不是自己建的，可能刪到使用者的資料夾 |
 | DF38 | 搬到全新的公開 repo `EdenQ/meeting-assistant`（不是 fork），推完整歷史和 fork 自己的 19 個 tag，發過渡版 5.5.5（F31，2026-12-24 使用者決定）。只發在新 repo；原本還要把同一個 DMG 發到舊 repo，2026-12-28 使用者決定不發：只有這台 Mac 要更新，在設定改更新網址就好（§F31.6）。更新網址從 `github.repository` 組，不用變數；設定裡存著舊網址時啟動就清掉（完全相同才清）。「打包」檢查憑證、網址、版本，不符就停；通過也只建立**草稿** Release，下載驗過、使用者同意才公開，公開後有問題就出新的版本號（REV-NEWREPO P2-4；以後每一版一樣）。舊 tag 裡的 `release.yml` 會直接公開，所以「打包」改名 `mac-release.yml`，預設分支不留舊檔名（REV2-NEWREPO P2-1）。舊 repo 原本要封存，2026-12-28 使用者決定直接刪除（§F31.6） | 打包完直接公開：公開後才驗，發現問題時已經有人可以下載，刪掉會讓他們的更新變成 404。保留 `release.yml` 只加條件：管不到舊 tag 裡的那一份。不搬舊 tag：使用者要保留版本歷史。先手動「打包」、驗 artifact、再用它發布：要另外把 artifact 接到 tag，步驟比草稿多。也在舊 repo 發 5.5.5：沒改設定的 5.5.4 都會自動收到，但現在沒有別台需要，還要多推一次 main 和 tag、多做一次不能收回的發布。只改內建網址、不清設定：存著舊網址的電腦（包括使用者的）會一直看封存的 repo。把更新網址寫死在原始碼的 `Info.plist`：DEBUG 版和自己建的版本也會去檢查更新，測試時會跳出詢問。改寫歷史拿掉信箱：所有 SHA 都變，基準和 tag 對不上，舊 repo 仍然公開 |
 | DF39 | 企業伺服器和底層的雲端整組拿掉（F28，2026-12-22 使用者決定）。整理工具存著 `enterprise`、或任何看不懂的值時，一律當成「不整理」，在讀設定的地方擋；啟動時再整理一次並說明，不換回登入以前的工具。存著的網址、帳號、鑰匙圈的登入資料、資料庫的欄位都不讀、不刪。`ShareSheet.swift`、`Shares.swift` 由 fork 接管，其他逐行登記 | 只刪 `case enterprise`：`provider` 會退到自動找 CLI，逐字稿悄悄送到使用者沒選的雲端服務。只在啟動時改設定、不擋讀取：啟動參數、DEBUG 版、以後再拿掉別的工具時擋不到。自動換回以前的整理工具：多半是雲端服務，沒有問過使用者。啟動時刪掉登入資料：每次都要碰鑰匙圈，為了幾乎不會有的資料多一段程式。拿掉 `sharedFrom`、`sharedId` 屬性：存檔時會清掉使用者資料庫裡的值 |
+| DF40 | 設定的「更新網址」拿掉，正式版只用 app 內建的網址，DEBUG 版照舊先讀設定（F32，2026-12-28 使用者選方案 D）。排在 NR6 之後：先確認 5.5.5 用內建網址真的能更新，在那之前這一格是退路。清舊網址的 `ForkUpdateURL` 一起拿掉 | A 照舊：只有搬 repo 時用過一次，填錯反而收不到更新。B 正式版、DEBUG 版都不讀：`setupdateurl` 和更新的測試會失效。C 只藏欄位、設定還有效：看不到又有作用，存著舊網址時會一直更新失敗又查不出來。併進 F28：跟企業伺服器無關，混在一起難審 |
