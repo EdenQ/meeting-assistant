@@ -2,7 +2,7 @@
 
 ## 這個專案：會議助手（改自拾音）
 
-- 這個 repo（`EdenQ/meeting-assistant`）是會議助手，改自上游「拾音 Shiyin」（`juinwei7/Shiyin`）5.5.0（MIT）；舊的 fork `EdenQ/Shiyin` 等 5.5.5 的更新確認正常後封存（fork design §F31.7 的 E2）。app 叫「會議助手」（應用程式選單 `MA`、英文 Meeting Assistant），**只做 Mac**；`windows/`、`docs/design-windows.md`、Windows 的翻譯表不動。
+- 這個 repo（`EdenQ/meeting-assistant`）是會議助手，改自上游「拾音 Shiyin」（`juinwei7/Shiyin`）5.5.0（MIT）；舊的 fork `EdenQ/Shiyin` 停在 5.5.4、不再發布（fork design §F31.6），等 5.5.5 的更新確認正常後封存（§F31.7 的 E2）。app 叫「會議助手」（應用程式選單 `MA`、英文 Meeting Assistant），**只做 Mac**；`windows/`、`docs/design-windows.md`、Windows 的翻譯表不動。
 - 版本、fork 有哪些功能（F#）、跟上游差在哪裡：見 `docs/fork/requirements.md` 的 §0 和 `docs/fork/upstream-sync.md`。上游各版的內容看上游的 `docs/requirements.md` 和 git 歷史。
 - **先讀 `docs/fork/`**，再讀上游的文件：
 
