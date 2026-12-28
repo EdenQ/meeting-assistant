@@ -814,7 +814,7 @@
 
 ### F31 內容（P0，只做 Mac）
 
-- F31.1 之後的程式、Release、issue 都在 `EdenQ/meeting-assistant`。完整的 git 歷史和 fork 自己的 19 個版本 tag（v4.5.0～v5.5.4）一起搬，提交的 SHA、作者、上游的 MIT 聲明都不變。
+- F31.1 之後的程式、Release、issue 都在 `EdenQ/meeting-assistant`。完整的 git 歷史和 fork 自己的 19 個版本 tag（v4.5.0～v5.5.4）一起搬；已經公開的提交，SHA、作者都不變，上游的 MIT 聲明也不變。
 - F31.2 5.5.5（build 41）同時發在新、舊 repo，是**同一個 DMG**、同一個 `shiyin-update.json`。內容是 F27、F30、F31。
 - F31.3 5.5.5 起，檢查更新看新 repo；「回報問題」打開新 repo 的 issues。
 - F31.4 設定「更新網址」存的正好是舊 repo 的更新網址時，5.5.5 啟動時清掉，改用 app 內建的新網址。使用者自己填的其他網址不動。

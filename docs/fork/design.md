@@ -3188,9 +3188,9 @@ gh release edit v5.5.4 -R EdenQ/Shiyin --latest
 | A1 | 實作 §F31.3（NR1），審查、合併到本機 main | Claude → Codex | 照平常修 |
 | A2 | 5.5.5／build 41 的版本提交，跑完整 check.sh（AC-12）；Release 說明給使用者看 | Claude → Codex；Antigravity 審說明 → 使用者 | 照平常修 |
 | **B 新 repo** | | | |
-| B1 | 關新、舊兩個 repo 的 Actions（U1） | 使用者 | 不搬了就開回來 |
-| B2 | 推 main（A1 合併後、版本提交**之前**的那個提交，用 `<SHA>:refs/heads/main`，B4 才有東西可以推）和 19 個 tag，照 §F31.4 核對（要同意，**不能收回**：完整歷史公開在新 repo） | Codex | 新 repo 還沒有人用：推錯的 ref 由使用者同意後刪掉重推；公開過的內容要當成別人已經看過 |
-| B3 | 開新 repo 的 Actions、停用兩個 Windows 的 workflow（U2；停用待使用者確認，§F31.10 第 1 項），設簽章憑證（U3）。做完由 Codex 看 workflow 清單（AC-17，只讀） | 使用者 → Codex | 可以重做，會蓋掉舊值。清單不對：不做 B5，見下面「workflow 清單」 |
+| B1 | 關新、舊兩個 repo 的 Actions（U1）。**完成（2026-12-28）** | 使用者 | 不搬了就開回來 |
+| B2 | 推 main（A1 合併後、版本提交**之前**的那個提交，用 `<SHA>:refs/heads/main`，B4 才有東西可以推）和 19 個 tag，照 §F31.4 核對（要同意，**不能收回**：完整歷史公開在新 repo）。**完成（2026-12-28）**：main 是 `7c339988` | Codex | 新 repo 還沒有人用：推錯的 ref 由使用者同意後刪掉重推；公開過的內容要當成別人已經看過 |
+| B3 | 開新 repo 的 Actions、停用兩個 Windows 的 workflow（U2，**完成，2026-12-28**），設簽章憑證（U3，還沒完成）。做完由 Codex 看 workflow 清單（AC-17，只讀） | 使用者 → Codex | 可以重做，會蓋掉舊值。清單不對：不做 B5，見下面「workflow 清單」 |
 | B4 | 推版本提交到新 repo 的 main；看 fork-check（要同意）；再看一次 workflow 清單（AC-17） | Codex | 等不到 runner：重跑。其他失敗：修好再推 |
 | B5 | 手動執行一次「打包」：`gh workflow run mac-release.yml -R EdenQ/meeting-assistant --ref main`（**一律 `--ref main`**，不選 tag），只產出 artifact、不發布；確認 `check-release.sh` 那一步通過（要同意） | Codex | 憑證不對：重做 U3。還沒有任何人受影響 |
 | B6 | 本機的 `origin` 改成新 repo（`git remote set-url`），不另外留舊 repo 的 remote | Codex | 改回來 |
@@ -3361,7 +3361,7 @@ app 名稱和資料都不變。每一步等統一入口說可以了再做，不�
   1. 新 repo 同一頁，選「Allow all actions and reusable workflows」→ Save。
   2. 上面的 Actions 分頁 → 左邊點「Windows 版發布」→ 右上「⋯」→「Disable workflow」。
   3. 「Windows 顯示卡元件（Vulkan）」做一樣的事。會議助手只做 Mac，用不到這兩個。手動執行「Windows 版發布」時選到 tag 會走到建立 Release 的那一步；「Windows 顯示卡元件」要勾 `publish` 才會上傳一個 prerelease，預設不勾。
-  - 第 2、3 步待使用者確認（§F31.10 第 1 項）。
+  - **做完了**：使用者 2026-12-28 確認停用這兩個。統一入口同一天用 API 核對：這兩個是 `disabled_manually`，其他三個是 `active`，沒有 `release.yml`；workflow run、Release 都是 0。
 - **會看到**：Settings 那一頁重新整理後還是選在那裡；Actions 分頁沒有任何執行紀錄，那兩個寫著 Disabled。左邊還沒列出來的話，等統一入口說 B4 推完了再做第 2、3 步。
 - **指令**：`gh api -X PUT repos/EdenQ/meeting-assistant/actions/permissions -F enabled=true -f allowed_actions=all`，一樣不會印東西；再查一次要是 `"enabled":true`。停用是 `gh workflow disable release-windows.yml -R EdenQ/meeting-assistant` 和 `gh workflow disable windows-gpu-pack.yml -R EdenQ/meeting-assistant`。
 - **做錯了**：Actions 分頁自己跑起「打包」的話，先不要管它，馬上告訴統一入口。不小心開到舊的，照 U1 再關掉。停用錯的話，同一個地方按「Enable workflow」。
@@ -3401,7 +3401,7 @@ app 名稱和資料都不變。每一步等統一入口說可以了再做，不�
 
 | | 問題 | 建議 |
 |---|---|---|
-| 1 | Windows 的三個 workflow 要不要在新 repo 停用 | **待使用者確認**：停用兩個，`release-windows.yml` 和 `windows-gpu-pack.yml`（U2）。會議助手只做 Mac，用不到；選到它們手動執行時可能建立 Release（§F31.1），Windows 的檔又不改。`windows.yml`（測試）不用停用：不發布，平常也不會觸發。原本建議三個都不用停用，REV2-NEWREPO 查到舊 tag 的問題後改的。使用者不同意的話，B3 之前先改 U2、B3 和 AC-17 的清單，並寫明這兩個不手動執行 |
+| 1 | Windows 的三個 workflow 要不要在新 repo 停用 | **停用兩個**（使用者 2026-12-28 確認，已經停用）：`release-windows.yml` 和 `windows-gpu-pack.yml`（U2）。會議助手只做 Mac，用不到；選到它們手動執行時可能建立 Release（§F31.1），Windows 的檔又不改。`windows.yml`（測試）不用停用：不發布，平常也不會觸發。原本建議三個都不用停用，REV2-NEWREPO 查到舊 tag 的問題後改的 |
 | 2 | 舊的 19 個 Release 要不要搬到新 repo | 不搬。舊 repo 封存後還看得到；搬過去的舊版 app 內建的還是舊網址 |
 | 3 | 之後的提交要不要換成 GitHub 的 noreply 信箱 | 要，而且在實作 NR1 之前換（U0）。提交的信箱會一直公開；只改這個專案的 git 設定。已經公開的提交不動；`3fbcaaa2` 之後還沒推送的，使用者 2026-12-28 同意改寫成 noreply（§F31.5） |
 | 4 | 什麼時候封存 | 場次 10 通過就封存。封存可以解除，舊 repo 仍然供 5.5.4 更新 |

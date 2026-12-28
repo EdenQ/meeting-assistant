@@ -331,7 +331,7 @@ func replace(_ bundle: ForkModelBundle, _ names: [String], _ folder: URL, source
         Thread.detachNewThread { while (try? String(contentsOf: first, encoding: .utf8))?.hasPrefix("good") != true {}; kill(getpid(), SIGKILL) }
     }
     do {
-        if old {   // b138adab：版本不符先清空；讀不起來的先移到開機會清的 tmp/，下載不了再放回去
+        if old {   // cd7b6cc8：版本不符先清空；讀不起來的先移到開機會清的 tmp/，下載不了再放回去
             if what == "revision" { try fm.removeItem(at: folder); try fetch(folder) }
             for name in bad {
                 do { try load(name, folder) } catch {
