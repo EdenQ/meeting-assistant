@@ -23,6 +23,7 @@ enum ForkDebug {
         "matapidle",                                                           // F22
         "maoutput",                                                            // F24
         "mastartmic",                                                          // F25
+        "maopenurl",                                                           // F28
     ]
 
     /// 跟上游同名、fork 要蓋過的指令：
@@ -70,6 +71,18 @@ enum ForkDebug {
             guard let view = window?.contentView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return true }
             view.cacheDisplay(in: view.bounds, to: rep)
             try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: args[1]))
+        case "maopenurl":   // maopenurl <網址>：對自己送系統打開網址用的 Apple Event，走 AppDelegate.application(_:open:)，跟真的點連結一樣（fork design §F28.8）
+            guard args.count > 1 else { return true }
+            let event = NSAppleEventDescriptor(eventClass: AEEventClass(kInternetEventClass), eventID: AEEventID(kAEGetURL),
+                                               targetDescriptor: NSAppleEventDescriptor(processIdentifier: ProcessInfo.processInfo.processIdentifier),
+                                               returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+            event.setParam(NSAppleEventDescriptor(string: args[1]), forKeyword: AEKeyword(keyDirectObject))
+            do {
+                _ = try event.sendEvent(options: [.noReply, .neverInteract], timeout: 5)
+                log.info("maopenurl: sent")
+            } catch {
+                log.error("maopenurl: \(error.localizedDescription, privacy: .public)")
+            }
         default:
             return false
         }

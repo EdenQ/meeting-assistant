@@ -61,9 +61,6 @@
     "%@ %@": {
       "extractionState": "manual"
     },
-    "%@ · %@": {
-      "extractionState": "manual"
-    },
     "%@ 停止": {
       "extractionState": "manual",
       "localizations": {
@@ -77,23 +74,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Stops at %@"
-          }
-        }
-      }
-    },
-    "%@ 分享": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 分享"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shared by %@"
           }
         }
       }
@@ -458,23 +438,6 @@
         }
       }
     },
-    "%@分享了「%@」給你": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@分享了“%@”给你"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ shared “%@” with you"
-          }
-        }
-      }
-    },
     "%@失敗（錯誤代碼 %d）。請確認已允許拾音「錄製系統音訊」": {
       "extractionState": "manual",
       "localizations": {
@@ -607,23 +570,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@（%@）"
-          }
-        }
-      }
-    },
-    "%@（%@）分享": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@（%@）分享"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shared by %@ (%@)"
           }
         }
       }
@@ -1228,23 +1174,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "%lld 天": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 天"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld days"
           }
         }
       }
@@ -4175,23 +4104,6 @@
         }
       }
     },
-    "不限期": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "不限期"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No expiry"
-          }
-        }
-      }
-    },
     "不需要另外安裝任何工具。要整理會議紀錄的話，安裝並登入 claude、codex 或 agy，或準備 Anthropic、OpenAI 的 API key": {
       "extractionState": "manual",
       "localizations": {
@@ -4256,40 +4168,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Screen with the main window"
-          }
-        }
-      }
-    },
-    "之前匯入的那份還在。取代的話，舊的那份會移到垃圾桶，30 天內可以還原；你在那份改過的地方不會帶過來。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "之前导入的那份还在。取代的话，旧的那份会移到回收站，30 天内可以还原；你在那份改过的地方不会带过来。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The copy you imported before is still here. If you replace it, the old copy moves to the Trash, where you can restore it within 30 days. Changes you made to it won’t carry over."
-          }
-        }
-      }
-    },
-    "之前匯入過，匯入時會問要取代還是另存一份。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "之前导入过，导入时会问要取代还是另存一份。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You imported this before. Shiyin will ask whether to replace it or keep both."
           }
         }
       }
@@ -5025,74 +4903,6 @@
         }
       }
     },
-    "來自 %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "来自 %@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "From %@"
-          }
-        }
-      }
-    },
-    "來自 %@ 的分享": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "来自 %@ 的分享"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shared by %@"
-          }
-        }
-      }
-    },
-    "來自 %@。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "来自 %@。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "From %@."
-          }
-        }
-      }
-    },
-    "來自 %@。匯入後是你自己的一份，可以編輯、重新整理。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "来自 %@。导入后是你自己的一份，可以编辑、重新整理。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "From %@. Once imported, it’s your own copy to edit and re-summarize."
-          }
-        }
-      }
-    },
     "例如專案、客戶或部門。一個詞可以在好幾個群組。": {
       "extractionState": "manual",
       "localizations": {
@@ -5508,57 +5318,6 @@
         }
       }
     },
-    "停止分享": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "停止分享"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stop Sharing"
-          }
-        }
-      }
-    },
-    "停止分享…": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "停止分享…"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stop Sharing…"
-          }
-        }
-      }
-    },
-    "停止分享這場會議？": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "停止分享这场会议？"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stop sharing this meeting?"
-          }
-        }
-      }
-    },
     "停止的時間": {
       "extractionState": "manual",
       "localizations": {
@@ -5572,23 +5331,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Stop at"
-          }
-        }
-      }
-    },
-    "停止連結": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "停止链接"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove Link"
           }
         }
       }
@@ -5759,40 +5501,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "The backup folder isn’t a regular folder"
-          }
-        }
-      }
-    },
-    "傳給同事": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "传给同事"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Send to colleagues"
-          }
-        }
-      }
-    },
-    "傳給同事、建立連結，或存成 .shiyin 用 AirDrop、Mail 傳": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "传给同事、建立链接，或存成 .shiyin 用 AirDrop、Mail 传"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Send to colleagues, create a link, or save as .shiyin to send with AirDrop or Mail"
           }
         }
       }
@@ -6089,23 +5797,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "内容"
-          }
-        }
-      }
-    },
-    "內容：%@": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "内容：%@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Includes: %@"
           }
         }
       }
@@ -6450,23 +6141,6 @@
         }
       }
     },
-    "公司的伺服器會刪掉這場，名單上的人和連結都打不開；別人已經匯入的那份不受影響。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "公司的服务器会删掉这场，名单上的人和链接都打不开；别人已经导入的那份不受影响。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The company server will delete it, and people on the list and the link can no longer open it. Copies others have already imported aren’t affected."
-          }
-        }
-      }
-    },
     "公司的伺服器還沒有提供整理用的模型，請通知管理者": {
       "extractionState": "manual",
       "localizations": {
@@ -6785,40 +6459,6 @@
         }
       }
     },
-    "再匯入「%@」？": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "再导入“%@”？"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Import “%@” again?"
-          }
-        }
-      }
-    },
-    "再匯入一次": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "再导入一次"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Import Again"
-          }
-        }
-      }
-    },
     "再多唸一點：有聲音的部分要 10 秒以上。": {
       "extractionState": "manual",
       "localizations": {
@@ -6985,57 +6625,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hide Shiyin's windows when sharing the screen"
-          }
-        }
-      }
-    },
-    "分享的人設定只能看，不能匯入；可以在網頁上看紀錄、逐字稿、聽錄音。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "分享的人设置只能看，不能导入；可以在网页上看记录、逐字稿、听录音。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The sharer made this view-only, so it can't be imported. You can read the notes and transcript and play the recording on the web."
-          }
-        }
-      }
-    },
-    "分享的內容更新了，可以再匯入一次": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "分享的内容更新了，可以再导入一次"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The shared meeting was updated. You can import it again."
-          }
-        }
-      }
-    },
-    "分享者更新過，可以再匯入一次": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "分享者更新过，可以再导入一次"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Updated by the sender. You can import it again."
           }
         }
       }
@@ -7960,40 +7549,6 @@
         }
       }
     },
-    "到期": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "到期"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Expires"
-          }
-        }
-      }
-    },
-    "到期：%@": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "到期：%@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Expires: %@"
-          }
-        }
-      }
-    },
     "到設定的「模型與空間」下載": {
       "extractionState": "manual",
       "localizations": {
@@ -8172,40 +7727,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "加入"
-          }
-        }
-      }
-    },
-    "加入 %@ 的企業伺服器？": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Join the enterprise server at %@?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "加入 %@ 的企业服务器？"
-          }
-        }
-      }
-    },
-    "加入名單": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "加入名单"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add to List"
           }
         }
       }
@@ -8494,23 +8015,6 @@
         }
       }
     },
-    "匯入%@分享的「%@」？": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "导入%@分享的“%@”？"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Import “%2$@” shared by %1$@?"
-          }
-        }
-      }
-    },
     "匯入…": {
       "extractionState": "manual",
       "localizations": {
@@ -8562,23 +8066,6 @@
         }
       }
     },
-    "匯入後是你自己的一份，可以編輯、重新整理，跟分享者那份無關。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "导入后是你自己的一份，可以编辑、重新整理，跟分享者那份无关。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Once imported, it’s your own copy to edit and re-summarize, separate from the sender’s."
-          }
-        }
-      }
-    },
     "匯入錄音": {
       "extractionState": "manual",
       "localizations": {
@@ -8613,36 +8100,19 @@
         }
       }
     },
-    "匯入錄音、影片、逐字稿或 .shiyin 封包（⌘O）；箭頭裡可以貼上分享的網址（⇧⌘O）": {
+    "匯入錄音、影片、逐字稿或 .shiyin 封包（⌘O）": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "导入录音、视频、逐字稿或 .shiyin 文件包（⌘O）；箭头里可以粘贴分享的网址（⇧⌘O）"
+            "value": "导入录音、视频、逐字稿或 .shiyin 文件包（⌘O）"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Import recordings, videos, transcripts or .shiyin packages (⌘O). The arrow also lets you paste a share link (⇧⌘O)."
-          }
-        }
-      }
-    },
-    "匯入錄音或檔案…": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "导入录音或文件…"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Import Recordings or Files…"
+            "value": "Import recordings, videos, transcripts or .shiyin packages (⌘O)"
           }
         }
       }
@@ -8987,40 +8457,6 @@
         }
       }
     },
-    "參考文件": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "参考文档"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Documents"
-          }
-        }
-      }
-    },
-    "參考文件和會議中的畫面": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "参考文档和会议中的画面"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Documents and screen captures"
-          }
-        }
-      }
-    },
     "參考文件請拖到會議頁，會加進那場會議": {
       "extractionState": "manual",
       "localizations": {
@@ -9051,23 +8487,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "取代“%@”→“%@”"
-          }
-        }
-      }
-    },
-    "取代之前匯入的那份": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "取代之前导入的那份"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Replace Previous Copy"
           }
         }
       }
@@ -9204,23 +8623,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "取消略过"
-          }
-        }
-      }
-    },
-    "另存一份": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "另存一份"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keep Both"
           }
         }
       }
@@ -9441,23 +8843,6 @@
         }
       }
     },
-    "只能看，不能下載或匯入": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "只能看，不能下载或导入"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "View only (no download or import)"
-          }
-        }
-      }
-    },
     "只能讀、不能改；垃圾桶裡的會議、正在錄的會議讀不到。讀到的會議內容會交給那個 AI 工具處理，跟整理會議紀錄一樣會離開這台 Mac；關掉開關就讀不到了。": {
       "extractionState": "manual",
       "localizations": {
@@ -9577,19 +8962,19 @@
         }
       }
     },
-    "可以不附 .shiyin（錄音在裡面），或用公司的伺服器分享。": {
+    "可以不附 .shiyin（錄音在裡面）。": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "可以不附 .shiyin（录音在里面），或用公司的服务器分享。"
+            "value": "可以不附 .shiyin（录音在里面）。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You can leave out the .shiyin file (it contains the audio), or share through your company server."
+            "value": "You can leave out the .shiyin file (it contains the audio)."
           }
         }
       }
@@ -9866,23 +9251,6 @@
         }
       }
     },
-    "同事的信箱": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "同事的信箱"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Colleague’s email"
-          }
-        }
-      }
-    },
     "同名的備份已經存在": {
       "extractionState": "manual",
       "localizations": {
@@ -9896,23 +9264,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "A backup with the same name already exists"
-          }
-        }
-      }
-    },
-    "同時建立連結": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "同时建立链接"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Also create a link"
           }
         }
       }
@@ -10325,23 +9676,6 @@
         }
       }
     },
-    "在側欄的「與我分享」匯入": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在侧边栏的“与我分享”导入"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Import it from “Shared with Me” in the sidebar"
-          }
-        }
-      }
-    },
     "在其他 app 裡也能開始或停止錄音（可以在設定 → 錄音關掉）": {
       "extractionState": "manual",
       "localizations": {
@@ -10423,23 +9757,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Signing in in your browser…"
-          }
-        }
-      }
-    },
-    "在網頁上看": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在网页上看"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "View on the Web"
           }
         }
       }
@@ -10753,23 +10070,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "大小": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "大小"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Size"
           }
         }
       }
@@ -11216,74 +10516,6 @@
         }
       }
     },
-    "密碼": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "密码"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Password"
-          }
-        }
-      }
-    },
-    "密碼不對，再試一次。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "密码不对，再试一次。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wrong password. Try again."
-          }
-        }
-      }
-    },
-    "密碼不會存在這台 Mac，記得另外告訴收到的人；忘記了可以改一個新的。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "密码不会存在这台 Mac，记得另外告诉收到的人；忘记了可以改一个新的。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The password isn't saved on this Mac. Tell recipients separately; if you forget it, set a new one."
-          }
-        }
-      }
-    },
-    "密碼（4 個字以上）": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "密码（4 个字以上）"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Password (at least 4 characters)"
-          }
-        }
-      }
-    },
     "實際大小": {
       "extractionState": "manual",
       "localizations": {
@@ -11505,40 +10737,6 @@
         }
       }
     },
-    "已停止分享": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已停止分享"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stopped sharing"
-          }
-        }
-      }
-    },
-    "已傳給 %lld 人": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已传给 %lld 人"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sent to %lld people"
-          }
-        }
-      }
-    },
     "已儲存剛才編輯的會議紀錄": {
       "extractionState": "manual",
       "localizations": {
@@ -11603,40 +10801,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已允许"
-          }
-        }
-      }
-    },
-    "已分享給 %lld 人": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已分享给 %lld 人"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shared with %lld people"
-          }
-        }
-      }
-    },
-    "已分享給 %lld 人・連結": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已分享给 %lld 人・链接"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shared with %lld people · Link"
           }
         }
       }
@@ -12097,23 +11261,6 @@
         }
       }
     },
-    "已匯入": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已导入"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Imported"
-          }
-        }
-      }
-    },
     "已匯入「%@」": {
       "extractionState": "manual",
       "localizations": {
@@ -12127,23 +11274,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已导入“%@”"
-          }
-        }
-      }
-    },
-    "已匯入「%@」，之前匯入的那份移到垃圾桶了": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已导入“%@”，之前导入的那份移到回收站了"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Imported “%@”. The previous copy was moved to the Trash."
           }
         }
       }
@@ -12318,23 +11448,6 @@
         }
       }
     },
-    "已建立連結": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已建立链接"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Link created"
-          }
-        }
-      }
-    },
     "已從檔案加入 %lld 個詞彙": {
       "extractionState": "manual",
       "localizations": {
@@ -12450,23 +11563,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Captured"
-          }
-        }
-      }
-    },
-    "已打開": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已打开"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opened"
           }
         }
       }
@@ -12634,23 +11730,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已拆成两句。要撤销的话，在逐字稿按右键选“撤销”。"
-          }
-        }
-      }
-    },
-    "已拷貝連結": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已拷贝链接"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Link copied"
           }
         }
       }
@@ -12876,40 +11955,6 @@
         }
       }
     },
-    "已更新": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已更新"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Updated"
-          }
-        }
-      }
-    },
-    "已更新分享的內容": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已更新分享的内容"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shared meeting updated"
-          }
-        }
-      }
-    },
     "已標記": {
       "extractionState": "manual",
       "localizations": {
@@ -13076,23 +12121,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已移除“%@”"
-          }
-        }
-      }
-    },
-    "已經加入「%@」了": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Already joined %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已经加入“%@”了"
           }
         }
       }
@@ -13365,40 +12393,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Shiyin now knows your voice. When it hears a voice like yours in later meetings, it fills in “%@” or asks you in the questions to confirm."
-          }
-        }
-      }
-    },
-    "已設定連結的密碼": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已设置链接的密码"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Link password set"
-          }
-        }
-      }
-    },
-    "已設密碼": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已设密码"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Password set"
           }
         }
       }
@@ -13695,23 +12689,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "建立聚合装置"
-          }
-        }
-      }
-    },
-    "建立連結": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "建立链接"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Create Link"
           }
         }
       }
@@ -14017,23 +12994,6 @@
         }
       }
     },
-    "從今天起 %lld 天": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "从今天起 %lld 天"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld days from today"
-          }
-        }
-      }
-    },
     "從參加者、說話者名字、校正過的字、會議標題找到的": {
       "extractionState": "manual",
       "localizations": {
@@ -14047,23 +13007,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Found in participants, speaker names, corrected words and meeting titles"
-          }
-        }
-      }
-    },
-    "從名單移除 %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "从名单移除 %@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove %@ from the list"
           }
         }
       }
@@ -14098,23 +13041,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Import from File…"
-          }
-        }
-      }
-    },
-    "從清單移除": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "从列表移除"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove from List"
           }
         }
       }
@@ -14200,40 +13126,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "从这里播放"
-          }
-        }
-      }
-    },
-    "從連結匯入": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "从链接导入"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Import from Link"
-          }
-        }
-      }
-    },
-    "從連結匯入…": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "从链接导入…"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Import from Link…"
           }
         }
       }
@@ -15658,36 +14550,19 @@
         }
       }
     },
-    "拾音做好附件、打開你的郵件 app 的新郵件，收件人自己填、自己按寄出；不經過公司的伺服器。": {
+    "拾音做好附件、打開你的郵件 app 的新郵件，收件人自己填、自己按寄出。": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "拾音做好附件、打开你的邮件 app 的新邮件，收件人自己填、自己按寄出；不经过公司的服务器。"
+            "value": "拾音做好附件、打开你的邮件 app 的新邮件，收件人自己填、自己按寄出。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shiyin prepares the attachments and opens a new email in your email app. You add the recipients and send it yourself; nothing goes through your company server."
-          }
-        }
-      }
-    },
-    "拾音做好附件、打開你的郵件 app 的新郵件，收件人自己填、自己按寄出；不經過拾音雲端。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "拾音做好附件、打开你的邮件 app 的新邮件，收件人自己填、自己按寄出；不经过拾音云端。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shiyin prepares the attachments and opens a new email in your email app. You add the recipients and send it yourself; nothing goes through Shiyin Cloud."
+            "value": "Shiyin prepares the attachments and opens a new email in your email app. You add the recipients and send it yourself."
           }
         }
       }
@@ -16134,23 +15009,6 @@
         }
       }
     },
-    "拾音雲端會刪掉這場，名單上的人和連結都打不開；別人已經匯入的那份不受影響。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "拾音云端会删掉这场，名单上的人和链接都打不开；别人已经导入的那份不受影响。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shiyin Cloud will delete this meeting, and neither the people on the list nor the link can open it. Copies others already imported aren't affected."
-          }
-        }
-      }
-    },
     "拾音雲端的回應不對": {
       "extractionState": "manual",
       "localizations": {
@@ -16593,19 +15451,19 @@
         }
       }
     },
-    "按右上角的「匯出」（⌘E）：會議紀錄可以存成 Markdown、PDF、Word，心智圖可以存成 PNG、PDF、SVG；逐字稿可以存成 txt、srt、vtt、Word；錄音可以存成 m4a、wav；「整場會議（.shiyin）」可以傳給同事，對方雙擊就能匯入。「匯出」旁邊的箭頭可以直接複製會議紀錄或心智圖的圖片，貼到 Notion、Slack 或郵件。會議標題旁的「分享」按鈕：登入公司的伺服器時可以傳給同事、建立連結（對方在側欄的「與我分享」匯入，或把網址貼到「匯入」旁箭頭裡的「從連結匯入…」）；沒有的話用「用 email 寄出…」，拾音做好 PDF、Word 或整場會議的附件，打開你的郵件 app 的新郵件。": {
+    "按右上角的「匯出」（⌘E）：會議紀錄可以存成 Markdown、PDF、Word，心智圖可以存成 PNG、PDF、SVG；逐字稿可以存成 txt、srt、vtt、Word；錄音可以存成 m4a、wav；「整場會議（.shiyin）」可以傳給同事，對方雙擊就能匯入。「匯出」旁邊的箭頭可以直接複製會議紀錄或心智圖的圖片，貼到 Notion、Slack 或郵件。會議標題旁的「分享」按鈕：勾要附的 PDF、Word 或整場會議，拾音做好附件，打開你的郵件 app 的新郵件；要用 AirDrop 或存成檔案，按裡面的「存成檔案或用其他方式分享…」。": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按右上角的“导出”（⌘E）：会议记录可以存成 Markdown、PDF、Word，心智图可以存成 PNG、PDF、SVG；逐字稿可以存成 txt、srt、vtt、Word；录音可以存成 m4a、wav；“整场会议（.shiyin）”可以传给同事，对方双击就能导入。“导出”旁边的箭头可以直接复制会议记录或心智图的图片，贴到 Notion、Slack 或邮件。会议标题旁的“分享”按钮：登录公司的服务器时可以传给同事、建立链接（对方在侧边栏的“与我分享”导入，或把网址贴到“导入”旁箭头里的“从链接导入…”）；没有的话用“用 email 寄出…”，拾音做好 PDF、Word 或整场会议的附件，打开你的邮件 app 的新邮件。"
+            "value": "按右上角的“导出”（⌘E）：会议记录可以存成 Markdown、PDF、Word，心智图可以存成 PNG、PDF、SVG；逐字稿可以存成 txt、srt、vtt、Word；录音可以存成 m4a、wav；“整场会议（.shiyin）”可以传给同事，对方双击就能导入。“导出”旁边的箭头可以直接复制会议记录或心智图的图片，贴到 Notion、Slack 或邮件。会议标题旁的“分享”按钮：勾要附的 PDF、Word 或整场会议，拾音做好附件，打开你的邮件 app 的新邮件；要用 AirDrop 或存成文件，按里面的“存成文件或用其他方式分享…”。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Click “Export” (⌘E) at the top right: save meeting notes as Markdown, PDF or Word, and the mind map as PNG, PDF or SVG; the transcript as txt, srt, vtt or Word; the recording as m4a or wav. Send “Whole meeting (.shiyin)” to a colleague, who can double-click it to import. The arrow next to “Export” copies the notes, or the mind map as an image, so you can paste them straight into Notion, Slack or email. The Share button next to the meeting title: when you're signed in to your company's server, send the meeting to colleagues or create a link (they import it under Shared with Me in the sidebar, or paste the link into Import from Link… in the arrow next to Import). Otherwise, use Send by Email… and Shiyin attaches the notes as PDF or Word, or the whole meeting, to a new email in your email app."
+            "value": "Click “Export” (⌘E) at the top right: save meeting notes as Markdown, PDF or Word, and the mind map as PNG, PDF or SVG; the transcript as txt, srt, vtt or Word; the recording as m4a or wav. Send “Whole meeting (.shiyin)” to a colleague, who can double-click it to import. The arrow next to “Export” copies the notes, or the mind map as an image, so you can paste them straight into Notion, Slack or email. The Share button next to the meeting title: choose the notes as PDF or Word, or the whole meeting, and Shiyin attaches them to a new email in your email app. To use AirDrop or save a file instead, click Save as a File or Share Another Way… there."
           }
         }
       }
@@ -17377,23 +16235,6 @@
         }
       }
     },
-    "改密碼…": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "改密码…"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Change Password…"
-          }
-        }
-      }
-    },
     "改成別人或清除標記": {
       "extractionState": "manual",
       "localizations": {
@@ -17424,23 +16265,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Change Time…"
-          }
-        }
-      }
-    },
-    "改期限": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "改期限"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Change Expiry"
           }
         }
       }
@@ -17509,23 +16333,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Change the Time of This Screen"
-          }
-        }
-      }
-    },
-    "改過會議之後重新上傳（名單、連結不變），收到的人會看到「已更新」": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "改过会议之后重新上传（名单、链接不变），收到的人会看到“已更新”"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Upload again after editing the meeting (the list and link stay the same). Recipients will see “Updated”."
           }
         }
       }
@@ -18754,23 +17561,6 @@
         }
       }
     },
-    "日期": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "日期"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Date"
-          }
-        }
-      }
-    },
     "日期（新到舊）": {
       "extractionState": "manual",
       "localizations": {
@@ -19196,23 +17986,6 @@
         }
       }
     },
-    "更多匯入方式": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "更多导入方式"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "More ways to import"
-          }
-        }
-      }
-    },
     "更新": {
       "extractionState": "manual",
       "localizations": {
@@ -19226,23 +17999,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "更新"
-          }
-        }
-      }
-    },
-    "更新內容": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "更新内容"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Update"
           }
         }
       }
@@ -19532,23 +18288,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "They’ll be removed from People and their voice profile will be deleted. Names already filled in your meetings stay, but future meetings won’t recognize them automatically."
-          }
-        }
-      }
-    },
-    "會打開 %@ 的登入頁，用公司帳號登入。登入後錄音交給公司的伺服器轉錄，整理也用公司設定的模型。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This opens the sign-in page at %@. Sign in with your company account; recordings are then transcribed on your company's server and summarized with your company's model."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "会打开 %@ 的登录页，用公司账号登录。登录后录音交给公司的服务器转录，整理也用公司设置的模型。"
           }
         }
       }
@@ -20296,23 +19035,6 @@
         }
       }
     },
-    "會議資訊、逐字稿、說話者名字、會議紀錄、重點標記一定會帶。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "会议信息、逐字稿、说话者名字、会议记录、重点标记一定会带。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Meeting info, transcript, speaker names, notes and highlights are always included."
-          }
-        }
-      }
-    },
     "有 %lld 位說話者的名字還沒改：聲音跟名字對不上": {
       "extractionState": "manual",
       "localizations": {
@@ -20503,23 +19225,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Has My Action Items"
-          }
-        }
-      }
-    },
-    "有效期限": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "有效期限"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Expires after"
           }
         }
       }
@@ -21811,23 +20516,6 @@
         }
       }
     },
-    "正在讀取 %@ 上的分享…": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在读取 %@ 上的分享…"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reading the share on %@…"
-          }
-        }
-      }
-    },
     "正在讀取「%@」…": {
       "extractionState": "manual",
       "localizations": {
@@ -22804,23 +21492,6 @@
         }
       }
     },
-    "沒辦法加入": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn't join"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "没办法加入"
-          }
-        }
-      }
-    },
     "沒辦法加到提醒事項：%@": {
       "extractionState": "manual",
       "localizations": {
@@ -22902,23 +21573,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "没办法产生登录用的随机码，请再试一次"
-          }
-        }
-      }
-    },
-    "沒辦法登入": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn't sign in"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "没办法登录"
           }
         }
       }
@@ -23525,23 +22179,6 @@
         }
       }
     },
-    "產生": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "产生"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Generate"
-          }
-        }
-      }
-    },
     "產生每個人的重點": {
       "extractionState": "manual",
       "localizations": {
@@ -23593,19 +22230,19 @@
         }
       }
     },
-    "用 email 寄出…": {
+    "用 email 寄出，或存成 .shiyin 用 AirDrop 傳": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用 email 寄出…"
+            "value": "用 email 寄出，或存成 .shiyin 用 AirDrop 传"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Send by Email…"
+            "value": "Send by email, or save as .shiyin to send with AirDrop"
           }
         }
       }
@@ -24268,23 +22905,6 @@
         }
       }
     },
-    "登入企業伺服器、公司有開分享時，也可以直接傳給同事或建立連結。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "登录企业服务器、公司有开分享时，也可以直接传给同事或建立链接。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "When you’re signed in to an enterprise server with sharing turned on, you can also send it to colleagues or create a link."
-          }
-        }
-      }
-    },
     "登入公司的企業伺服器時：錄音會上傳到公司自己的伺服器轉錄，不經過其他雲端服務，轉完就刪；選「公司」整理時，逐字稿送到公司的伺服器，由公司選的模型整理（公司機房裡的模型，或公司接的 AI 服務）。說話者在這台 Mac 辨識，聲紋不會上傳。公司的後台只看得到用量的數字（幾分鐘、幾次），看不到會議內容。你分享的會議存在公司的伺服器，直到你停止分享或到期。": {
       "extractionState": "manual",
       "localizations": {
@@ -24336,23 +22956,6 @@
         }
       }
     },
-    "登入成功之後，才會登出目前的「%@」（%@）；沒有登入成功就維持原本的登入。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You'll be signed out of %@ (%@) only after signing in here succeeds. If it doesn't, you stay signed in as before."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "登录成功之后，才会退出登录目前的“%@”（%@）；没有登录成功就维持原本的登录。"
-          }
-        }
-      }
-    },
     "登入或註冊": {
       "extractionState": "manual",
       "localizations": {
@@ -24366,23 +22969,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sign In or Sign Up"
-          }
-        }
-      }
-    },
-    "登入拾音雲端或公司的伺服器後，也可以直接傳給同事或建立連結。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "登录拾音云端或公司的服务器后，也可以直接传给同事或建立链接。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sign in to Shiyin Cloud or your company server to send it to colleagues directly or create a link."
           }
         }
       }
@@ -24608,23 +23194,6 @@
         }
       }
     },
-    "看名單、連結，或停止分享": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "看名单、链接，或停止分享"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "View the list and link, or stop sharing"
-          }
-        }
-      }
-    },
     "看會議紀錄": {
       "extractionState": "manual",
       "localizations": {
@@ -24689,23 +23258,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Anyone with the link"
-          }
-        }
-      }
-    },
-    "確定": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "确定"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OK"
           }
         }
       }
@@ -24905,23 +23457,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "移除"
-          }
-        }
-      }
-    },
-    "移除 %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移除 %@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove %@"
           }
         }
       }
@@ -25980,23 +24515,6 @@
         }
       }
     },
-    "網頁上可以看紀錄、逐字稿、聽錄音，但不能下載 .shiyin 或匯入拾音。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "网页上可以看记录、逐字稿、听录音，但不能下载 .shiyin 或导入拾音。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "People can read the notes and transcript and play the recording on the web, but can't download the .shiyin file or import it into Shiyin."
-          }
-        }
-      }
-    },
     "編輯": {
       "extractionState": "manual",
       "localizations": {
@@ -26808,23 +25326,6 @@
         }
       }
     },
-    "與我分享": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "与我分享"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shared with Me"
-          }
-        }
-      }
-    },
     "與會者": {
       "extractionState": "manual",
       "localizations": {
@@ -27381,23 +25882,6 @@
         }
       }
     },
-    "要先在「設定 → 帳號」登入 %@，才打得開這個分享": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "要先在“设置 → 账号”登录 %@，才打得开这个分享"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sign in to %@ under Settings → Account to open this share."
-          }
-        }
-      }
-    },
     "要寫什麼": {
       "extractionState": "manual",
       "localizations": {
@@ -27411,23 +25895,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "要写什么"
-          }
-        }
-      }
-    },
-    "要帶的內容": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "要带的内容"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Include"
           }
         }
       }
@@ -28209,23 +26676,6 @@
         }
       }
     },
-    "誰打得開": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "谁打得开"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Who can open"
-          }
-        }
-      }
-    },
     "請到「系統設定 → 隱私權與安全性 → 提醒事項」允許拾音，再按一次「加到提醒事項」。": {
       "extractionState": "manual",
       "localizations": {
@@ -28562,23 +27012,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "粘贴 API key 并按“保存”后才会用 %@ 整理；没有 key 的话可以选“先不用”。"
-          }
-        }
-      }
-    },
-    "貼上同事給你的分享網址（瀏覽器打開是網頁版的那一個），拾音先顯示是哪一場，再按「匯入」。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "粘贴同事给你的分享网址（浏览器打开是网页版的那一个），拾音先显示是哪一场，再按“导入”。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Paste the share link a colleague sent you (the one that opens the web version in a browser). Shiyin shows which meeting it is, then click Import."
           }
         }
       }
@@ -29348,23 +27781,6 @@
         }
       }
     },
-    "返回": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "返回"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Back"
-          }
-        }
-      }
-    },
     "送出": {
       "extractionState": "manual",
       "localizations": {
@@ -29428,74 +27844,6 @@
         }
       }
     },
-    "透過 %@（公司的伺服器）分享，收到的人匯入成自己的一份。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "透过 %@（公司的服务器）分享，收到的人导入成自己的一份。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shared through %@ (your company server). Recipients import their own copy."
-          }
-        }
-      }
-    },
-    "透過公司的伺服器分享？": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "透过公司的服务器分享？"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Share through your company server?"
-          }
-        }
-      }
-    },
-    "透過拾音雲端分享，收到的人匯入成自己的一份。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "透过拾音云端分享，收到的人导入成自己的一份。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shared through Shiyin Cloud. Recipients import their own copy."
-          }
-        }
-      }
-    },
-    "透過拾音雲端分享？": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "透过拾音云端分享？"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Share through Shiyin Cloud?"
-          }
-        }
-      }
-    },
     "逐字稿": {
       "extractionState": "manual",
       "localizations": {
@@ -29509,23 +27857,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "逐字稿"
-          }
-        }
-      }
-    },
-    "逐字稿、紀錄": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "逐字稿、记录"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcript, notes"
           }
         }
       }
@@ -29736,23 +28067,6 @@
         }
       }
     },
-    "這不是拾音分享的網址：要是瀏覽器打開分享時，網址列上的那一個（…/s/…）。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这不是拾音分享的网址：要是浏览器打开分享时，网址列上的那一个（…/s/…）。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This isn't a Shiyin share link. Use the address shown in the browser when the share is open (…/s/…)."
-          }
-        }
-      }
-    },
     "這不是有效的拾音封包：%@": {
       "extractionState": "manual",
       "localizations": {
@@ -29851,23 +28165,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "No voice samples for this person yet."
-          }
-        }
-      }
-    },
-    "這個分享的連結不對": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这个分享的链接不对"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This share link isn’t valid"
           }
         }
       }
@@ -30059,23 +28356,6 @@
         }
       }
     },
-    "這個連結要密碼（%@）。請向分享的人要密碼。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这个链接要密码（%@）。请向分享的人要密码。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This link needs a password (%@). Ask the person who shared it."
-          }
-        }
-      }
-    },
     "這兩份互相不像，請確認": {
       "extractionState": "manual",
       "localizations": {
@@ -30140,23 +28420,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "这台 Mac 上找不到 %@；其他支持 MCP 的工具可以用“复制”自己粘贴设置。"
-          }
-        }
-      }
-    },
-    "這台 Mac 已經用 %@ 登入 %@。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This Mac is signed in as %@ on %@."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这台 Mac 已经用 %@ 登录 %@。"
           }
         }
       }
@@ -30293,23 +28556,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "这台 Mac 没有安装 codex：没有在用 Codex 的话，请改选 API"
-          }
-        }
-      }
-    },
-    "這台伺服器自稱「%@」。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This server calls itself “%@”."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这台服务器自称“%@”。"
           }
         }
       }
@@ -30552,40 +28798,6 @@
         }
       }
     },
-    "這場會議會存在 %@（公司的伺服器），直到你停止分享或到期。收到的人匯入後是他自己的一份，停止分享不會刪掉別人已經匯入的。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这场会议会存在 %@（公司的服务器），直到你停止分享或到期。收到的人导入后是他自己的一份，停止分享不会删掉别人已经导入的。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This meeting will be stored on %@ (your company server) until you stop sharing or it expires. Recipients import their own copy, and stopping sharing doesn’t delete copies already imported."
-          }
-        }
-      }
-    },
-    "這場會議會存在拾音雲端，直到你停止分享或到期。收到的人匯入後是他自己的一份，停止分享不會刪掉別人已經匯入的。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这场会议会存在拾音云端，直到你停止分享或到期。收到的人导入后是他自己的一份，停止分享不会删掉别人已经导入的。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This meeting will be stored on Shiyin Cloud until you stop sharing or it expires. Recipients who import it get their own copy, and stopping sharing doesn't delete copies others already imported."
-          }
-        }
-      }
-    },
     "這場會議比方案的單場上限長。可以升級方案，或改在這台電腦轉錄。": {
       "extractionState": "manual",
       "localizations": {
@@ -30735,40 +28947,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "This meeting's language can't be translated"
-          }
-        }
-      }
-    },
-    "這場會議超過公司的伺服器一場的上限（%@），可以不帶錄音再試": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这场会议超过公司的服务器一场的上限（%@），可以不带录音再试"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This meeting is over the company server’s limit per meeting (%@). Try again without the audio."
-          }
-        }
-      }
-    },
-    "這場會議超過拾音雲端一場的上限（%@），可以不帶錄音再試": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这场会议超过拾音云端一场的上限（%@），可以不带录音再试"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This meeting is over Shiyin Cloud's per-meeting limit (%@). Try again without the recording."
           }
         }
       }
@@ -31155,40 +29333,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Can't reach Shiyin Cloud (%@). Check your internet connection."
-          }
-        }
-      }
-    },
-    "連結": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "链接"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Link"
-          }
-        }
-      }
-    },
-    "連結的網址、通知信裡的網址都可以，整段訊息貼進來也行。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "链接的网址、通知信里的网址都可以，整段消息贴进来也行。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Share links and links from notification emails both work. You can paste the whole message, too."
           }
         }
       }
@@ -31625,23 +29769,6 @@
         }
       }
     },
-    "還沒匯入": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "还没导入"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not imported yet"
-          }
-        }
-      }
-    },
     "還沒回答的題目都標成略過，送出後直接移除": {
       "extractionState": "manual",
       "localizations": {
@@ -31655,23 +29782,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "还没回答的题目都标成略过，送出后直接移除"
-          }
-        }
-      }
-    },
-    "還沒打開": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "还没打开"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not opened yet"
           }
         }
       }
@@ -31723,23 +29833,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "No backups yet"
-          }
-        }
-      }
-    },
-    "還沒有傳給任何人": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "还没有传给任何人"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not sent to anyone yet"
           }
         }
       }
@@ -33694,23 +31787,6 @@
         }
       }
     },
-    "錄音會交給公司的伺服器轉錄。要改回這台 Mac，到「設定 → 帳號」。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "录音会交给公司的服务器转录。要改回这台 Mac，到“设置 → 账号”。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recordings will be transcribed by your company's server. To switch back to this Mac, go to Settings → Account."
-          }
-        }
-      }
-    },
     "錄音會先存好，下次開啟拾音時開始轉錄。": {
       "extractionState": "manual",
       "localizations": {
@@ -33847,23 +31923,6 @@
         }
       }
     },
-    "錄音（%@）": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "录音（%@）"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Audio (%@)"
-          }
-        }
-      }
-    },
     "錯誤代碼 %d": {
       "extractionState": "manual",
       "localizations": {
@@ -33911,23 +31970,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "钥匙串里已经有旧的 key，macOS 没有让拾音取代它。请打开“钥匙串访问”，删除“拾音 API key（%@）”后再存一次。"
-          }
-        }
-      }
-    },
-    "長度": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "长度"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Length"
           }
         }
       }
@@ -34425,23 +32467,6 @@
         }
       }
     },
-    "隱藏密碼": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "隐藏密码"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide Password"
-          }
-        }
-      }
-    },
     "雙擊可以修改": {
       "extractionState": "manual",
       "localizations": {
@@ -34705,23 +32730,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "顯示密碼": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "显示密码"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Password"
           }
         }
       }

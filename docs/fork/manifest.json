@@ -212,7 +212,7 @@
         },
         {
           "file": "Sources/Shiyin/IO/Package.swift",
-          "line": 180,
+          "line": 178,
           "hook": "try ForkSpeakerTags.readPackage(dir, meetingId: id, db: db)"
         },
         {
@@ -252,17 +252,17 @@
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 778,
+          "line": 769,
           "hook": "loaded.speakerTags = (try? db.speakerTags(id)) ?? []"
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 1466,
+          "line": 1457,
           "hook": "func speakerEditProblem(_ id: Int64, transcript: Bool = false) -> String? {"
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 2306,
+          "line": 2297,
           "hook": "screens: try db.screens(meetingId), folderName: folderName(meeting.folderId)).forkWithSpeakerTags(db: db, meetingId: meetingId)"
         },
         {
@@ -297,7 +297,7 @@
         },
         {
           "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
-          "line": 176,
+          "line": 161,
           "hook": "if let chip = ForkSpeakerChip(idx: idx, name: name, detail: detail) { chip } else if detail.speakerSources[idx] == \"voiceprint\" {"
         },
         {
@@ -480,7 +480,7 @@
       "markers": [
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 259,
+          "line": 257,
           "hook": "fork.selectionChanged()"
         },
         {
@@ -864,22 +864,22 @@
         },
         {
           "file": "Sources/Shiyin/Debug/DebugControl.swift",
-          "line": 1707,
+          "line": 1639,
           "hook": "ForkDebug.augmentState(&out, model: model)"
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 322,
+          "line": 320,
           "hook": "let fork = ForkAppState()"
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 594,
+          "line": 585,
           "hook": "ForkStartup.install(self)"
         },
         {
           "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
-          "line": 606,
+          "line": 591,
           "hook": "ForkDetailBanners(detail: detail, active: !isRecording && !trashed)"
         },
         {
@@ -1074,7 +1074,7 @@
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 1863,
+          "line": 1854,
           "hook": "if ForkVoiceGuard.holds(self, meetingId: id, idx: idx, name: name, source: source, learnVoice: learnVoice) { return }"
         },
         {
@@ -1166,7 +1166,7 @@
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 2655,
+          "line": 2646,
           "hook": "guard !ForkCloud.hidden else { return }"
         },
         {
@@ -1264,17 +1264,17 @@
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 1512,
+          "line": 1503,
           "hook": "try ForkVoiceLearn.learnAfterMerge(db, id, into: into, name: intoName, source: source)"
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 1874,
+          "line": 1865,
           "hook": "try ForkVoiceLearn.renamed(db, id, idx: idx, name: name, source: source)"
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 1925,
+          "line": 1916,
           "hook": "ForkVoiceLearn.asReviewAnswer(self, idx) { renameSpeaker(idx, to: name, learnVoice: true) }"
         },
         {
@@ -1319,12 +1319,12 @@
         },
         {
           "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
-          "line": 225,
+          "line": 210,
           "hook": "speakerLearn = ForkVoiceLearn.open(&forkOpened, detail, idx)"
         },
         {
           "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
-          "line": 236,
+          "line": 221,
           "hook": "ForkVoiceLearn.rename(model, idx, to: name, learnVoice: learn, opened: forkOpened)"
         },
         {
@@ -1448,22 +1448,22 @@
       "markers": [
         {
           "file": "Sources/Shiyin/IO/Package.swift",
-          "line": 171,
+          "line": 169,
           "hook": "try ForkImportGuard.installAudio(from: dir.appendingPathComponent(audioName), to: meeting)"
         },
         {
           "file": "Sources/Shiyin/IO/Package.swift",
-          "line": 175,
+          "line": 173,
           "hook": "Segment(meetingId: id, seq: i, start: ForkImportGuard.clamp(s.start), end: ForkImportGuard.clamp(s.end), text: s.text, lowConfidence: s.lowConfidence,"
         },
         {
           "file": "Sources/Shiyin/IO/Package.swift",
-          "line": 199,
+          "line": 197,
           "hook": "ForkImportGuard.removeImportedAudio(meeting)"
         },
         {
           "file": "Sources/Shiyin/IO/Package.swift",
-          "line": 262,
+          "line": 260,
           "hook": "return ForkImportGuard.seconds(parts.compactMap { $0 })"
         },
         {
@@ -1649,7 +1649,7 @@
       "markers": [
         {
           "file": "Sources/Shiyin/Services/Notifier.swift",
-          "line": 204,
+          "line": 189,
           "hook": "guard let content = ForkQuietRecording.notification(content) else { return }"
         }
       ],
@@ -1692,7 +1692,7 @@
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 1710,
+          "line": 1701,
           "hook": "if let queued = ForkReviewQueue.submit(self, answers: answers, dismissed: dismissed) { return queued }"
         }
       ],
@@ -1901,7 +1901,6 @@
         "Sources/Shiyin/Services/JobRunner.swift",
         "Sources/Shiyin/Store/AppModel.swift",
         "Sources/Shiyin/Store/Asking.swift",
-        "Sources/Shiyin/Store/Shares.swift",
         "Sources/Shiyin/Transcribe/Diarizer.swift",
         "Sources/Shiyin/Views/GuideView.swift",
         "Sources/Shiyin/Views/SettingsView.swift",
@@ -2044,21 +2043,6 @@
             "first": "UsageStats.shared.asked()"
           },
           {
-            "file": "Sources/Shiyin/Store/Shares.swift",
-            "base": "111-111",
-            "first": "UsageStats.shared.shareEvent(\"shared\")"
-          },
-          {
-            "file": "Sources/Shiyin/Store/Shares.swift",
-            "base": "202-202",
-            "first": "UsageStats.shared.shareEvent(\"stopped\")"
-          },
-          {
-            "file": "Sources/Shiyin/Store/Shares.swift",
-            "base": "336-336",
-            "first": "UsageStats.shared.shareEvent(viaLink ? \"linkImported\" : \"imported\")"
-          },
-          {
             "file": "Sources/Shiyin/Transcribe/Diarizer.swift",
             "base": "127-127",
             "first": "if requested == nil { UsageStats.shared.diarizedWithNemotron() }"
@@ -2107,6 +2091,259 @@
             "file": "scripts/make-dmg.sh",
             "base": "5-5",
             "first": "#   SHIYIN_USAGE_URL=https://…                      寫進 app 的匿名使用統計網址（design §30.6）；沒帶就不送統計"
+          }
+        ]
+      }
+    },
+    "F28": {
+      "title": "拿掉企業伺服器和雲端（上游 R49～R53、R125、R136、R137；分享剩用 email 寄出，拿掉的檔、行見 removed）",
+      "requirements": "docs/fork/requirements.md F28",
+      "design": "docs/fork/design.md §F28、DF39",
+      "forkFiles": [],
+      "upstreamFiles": [
+        "Sources/Shiyin/App/AppDelegate.swift",
+        "Sources/Shiyin/App/ShiyinApp.swift",
+        "Sources/Shiyin/Debug/DebugControl.swift",
+        "Sources/Shiyin/IO/Package.swift",
+        "Sources/Shiyin/Services/Notifier.swift",
+        "Sources/Shiyin/Store/AppDatabase.swift",
+        "Sources/Shiyin/Store/AppModel.swift",
+        "Sources/Shiyin/Store/Shares.swift",
+        "Sources/Shiyin/Views/GuideView.swift",
+        "Sources/Shiyin/Views/MainWindow.swift",
+        "Sources/Shiyin/Views/MeetingDetailView.swift",
+        "Sources/Shiyin/Views/ShareSheet.swift"
+      ],
+      "symbols": [],
+      "keywords": [],
+      "settingsKeys": [],
+      "debugCommands": [
+        "maopenurl"
+      ],
+      "migrations": [],
+      "tables": [],
+      "markers": [
+        {
+          "file": "Sources/Shiyin/App/AppDelegate.swift",
+          "line": 30,
+          "hook": "/// 拖到 Dock 圖示、Finder 的「打開方式」（R1.3）；"
+        },
+        {
+          "file": "Sources/Shiyin/Debug/DebugControl.swift",
+          "line": 1118,
+          "hook": "case \"shareopensheet\": if let id { model.shareTarget = ShareTarget(meetingId: id) }"
+        },
+        {
+          "file": "Sources/Shiyin/IO/Package.swift",
+          "line": 115,
+          "hook": "static func importPackage(_ url: URL, db: AppDatabase, folder: Int64? = nil) throws -> Meeting {"
+        },
+        {
+          "file": "Sources/Shiyin/IO/Package.swift",
+          "line": 165,
+          "hook": "folderId: try info.folder.flatMap { $0.isEmpty ? nil : $0 }.map { try db.createFolder($0) } ?? folder, language: info.language ?? \"zh\"),"
+        },
+        {
+          "file": "Sources/Shiyin/Store/AppModel.swift",
+          "line": 394,
+          "hook": "/// 分享（R125.11）：分享視窗開著的會議、做附件的進度"
+        },
+        {
+          "file": "Sources/Shiyin/Store/AppModel.swift",
+          "line": 400,
+          "hook": "/// 做「用 email 寄出」的附件（分享視窗的「取消」停掉它）"
+        },
+        {
+          "file": "Sources/Shiyin/Views/GuideView.swift",
+          "line": 25,
+          "hook": "body: String(localized: \"按右上角的「匯出」（⌘E）：會議紀錄可以存成 Markdown、PDF、Word，心智圖可以存成 PNG、PDF、SVG；逐字稿可以存成 txt、srt、vtt、Word；錄音可以存成 m4a、wav；「整場會議（.shiyin）」可以傳給同事，對方雙擊就能匯入。「匯出」旁邊的箭頭可以直接複製會議紀錄或心智圖的圖片，貼到 Notion、Slack 或郵件。會議標題旁的「分享」按鈕：勾要附的 PDF、Word 或整場會議，拾音做好附件，打開你的郵件 app 的新郵件；要用 AirDrop 或存成檔案，按裡面的「存成檔案或用其他方式分享…」。\")),"
+        },
+        {
+          "file": "Sources/Shiyin/Views/MainWindow.swift",
+          "line": 33,
+          "hook": ".sheet(item: $model.shareTarget) { ShareSheet(meetingId: $0.meetingId) }"
+        },
+        {
+          "file": "Sources/Shiyin/Views/MainWindow.swift",
+          "line": 325,
+          "hook": ".help(\"匯入錄音、影片、逐字稿或 .shiyin 封包（⌘O）\")"
+        },
+        {
+          "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
+          "line": 92,
+          "hook": "// 分享（R125.1）：用 email 寄出或存成檔案"
+        },
+        {
+          "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
+          "line": 94,
+          "hook": "help: String(localized: \"用 email 寄出，或存成 .shiyin 用 AirDrop 傳\")) {"
+        }
+      ],
+      "checks": [
+        "python3 scripts/fork/isolation-check.py",
+        "scripts/fork/check.sh --only 3,I1,I2,L"
+      ],
+      "ownedFiles": [
+        {
+          "file": "Sources/Shiyin/Store/Shares.swift",
+          "why": "拿掉伺服器分享後只剩 email 的附件、內文、寄出"
+        },
+        {
+          "file": "Sources/Shiyin/Views/ShareSheet.swift",
+          "why": "拿掉伺服器分享後只剩「用 email 寄出」一頁，外框和按鈕列重接"
+        }
+      ],
+      "removed": {
+        "files": [
+          "Sources/Shiyin/Services/EnterpriseJoin.swift",
+          "Sources/Shiyin/Store/LinkImport.swift",
+          "Sources/Shiyin/Views/ImportLinkSheet.swift"
+        ],
+        "lines": [
+          {
+            "file": "Sources/Shiyin/App/AppDelegate.swift",
+            "base": "30-30",
+            "first": "/// 拖到 Dock 圖示、Finder 的「打開方式」（R1.3）；企業伺服器的加入連結 shiyin://join（R49.7）；"
+          },
+          {
+            "file": "Sources/Shiyin/App/AppDelegate.swift",
+            "base": "34-36",
+            "first": "for link in urls where EnterpriseJoin.isJoin(link) { Task { await EnterpriseJoin.handle(link) } }"
+          },
+          {
+            "file": "Sources/Shiyin/App/ShiyinApp.swift",
+            "base": "94-96",
+            "first": "// 貼上分享的網址匯入（R135）"
+          },
+          {
+            "file": "Sources/Shiyin/Debug/DebugControl.swift",
+            "base": "44-66",
+            "first": "case \"importlink\":   // importlink [文字]：打開「從連結匯入」，有文字就先填好（design §99.6）"
+          },
+          {
+            "file": "Sources/Shiyin/Debug/DebugControl.swift",
+            "base": "1140-1183",
+            "first": "// 分享會議（design §99.6）：share <會議 id> <JSON 選項> <輸出.json>（JSON：emails、link、days、contents；同按「分享」）、"
+          },
+          {
+            "file": "Sources/Shiyin/Debug/DebugControl.swift",
+            "base": "1228-1229",
+            "first": "case \"join\":   // join <shiyin://join?server=…>：等於點了加入連結（會跳出確認，出現在使用者畫面上）"
+          },
+          {
+            "file": "Sources/Shiyin/IO/Package.swift",
+            "base": "114-115",
+            "first": "/// shared：從企業伺服器的分享匯入時，分享者和分享 id（design §99.4），跟會議一起寫進去"
+          },
+          {
+            "file": "Sources/Shiyin/IO/Package.swift",
+            "base": "165-166",
+            "first": "folderId: try info.folder.flatMap { $0.isEmpty ? nil : $0 }.map { try db.createFolder($0) } ?? folder, language: info.language ?? \"zh\","
+          },
+          {
+            "file": "Sources/Shiyin/Services/Notifier.swift",
+            "base": "147-161",
+            "first": "/// 有人透過企業伺服器分享了會議（R125.5）：點了打開「與我分享」的那一場"
+          },
+          {
+            "file": "Sources/Shiyin/Services/Notifier.swift",
+            "base": "223-223",
+            "first": "let shareId = response.notification.request.content.userInfo[\"shareId\"] as? String"
+          },
+          {
+            "file": "Sources/Shiyin/Services/Notifier.swift",
+            "base": "233-234",
+            "first": "} else if let shareId {"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppDatabase.swift",
+            "base": "1734-1762",
+            "first": "// MARK: 分享會議（design §99.3、R125）：名單、連結、期限以伺服器為準，這裡只記「這場分享過」"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "252-253",
+            "first": "// 選了會議就不是看「與我分享」的預覽（design §99.4）"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "391-393",
+            "first": "/// 分享會議（design §99.4、R125）：與我分享、側欄選到的那一場、分享視窗開著的會議、會議頁的「已分享給 N 人」、上傳下載的進度"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "395-396",
+            "first": "/// 「從連結匯入」的彈窗（R135）：不是 nil 時打開"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "399-399",
+            "first": "var shareDetails: [Int64: EnterpriseShares.Detail] = [:]"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "402-402",
+            "first": "/// 分享、更新內容的上傳（分享視窗的「取消」停掉它）"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "531-532",
+            "first": "// 與我分享（design §99.4）：啟動、回到前景、每 15 分鐘查一次"
+          },
+          {
+            "file": "Sources/Shiyin/Views/GuideView.swift",
+            "base": "25-25",
+            "first": "body: String(localized: \"按右上角的「匯出」（⌘E）：會議紀錄可以存成 Markdown、PDF、Word，心智圖可以存成 PNG、PDF、SVG；逐字稿可以存成 txt、srt、vtt、Word；錄音可以存成 m4a、wav；「整場會議（.shiyin）」可以傳給同事，對方雙擊就能匯入。「匯出」旁邊的箭頭可以直接複製會議紀錄或心智圖的圖片，貼到 Notion、Slack 或郵件。會議標題旁的「分享」按鈕：登入公司的伺服器時可以傳給同事、建立連結（對方在側欄的「與我分享」匯入，或把網址貼到「匯入」旁箭頭裡的「從連結匯入…」）；沒有的話用「用 email 寄出…」，拾音做好 PDF、Word 或整場會議的附件，打開你的郵件 app 的新郵件。\")),"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MainWindow.swift",
+            "base": "33-34",
+            "first": ".sheet(item: $model.shareTarget) { ShareSheet(meetingId: $0.meetingId, startWithEmail: $0.email) }"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MainWindow.swift",
+            "base": "142-144",
+            "first": "} else if model.selection == nil, let id = model.selectedShared, let item = model.sharedWithMe.first(where: { $0.id == id }) {"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MainWindow.swift",
+            "base": "321-321",
+            "first": "// 點字＝匯入檔案；旁邊的箭頭是自己畫的選單，還有「從連結匯入…」（R135、R105.5）"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MainWindow.swift",
+            "base": "327-330",
+            "first": "FloatingMenuDropdown(name: String(localized: \"更多匯入方式\"), entries: {"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MainWindow.swift",
+            "base": "334-334",
+            "first": ".help(\"匯入錄音、影片、逐字稿或 .shiyin 封包（⌘O）；箭頭裡可以貼上分享的網址（⇧⌘O）\")"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MainWindow.swift",
+            "base": "403-420",
+            "first": "// 與我分享（R125.5、design §99.4）：有東西時才出現"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
+            "base": "91-91",
+            "first": "// 分享（R125.1）：透過企業伺服器或用檔案"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
+            "base": "93-93",
+            "first": "help: String(localized: \"傳給同事、建立連結，或存成 .shiyin 用 AirDrop、Mail 傳\")) {"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
+            "base": "100-101",
+            "first": "// 分享的狀態（D212）：打開會議頁時問一次伺服器；沒分享過不會連網"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
+            "base": "123-135",
+            "first": "// 分享（R125.4、R125.5）：分享出去的寫幾個人、有沒有連結（點了打開分享視窗）；匯入的分享寫是誰分享的"
           }
         ]
       }

@@ -74,7 +74,7 @@
   - 只給檔名時，寫進去的是「旁邊沒有接點」和「旁邊的接點就是這個功能」的刪除。旁邊是**別的功能**的接點時不寫，印出來要求明寫範圍（其他段照寫，exit 1）：這正是最容易誤刪、也最容易記錯功能的地方。
   - `write_manifest` 算 `upstreamFiles` 時，除了有接點的檔，也要算進 `removed.lines` 的檔，不然只有刪除、沒有接點的檔會被 `--write` 清掉。
 - **輸出**：每個上游檔的表多一欄「登記拿掉」。最後分兩種寫，數量是 0 的不印：
-  - 真的拿掉功能的（有 `files` 或 `absent`）各自一段：例如「F27 拿掉上游：程式檔 1 個、其他檔 13 個、11 個檔裡的 97 行；零殘留：13 個字樣都是 0 筆」，下面列出刪掉的檔和每個檔拿掉幾行。
+  - 真的拿掉功能的（有 `files` 或 `absent`）各自一段：例如「F27 拿掉上游：程式檔 1 個、其他檔 13 個、10 個檔裡的 94 行；零殘留：13 個字樣都是 0 筆」，下面列出刪掉的檔和每個檔拿掉幾行。
   - 只是把上游的行換成接點的，合起來一行，例如「換成接點的上游行：F2 18、F4 69……」。
 - **比對用 `git diff -U1`，不用 `-U0`**，再用中間沒改的行把同一個 hunk 分成一處一處。另外固定加 `--text --no-textconv --no-ext-diff --diff-algorithm=myers --indent-heuristic`，也不把 `GIT_DIFF_OPTS`（會蓋掉 `-U1`）傳給 git，不受本機 `gitconfig`、環境變數、`.gitattributes` 影響，本機和 CI 的結果才會一樣。
   - 原因：刪掉的區塊前後有相同的行（例如都是 `}`）時，git 可以把範圍往上或往下移一行。`-U0` 時 git 會先略過檔尾相同的部分（一次 1024 位元組），切點剛好落在那個 `}` 前面時就報偏一行（`isolation-check-test.py` 的 `same-braces` 照這個條件做，`-U0` 會失敗）：`GuideView.swift` 刪的是 146～149（從註解到 `if` 的結尾），`-U0` 卻報 145～148，把上一個區塊的 `}` 算進來。
@@ -2764,7 +2764,7 @@ requirements F27（2026-12-22 實作）。上游的設計在 §30（R40）。檔
 - `scripts/dev/fake-usage-server.py`
 - `workers/usage/` 的 12 個檔：`.gitignore`、`worker.js`、`schema.sql`、`wrangler.toml`、8 支 `migrate-*.sql`（antigravity、enterprise、languages、qwen、review、shares、summarize-errors、summarize-other）
 
-**從上游檔拿掉的行**（11 個檔、22 處、95 行；加上下面換成接點的 2 行，`removed.lines` 一共登記 24 處、97 行）：
+**從上游檔拿掉的行**（10 個檔、19 處、92 行；加上下面換成接點的 2 行，`removed.lines` 一共登記 21 處、94 行。`Store/Shares.swift` 原本也有 3 行（111、202、336），2026-12-28 起整個檔由 F28 接管，不再逐行登記，§F28.4）：
 
 | 檔 | 基準的行 | 內容 |
 |---|---|---|
@@ -2773,7 +2773,6 @@ requirements F27（2026-12-22 實作）。上游的設計在 §30（R40）。檔
 | `Services/JobRunner.swift` | 386、398-413、442、505-508 | `countUsage` 的呼叫和整個函式；轉錄完成的統計；`transcribe` 開頭的 `let startedAt`（只有統計用到，留著會有「沒用到」的編譯警告） |
 | `Store/AppModel.swift` | 602-603、1103、1129、1749-1751 | 啟動的排程、錄音失敗、錄音完成、待確認送出 |
 | `Store/Asking.swift` | 255 | 提問完成 |
-| `Store/Shares.swift` | 111、202、336 | 分享、停止分享、匯入分享 |
 | `Transcribe/Diarizer.swift` | 127 | 用了 Nemotron-3 |
 | `Views/GuideView.swift` | 146-149 | 「資料與隱私」的那一條，從註解到 `if` 的結尾（第 145 行的 `}` 是上面企業伺服器說明的，要留） |
 | `Views/SettingsView.swift` | 1456、1485-1492、1536-1538、1546-1576 | 狀態變數、「一般」最下面的區塊、`.sheet`、`UsageStatsSheet`（連前面的空行 1546，不然檔尾會多一個空行） |
@@ -2800,7 +2799,6 @@ requirements F27（2026-12-22 實作）。上游的設計在 §30（R40）。檔
 
 - `FailureCause` 和 `LLMError.failed` 的 `cause`：失敗的 log 摘要還在用。
 - `OpenAICompatibleAPI.isLocal`：設定頁還在用。
-- `Shares.swift` 裡 `importShare` 的參數 `viaLink`：拿掉統計後沒人讀，但不改上游函式的簽章（§F0.1），移除企業伺服器時整段會刪。
 - `GoldenDump.swift`、`shared/golden/`：沒有統計的內容。標準答案裡的 `usage` 是雲端帳號的用量（分鐘、次數），是另一個東西，所以標準答案**不用更新**。
 
 ### F27.3 對 Windows 的影響
@@ -2833,7 +2831,7 @@ requirements F27（2026-12-22 實作）。上游的設計在 §30（R40）。檔
 
 | 案例 | 看什麼 | 怎麼跑 | 誰 |
 |---|---|---|---|
-| AC-1 | 登記和零殘留都符合；輸出列出 F27 拿掉 14 個檔、11 個檔裡的 97 行，13 個字樣都是 0 筆 | I1、I2（quick，CI 也跑） | 自動 |
+| AC-1 | 登記和零殘留都符合；輸出列出 F27 拿掉 14 個檔、10 個檔裡的 94 行，13 個字樣都是 0 筆 | I1、I2（quick，CI 也跑） | 自動 |
 | AC-2 | 接點旁邊的刪除沒登記時新版失敗、舊版放行（刪 1 行和刪多行都試） | I2；`ISOLATION_CHECK` 指到舊版再跑一次 | 自動；舊版那次由 Claude 跑、結果寫在 commit 訊息 |
 | AC-3 | 沒登記、又加回來、`first` 不符、搬家都失敗；`--write` 不登記；`--register-removal` 給錯時不改 manifest | I2 | 自動 |
 | AC-4 | release 和 DEBUG 版的建置結果沒有殘留；`JobRunner.swift` 沒有新的編譯警告 | #1、L、#29 的第 1 步 | 自動 |
@@ -2912,9 +2910,9 @@ requirements F28。上游的設計在 §36（R49～R53）、§99（R125）、§1
 | `Services/ProblemReport.swift` | 34-35、38-43 | 回報問題裡的伺服器資訊 |
 | `Services/SummarizerReadiness.swift` | 14-17、39-40、54-55、81-83 | 「公司還沒登入」「公司沒有模型」 |
 | `Services/Notifier.swift` | 147-174、223、233-234 | 分享給你、改在本機轉錄的通知 |
-| `Store/AppModel.swift` | 21-23、252-253、392-393、395-399、406-407、532、552-556、564-569、621-622、647、2613-2614、2621-2687 | 分享的狀態、啟動時更新帳號、公司詞彙表、帳號彈窗（含 F15 的接點）。`shareTarget`、`shareProgress`、`shareBusy`、`shareTask` email 也用，留著 |
+| `Store/AppModel.swift` | 21-23、252-253、391-393、395-399、402、406-407、531-532、552-556、564-569、621-622、647、2613-2614、2621-2687 | 分享的狀態、啟動時更新帳號、公司詞彙表、帳號彈窗（含 F15 的接點）。`shareTarget`、`shareProgress`、`shareBusy`、`shareTask` email 也用，留著 |
 | `Store/AppDatabase.swift` | 1584-1590、1734-1762、1777 | `setJobPayload`（只有伺服器的工作用）、分享紀錄的讀寫、一句註解。migration 不動 |
-| `Views/MainWindow.swift` | 22、24-25、34-35、142-144、320-334、403-420 | 三個彈窗、側欄的「與我分享」、匯入的箭頭 |
+| `Views/MainWindow.swift` | 22、24-25、33-35、142-144、321、327-330、334、403-420 | 三個彈窗、側欄的「與我分享」、匯入的箭頭 |
 | `Views/MeetingDetailView.swift` | 91、93、100-101、123-135、430-432、434、436、470-475、500-501 | 分享的狀態、「來自某某的分享」、伺服器的等待、「升級方案…」 |
 | `Views/SettingsView.swift` | 6、24、40、56、63、90、223、252-253、269-272、342-345、366、369、379、409-416、501-503、516、527-563、569、653-661、1090-1092、1234-1237 | 「帳號」頁、整理工具「公司」、轉錄頁的說明。`provider` 的解析和轉錄的選單換成接點（§F28.5） |
 | `Views/OnboardingView.swift` | 36-39、44、50、65、87-88、105-112、185-190、267-272、277、319-320、360-361、387-391、402-406、425-426 | 「帳號」那一步。`guessedUsual`、`shownProvider` 的解析換成接點（§F28.5） |
@@ -2926,12 +2924,12 @@ requirements F28。上游的設計在 §36（R49～R53）、§99（R125）、§1
 | `App/ShiyinApp.swift` | 94-96 | 選單「從連結匯入…」 |
 | `Views/SheetStyle.swift` | 68-88 | `SheetCompactField`：只有刪掉的三個視窗在用 |
 | `IO/Package.swift` | 114-115、165-166 | `importPackage(shared:)` |
-| `Debug/DebugControl.swift` | 44-90、111、1140-1182、1199-1243、1413、1449、1575-1576 | 見下面 |
+| `Debug/DebugControl.swift` | 44-90、111、1140-1183、1199-1243、1413、1449、1575-1576 | 見下面 |
 | `Debug/GoldenDump.swift` | 35-37、880-999 | `server/` 的標準答案 |
 
 `Transcribe/GlossaryOrder.swift` 第 18 行的註解提到公司的詞，換一行。
 
-- 只剩半行要改的（`||` 的一邊、參數少一個、說明文字）換成標 `MA-FORK(F28)` 的行，整行登記。被 F16、F27、F31 登記過的行，改由 F28 登記的那一段蓋掉時，要從原本的功能拿掉：`Shares.swift` 的 3 行（F27，檔被接管）、`TranscriptionPipeline.swift` 的 244（F31，連標記）。F27 剩 10 個檔、94 行，§F27.6 AC-1 的數字一起改。
+- 只剩半行要改的（`||` 的一邊、參數少一個、說明文字）換成標 `MA-FORK(F28)` 的行，整行登記。被 F16、F27、F31 登記過的行，改由 F28 登記的那一段蓋掉時，要從原本的功能拿掉：`Shares.swift` 的 3 行（F27，檔被接管）、`TranscriptionPipeline.swift` 的 244（F31，連標記）。F27 剩 10 個檔、94 行，§F27.2、§F27.6 AC-1 的數字已經改了。
 - **函式簽章**：§F0.1「不改上游函式的簽章」是為了合併，這裡拿掉的是只有企業伺服器會給的參數（`local:`、`shared:`、`session:`、`name:`、`requiresModel:`、`plainServerErrors:`），都有預設值，留下的呼叫都沒有給。例外只限這幾個。
 
 **DEBUG 指令**：拿掉 `importlink*`、`account`、`accountprompt`、`share`、`sharecancel`、`shareinfo`、`sharedwithme`、`shareimport`、`shareopen`、`shareupdate`、`sharestop`、`sharelink`、`shareviewonly`、`shareselect`、`enterprise`；`state` 的 `server`、`enterprise`；`preview account`。留 `sharetext`、`shareemail`、`shareopensheet`（只打開 email 那一頁，不再收 `email`）、`openlink`。上游的指令 manifest 沒有登記，`check_debug_commands` 不受影響。
@@ -2968,10 +2966,10 @@ requirements F28。上游的設計在 §36（R49～R53）、§99（R125）、§1
 
 #### 由 fork 接管的上游檔
 
-- `Sources/Shiyin/Store/Shares.swift`：526 行拿掉 410 行（78%），剩 email 的附件、內文、寄出。
-- `Sources/Shiyin/Views/ShareSheet.swift`：561 行拿掉 455 行（81%），剩「用 email 寄出」一頁，外框、按鈕列要重接。
+- `Sources/Shiyin/Store/Shares.swift`：526 行拿掉 421 行（80%），剩 email 的附件、內文、寄出。
+- `Sources/Shiyin/Views/ShareSheet.swift`：561 行拿掉 454 行（81%），剩「用 email 寄出」一頁，外框、按鈕列要重接。
 
-**計算**：基準裡被拿掉或換掉的行 ÷ 基準的行，門檻是 30% 以上而且至少 40 行（§F0.3）。分母是 v5.5.0 的行數；`Shares.swift` 在 main 現在是 523 行（F27 拿掉 3 行，也算在 410 裡）。
+**計算**：基準裡被拿掉或換掉的行 ÷ 基準的行，門檻是 30% 以上而且至少 40 行（§F0.3）。分母是 v5.5.0 的行數；`Shares.swift` 在 main 現在是 523 行（F27 拿掉 3 行，也算在裡面）。上面兩個數字是提交 2 做完後 `isolation-check.py` 算的，下面的行號是規劃時列的，差在外框重接和兩個 `extension` 合成一個；`ShareDate` 提交 3 才拿掉，到時候再多 9 行左右。
 
 - `Shares.swift`：2、13-273、281-427、510。留 `ShareTarget`、`shareIsBusy`、429 行以後的 email。510 是附件太大的說明，拿掉「或用公司的伺服器分享」。
 - `ShareSheet.swift`：3-5、16-31、33、40、45-53、69-88、91-98、102、109-110、148-379、381-385、389-391、406-443、446-561。留 `emailView`、`packageLabel`、`writeEmail`、`emailFooter`、進度條。
@@ -3146,7 +3144,7 @@ requirements F28。上游的設計在 §36（R49～R53）、§99（R125）、§1
 5. **email**：`shareemail` 做出 PDF、Word、`.shiyin`；沒有錄音和沒有會議紀錄的會議各一次；`.shiyin` 匯入另一個家目錄，內容相同。
 6. **MCP**：測試網域放一份舊版讀得懂的 `enterpriseServerAccount`，裡面 `mcp` 是 `false`。`mcpEnabled` 開著時 `Shiyin --mcp` 列得出示範會議；關著時照本機的設定拒絕。
 
-**`maopenurl <網址>`**（新的 DEBUG 指令，`ForkDebug`）：上游的 `openlink` 直接叫 `MeetingLink.parse`，沒有經過 `AppDelegate`，拿它測 `join`、`share`，程式沒刪乾淨也會通過（REVSPEC-F28 P2-1）。新的指令對自己的 pid 送系統打開網址用的 Apple Event（`kAEGetURL`），走 `NSApplication` → SwiftUI → `AppDelegate.application(_:open:)`，跟真的點連結一樣，也不會交給使用者正式的 app。不用 `NSApp.delegate as? AppDelegate`：用 `@NSApplicationDelegateAdaptor` 時，`NSApp.delegate` 是 SwiftUI 自己的物件，轉型會失敗、什麼都沒做，測試照樣通過。
+**`maopenurl <網址>`**（新的 DEBUG 指令，`ForkDebug`）：上游的 `openlink` 直接叫 `MeetingLink.parse`，沒有經過 `AppDelegate`，拿它測 `join`、`share`，程式沒刪乾淨也會通過（REVSPEC-F28 P2-1）。新的指令對自己的 pid 送系統打開網址用的 Apple Event（`kAEGetURL`），走 `NSApplication` → SwiftUI → `AppDelegate.application(_:open:)`，跟真的點連結一樣，也不會交給使用者正式的 app。不用 `NSApp.delegate as? AppDelegate`：用 `@NSApplicationDelegateAdaptor` 時，`NSApp.delegate` 是 SwiftUI 自己的物件，轉型會失敗、什麼都沒做，測試照樣通過（2026-12-28 用沒有視窗的 SwiftUI 小程式確認過：轉型是 false，送給自己的 `kAEGetURL` 會進 `application(_:open:)`，app 不會到前面）。
 
 **負對照**（實作時各跑一次，寫在 commit 訊息）：
 

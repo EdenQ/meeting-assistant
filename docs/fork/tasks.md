@@ -33,10 +33,10 @@
 
 ## 移除企業伺服器（F28，design §F28、DF39）
 
-依序做。第 1 個提交（`isolation-check.py` 的接管檢查，§F28.4）做完了，**Codex 審過才開始 ER2**；ER2～ER4 可以在同一個分支，分開提交、一起合併。
+依序做。第 1 個提交（`isolation-check.py` 的接管檢查，§F28.4）和第 2 個提交（分享和連結）的程式做完了；ER2～ER4 在同一個分支，分開提交、一起合併。
 
-- [ ] **ER2 拿掉分享和連結**：§F28.9 第 2 步，照那張分界表。
-  - 驗證：能編譯、I1、L；`shareemail` 的附件、`shiyin://open` 照舊；`maopenurl` 送 `join`、`share` 不連網（AC-18）；標準答案不變。
+- [~] **ER2 拿掉分享和連結**：§F28.9 第 2 步，程式完成，編譯、I1、翻譯表、品牌檢查都過了。
+  - 還差（要開 DEBUG 版，先提醒使用者）：`shareemail` 的附件、`shiyin://open`、匯入 `.shiyin` 照舊；`maopenurl` 送 `join`、`share` 不連網（AC-18）；分享視窗、側欄、使用說明的畫面；標準答案不變。可以跟 ER4 的 §F28.8 一起跑。
 - [ ] **ER3 拿掉帳號、轉錄、整理、詞彙表，加上 `ForkRetiredSettings`**：§F28.9 第 3 步，舊設定的保護（§F28.5 表裡的每一處）要在同一個提交；`brand.json`、`brand-allow.txt`、`brand-test.py` 也在這一步。
   - 驗證：能編譯、I1、L；標準答案只少 `server/` 的 4 個檔（AC-9）；`brand-test.py`、`check-sources`。
 - [ ] **ER4 收尾**：零殘留的字樣、README、`CLAUDE.md` 那一條、check.sh #32 和負對照。UP55 要看「帳號」、雲端的那一條一起刪。

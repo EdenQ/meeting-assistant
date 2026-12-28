@@ -42,29 +42,6 @@ enum DebugControl {
         switch name {
         case "select": model.showTrash = false; model.selection = id
         // notesview list|mindmap|people：紀錄分頁切換成條列、心智圖或人物（design §42.5；寫進共用設定，測完 defaults delete com.weiwei.shiyin notesView）
-        case "importlink":   // importlink [文字]：打開「從連結匯入」，有文字就先填好（design §99.6）
-            model.showLinkImport(args.dropFirst().joined(separator: " "))
-        case "importlinkpassword":   // importlinkpassword <密碼>：在「從連結匯入」輸入密碼、按確定（R137.1）
-            model.linkImport?.password = args.dropFirst().joined(separator: " ")
-            model.linkImport?.submitPassword()
-        case "importlinkstate":   // importlinkstate <輸出.json>：彈窗的狀態
-            guard let state = model.linkImport else { write(["open": false], to: args[1]); break }
-            var out: [String: Any] = ["open": true, "text": state.text]
-            switch state.status {
-            case .empty: out["status"] = "empty"
-            case .waiting: out["status"] = "waiting"
-            case .invalid: out["status"] = "invalid"
-            case .loading(let host): out["status"] = "loading"; out["host"] = host
-            case .failed(let message): out["status"] = "failed"; out["message"] = message
-            case .needsPassword(let host, let wrong): out["status"] = wrong ? "wrongPassword" : "needsPassword"; out["host"] = host
-            case .ready(let link, let summary):
-                out["status"] = "ready"
-                out["link"] = ["server": link.server.absoluteString, "id": link.id, "token": link.token ?? ""]
-                out["title"] = summary.title
-                out["from"] = summary.from.display
-                out["viewOnly"] = summary.viewOnly
-            }
-            write(out, to: args[1])
         case "account":   // account <輸出.json>：帳號的種類、名稱、雲端的方案和用量（design §109.6）
             let server = EnterpriseServer.shared
             var out: [String: Any] = ["kind": "\(server.kind)", "displayName": server.displayName, "email": server.account?.email ?? "",
@@ -1138,50 +1115,7 @@ enum DebugControl {
             if let which = ModelStore.Model(rawValue: args[1]) { model.models.debugURLs[which] = args[2] == "-" ? nil : URL(string: args[2]) }
         case "llmurl":     // llmurl <anthropic|openai|gemini|openaiCompatible> <網址>：API 改送到本機的假伺服器；網址給 - 就改回原本的
             if let provider = LLMProvider(rawValue: args[1]) { LLMClient.debugBaseURLs[provider] = args[2] == "-" ? nil : args[2] }
-        // 分享會議（design §99.6）：share <會議 id> <JSON 選項> <輸出.json>（JSON：emails、link、days、contents；同按「分享」）、
-        // shareinfo <會議 id> <輸出.json>、sharedwithme <輸出.json>、shareimport <分享 id>、shareopen <shiyin://share?…>（會跳確認）、
-        // shareupdate <會議 id>、sharecancel（同分享視窗進度旁的「取消」）、sharestop <會議 id>、shareselect <分享 id>（側欄點那一場）、
-        // shareopensheet <會議 id> [email]（email：直接打開「用 email 寄出」那一頁）
-        case "share":
-            guard let id, args.count > 3, let data = args[2].data(using: .utf8), let options = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { break }
-            let c = options["contents"] as? [String: Bool] ?? [:]
-            let contents = EnterpriseShares.Contents(audio: c["audio"] ?? true, userNotes: c["userNotes"] ?? true, documents: c["documents"] ?? true)
-            model.errorMessage = nil
-            model.shareTask = Task {
-                let back = await model.shareMeeting(id, emails: options["emails"] as? [String] ?? [], link: options["link"] as? String, password: options["password"] as? String,
-                                                    days: options["days"] as? Int, contents: contents, viewOnly: options["viewOnly"] as? Bool ?? false)
-                write(["ok": model.shareId(id) != nil, "error": model.errorMessage ?? "", "shareId": model.shareId(id) ?? "", "notAdded": back], to: args[3])
-            }
-        case "sharecancel": model.shareTask?.cancel()
-        case "shareinfo":
-            guard let id, args.count > 2 else { break }
-            Task {
-                await model.loadShareDetail(id)
-                let d = model.shareDetails[id]
-                write(["shareId": model.shareId(id) ?? "", "version": d?.version ?? 0, "recipients": d?.recipients.map { ["email": $0.email, "opened": $0.openedAt != nil, "imported": $0.importedAt != nil] } ?? [],
-                       "link": d?.link?.url ?? "", "access": d?.link?.access ?? "", "expiresAt": d?.expiresAt ?? "", "uploading": d?.uploading ?? false,
-                       "viewOnly": d?.viewOnly ?? false,
-                       "contents": ["audio": d?.contents.audio ?? false, "userNotes": d?.contents.userNotes ?? false, "documents": d?.contents.documents ?? false]], to: args[2])
-            }
-        case "sharedwithme":
-            Task {
-                await model.refreshSharedWithMe()
-                write(["items": model.sharedWithMe.map { ["id": $0.id, "title": $0.title, "from": $0.from.email, "version": $0.version, "importedVersion": $0.importedVersion ?? 0, "isNew": $0.isNew] }], to: args[1])
-            }
-        // shareimport <分享 id> [replace|copy]：之前匯入過時，replace 取代、copy 另存一份（沒給就跳出問的視窗）
-        case "shareimport":
-            if let item = model.sharedWithMe.first(where: { $0.id == args[1] }) {
-                let replace: Bool? = args.count > 2 ? args[2] == "replace" : nil
-                Task { await model.importShared(item, replace: replace) }
-            }
-        case "shareopen": if let url = URL(string: args[1]) { Task { await model.openShareLink(url) } }
-        case "shareupdate": if let id { model.shareTask = Task { await model.updateShareContents(id) } }
-        case "sharestop": if let id { Task { await model.stopSharing(id) } }
-        // sharelink <會議 id> <company|team|password|public|none> [密碼]：同分享視窗改連結的權限、改密碼（R137.1）
-        case "sharelink": if let id, args.count > 2 { Task { await model.setShareLink(id, access: args[2] == "none" ? nil : args[2], password: args.count > 3 ? args[3] : nil) } }
-        case "shareviewonly": if let id, args.count > 2 { Task { await model.setShareViewOnly(id, args[2] == "on") } }   // shareviewonly <會議 id> on|off（R137.2）
-        case "shareselect": model.selectShared(args[1])
-        case "shareopensheet": if let id { model.shareTarget = ShareTarget(meetingId: id, email: args.count > 2 && args[2] == "email") }
+        case "shareopensheet": if let id { model.shareTarget = ShareTarget(meetingId: id) }   // MA-FORK(F28)：shareopensheet <會議 id>，打開分享視窗
         // shareemail <會議 id> <pdf,docx,shiyin> <輸出.json>：做好「用 email 寄出」的附件、不開郵件 app（R125.11）
         case "shareemail":
             guard let id, args.count > 3, let meeting = try? model.db.meeting(id) else { break }
@@ -1226,8 +1160,6 @@ enum DebugControl {
             case "logout": Task { await EnterpriseServer.shared.signOut(); model.refreshEnvironment() }
             case "expire": EnterpriseServer.shared.debugExpireAccess()
             case "glossary": Task { await EnterpriseServer.shared.refreshGlossary() }   // 重新拿公司詞彙表（R53）
-            case "join":   // join <shiyin://join?server=…>：等於點了加入連結（會跳出確認，出現在使用者畫面上）
-                if let url = URL(string: args[2]) { Task { await EnterpriseJoin.handle(url) } }
             case "local": model.runner.transcribeLocally(meetingId: Int64(args[2]) ?? -1)
             case "info":   // info <網址> <輸出.json>：只讀伺服器的 /api/v1/info、寫出解析結果，不改帳號和設定（本地 MCP 的 mcp 欄位，design §44.6）
                 let output = args[3]
