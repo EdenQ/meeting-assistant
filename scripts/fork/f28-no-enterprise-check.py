@@ -122,8 +122,11 @@ struct Installed: Encodable { let notice: String?, provider: String? }
 '''
 
 
+expected = ''   # 失效對照裡預期的不符，印成別的字，看 log 才不會當成真的 FAIL
+
+
 def check(name, ok, detail=''):
-    print(f'{"PASS" if ok else "FAIL"} {name}' + (f'：{detail}' if detail and not ok else ''), flush=True)
+    print(f'{"PASS" if ok else expected or "FAIL"} {name}' + (f'：{detail}' if detail and not ok else ''), flush=True)
     if not ok:
         failed.append(name)
     return ok
@@ -274,7 +277,7 @@ RETIRED_OFF = {'maRetiredSettingsOff': True}
 # 階段 → (磁碟上的設定, 這次多帶的啟動參數, 磁碟上要變成的, 要不要先放一個排隊的整理)；saved-again 接著 saved 的家目錄和設定
 PHASES = {
     'base': ({P: 'none'}, {}, {}, False),
-    'saved': ({**OLD, 'enterpriseServerAccount': ACCOUNT}, {}, {P: 'none', E: 'qwen'}, True),
+    'saved': ({**OLD, 'enterpriseServerAccount': ACCOUNT}, {}, {P: 'none', E: 'qwen', 'settingsPage': 'provider'}, True),
     'saved-again': (None, {}, {}, False),
     'engine-none': ({P: 'none', E: 'server'}, {}, {E: 'breeze'}, False),
     'engine-bad': ({P: 'none', E: 'server', L: 'someday'}, {}, {E: 'breeze'}, False),
@@ -391,7 +394,9 @@ def reset_domain(domain, values):
     if domain != TEST:
         stop(f'{domain} 不是測試網域')
     run('/usr/bin/defaults', 'delete', domain)
-    if values:
+    if not values:   # delete 只清內容，會留下空的網域檔；再刪一次 defaults 會回報失敗（check.sh 的收尾）
+        (Path.home() / f'Library/Preferences/{domain}.plist').unlink(missing_ok=True)
+    else:
         path = Path(tempfile.mkstemp(suffix='.plist')[1])
         path.write_bytes(plistlib.dumps(values))
         run('/usr/bin/defaults', 'import', domain, path)
@@ -614,7 +619,9 @@ def app_saved(app):
     check('說明出現，兩句中間空一行', s['errorMessage'] == TOOL + '\n\n' + ENGINE, s['errorMessage'])
     check('轉錄引擎換回以前的本機引擎', s['transcriptionEngine'] == 'qwen', s['transcriptionEngine'])
     summarize_result(app, 'none', False)
-    # preview 後面給不認得的字：用存著的頁面打開（帳號那一頁不在了）
+    want, now = {**PHASES['saved'][0], P: 'none', E: 'qwen'}, saved(TEST)
+    check('打開設定之前，其他的鍵都沒有動', all(now.get(k) == v for k, v in want.items()), str(sorted(k for k, v in want.items() if now.get(k) != v)))
+    # preview 後面給不認得的字：用存著的頁面打開（帳號那一頁不在了）；設定視窗一開就把停著的那一頁記下來
     tool_page(app, 'saved-page', NO_TOOL, 'saved')
     check('舊的公司詞彙表檔不動', digest(app.home / 'enterprise-glossary.json') == (app.out / 'glossary.sha').read_text())
 
@@ -651,13 +658,14 @@ def app_layer1(app, phase):
 
 
 def app_layer1_control(app):
-    """失效對照：第 1 層也關掉，上面的三種檢查要各自判成不符（不符的那一行預期會印 FAIL，算在這裡）"""
-    before = len(failed)
+    """失效對照：第 1 層也關掉，上面的三種檢查要各自判成不符"""
+    global expected
+    before, expected = len(failed), '（預期的不符）'
     summarize_result(app, 'none', False)
     no_network(app)
     tool_page(app, 'control-provider', NO_TOOL, 'settings', 'provider')
     onboarding_page(app, 'control-onboarding', False)
-    got, failed[before:] = failed[before:], []
+    got, failed[before:], expected = failed[before:], [], ''
     for name in ('整理工具是 none', '假的 CLI 一次都沒有被叫到', 'control-provider', 'control-onboarding'):
         check(f'失效對照：第 1 層關掉時「{name}」判成不符', any(f.startswith(name) for f in got), str(got))
 
@@ -774,7 +782,7 @@ def after(phase, home, domain, out):
         disk, changed = PHASES['saved'][0], PHASES['saved'][2]
     now, want = saved(domain), {**disk, **changed}
     wrong = {k: now.get(k) for k in set(want) | {P, E} if now.get(k) != want.get(k)}
-    check(f'{phase}：關掉後磁碟上的設定', not wrong, f'不符的鍵 {sorted(wrong)}')
+    check(f'{phase}：關掉後磁碟上的設定', not wrong, f'不符：{sorted(wrong.items(), key=str)}')
     if phase == 'base':
         with closing(connect(home, True)) as db:
             db.execute('PRAGMA wal_checkpoint(TRUNCATE)')

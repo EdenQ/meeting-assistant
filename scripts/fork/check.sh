@@ -504,20 +504,21 @@ f28_phase() {   # f28_phase <階段> [語言] [app 的其他參數]：換好家�
   return $c
 }
 i_f28() {   # F28 移除公司伺服器（fork design §F28.8）：離線、建置結果、MCP 不開視窗；其他每一段各開一次 DEBUG 版，家目錄、設定都是這一段自己的
-  local phase c=0 r
+  local phase c=0 r bad=""
   EVID="logs/32.log、f28/"
-  f28 offline --control || c=1
-  f28 build "$REL_APP" "$DBG_APP" || c=1
+  f28 offline --control || { c=1; bad="$bad offline"; }
+  f28 build "$REL_APP" "$DBG_APP" || { c=1; bad="$bad build"; }
   f28 prepare || { NOTE="假的整理工具、錄音準備不了"; return 1; }
   stop_debug || { NOTE="前一個 DEBUG 版結束不了"; return 1; }
   for phase in $(python3 "$ROOT/scripts/fork/f28-no-enterprise-check.py" phases); do
     f28_phase "$phase"; r=$?
-    [ $r = 0 ] || c=1
+    [ $r = 0 ] || { c=1; bad="$bad $phase"; }
     # base 沒過（找到的不是假的整理工具、示範會議放不進去）、開不起來、關不掉：後面的不能跑
     if [ $r -ge 2 ] || { [ "$phase" = base ] && [ $r != 0 ]; }; then f28 clean; NOTE="${NOTE:-停在 ${phase}，後面沒有跑}"; return 1; fi
   done
-  f28 mcp --app "$TEST_APP" || c=1
-  f28 clean || c=1
+  f28 mcp --app "$TEST_APP" || { c=1; bad="$bad mcp"; }
+  f28 clean || { c=1; bad="$bad clean"; }
+  [ $c = 0 ] || NOTE="不符的階段：${bad# }"
   return $c
 }
 i_f28c() {   # 32C：拿掉之前的版本（F28 之前的 main 5100e1a7）跑同一套，要判成不符；暫存的複本，只加 maopenurl、不搶前景的開關
