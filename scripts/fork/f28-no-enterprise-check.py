@@ -760,7 +760,11 @@ def app_shots(app, lang):
     app.read(f'glossary-{lang}', 'windowshot', 'main')
     app.ctl('sidebar', 'meetings')
     for n in range(10):
-        app.page(f'settings-{n}-{lang}', 'settings', str(n))
+        page = app.page(f'settings-{n}-{lang}', 'settings', str(n))
+        if n == 0:   # 側欄每一頁都讀得到，才能說沒有「帳號」
+            side = [b['text'] for items in page for b in items if b['x'] < 0.25]
+            want = ('詞彙表', '一般', '檢查與更新') if lang == 'zh' else ('Speakers', 'General', 'AI')
+            check(f'{lang}：設定的側欄沒有「帳號」', all(any(w in t for t in side) for w in want) and not any('帳號' in t or 'Account' in t for t in side), str(side))
     no_network(app)
     for n in range(3):
         app.page(f'onboarding-{n}-{lang}', 'onboarding', str(n))
