@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -245,9 +246,17 @@ class Lib(unittest.TestCase):
     # ---------- P3-1 --only ----------
     def test_only_validation(self):
         for value, want in (('999', 2), ('', 2), (',', 2), ('3,999', 2), ('3 5', 2), ('3,I1,S', 0),
-                            (',3,5,', 0), ('T', 0), ('13', 0), ('14', 0), ('15', 0), ('16', 0), ('17', 0), ('18', 0), ('19', 0), ('20', 0), ('21', 0), ('22', 0), ('23', 0), ('24', 0), ('25', 0), ('26', 0), ('27', 0), ('28', 0), ('29', 0), ('30', 0), ('31', 0), ('32', 2)):
+                            (',3,5,', 0), ('T', 0), ('13', 0), ('14', 0), ('15', 0), ('16', 0), ('17', 0), ('18', 0), ('19', 0), ('20', 0), ('21', 0), ('22', 0), ('23', 0), ('24', 0), ('25', 0), ('26', 0), ('27', 0), ('28', 0), ('29', 0), ('30', 0), ('31', 0), ('32', 0), ('32C', 0), ('32,32S', 0), ('32c', 2), ('33', 2)):
             code, msg = self.call('validate_only', value)
             self.assertEqual(code, want, f'--only {value!r}：{msg}')
+
+    def test_on_demand_items(self):
+        """32C、32S 沒寫在 --only 就不跑，完整模式也不跑；寫了才跑（fork design §F28.8）"""
+        want = re.search(r'^want\(\) \{.*?^\}\n', (ROOT / 'scripts/fork/check.sh').read_text(), re.S | re.M)[0]
+        for mode, only, item, code in (('full', '', '32', 0), ('full', '', '32C', 1), ('full', '', '32S', 1), ('quick', '', '32', 1),
+                                       ('quick', '', '32C', 1), ('full', ',32C,', '32C', 0), ('full', ',32C,', '32', 1), ('full', ',32,32S,', '32S', 0)):
+            p = subprocess.run(['/bin/bash', '-c', f'{want}MODE={mode}; ONLY="{only}"; want {item}'])
+            self.assertEqual(p.returncode, code, f'{mode} --only {only!r} 的 {item}')
 
     # ---------- P2-4：DEBUG 版用測試 id；正式網域分不出來源的變更不改寫、不刪 ----------
     def stateful(self):
@@ -681,15 +690,15 @@ class CacheLocation(unittest.TestCase):
         code, msg = self.run_check(empty)
         self.assertEqual(code, 0, msg)
         self.assertTrue((empty / '.ma-check-cache').is_file())
-        # 有標記的：--clean-cache 只刪 scratch、scratch-base、base、diarizer-models，別的留著
+        # 有標記的：--clean-cache 只刪 scratch、scratch-base、scratch-f28-old、base、diarizer-models，別的留著
         marked = self.tmp / 'marked-cache'
-        for d in ('base/v1', 'scratch', 'scratch-base', 'diarizer-models', 'other'):
+        for d in ('base/v1', 'scratch', 'scratch-base', 'scratch-f28-old', 'diarizer-models', 'other'):
             (marked / d).mkdir(parents=True)
         (marked / '.ma-check-cache').write_text('')
         (marked / 'other/keep.txt').write_text('keep')
         code, msg = self.run_check(marked, '--clean-cache')
         self.assertEqual(code, 0, msg)
-        for d in ('base', 'scratch', 'scratch-base', 'diarizer-models'):
+        for d in ('base', 'scratch', 'scratch-base', 'scratch-f28-old', 'diarizer-models'):
             self.assertFalse((marked / d).exists(), d)
         self.assertTrue((marked / 'other/keep.txt').exists())
         self.assertTrue((marked / '.ma-check-cache').exists())

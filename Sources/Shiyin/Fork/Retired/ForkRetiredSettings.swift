@@ -7,6 +7,9 @@ enum ForkRetiredSettings {
     static func provider(_ stored: String?) -> LLMProvider? {
         guard let stored, !stored.isEmpty else { return nil }
         if let known = LLMProvider(rawValue: stored) { return known }
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "maRetiredProviderOff") { return nil }   // 失效對照：回到「沒選過」，照舊自動找 CLI（fork design §F28.8）
+        #endif
         return LLMProvider.none   // 不能只寫 .none：回傳型別是 Optional，會變成 nil（自動找 CLI）
     }
 

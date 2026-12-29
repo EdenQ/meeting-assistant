@@ -60,12 +60,12 @@ enum ForkDebug {
                 view.cacheDisplay(in: view.bounds, to: rep)
                 try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: args[1]))
             }
-        case "mawindowshot":   // mawindowshot <輸出.png> <island|視窗的 identifier、標題或類別名稱的一部分>：app 自己把那個視窗畫成圖片
+        case "mawindowshot":   // mawindowshot <輸出.png> <island|sheet|視窗的 identifier、標題或類別名稱的一部分>：app 自己把那個視窗畫成圖片
             // （錄音島 R81 看 F3.7 的靜音顯示、設定的預覽看 F3 的開關）；不需要螢幕錄製權限
             guard args.count > 2 else { return true }
             let key = args[2]
             let window = NSApp.windows.first { w in
-                w.isVisible && (key == "island" ? w is IslandPanel
+                w.isVisible && (key == "island" ? w is IslandPanel : key == "sheet" ? w.sheetParent != nil
                     : (w.identifier?.rawValue ?? "").contains(key) || w.title.contains(key) || w.className.contains(key))
             }
             guard let view = window?.contentView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return true }
@@ -73,16 +73,7 @@ enum ForkDebug {
             try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: args[1]))
         case "maopenurl":   // maopenurl <網址>：對自己送系統打開網址用的 Apple Event，走 AppDelegate.application(_:open:)，跟真的點連結一樣（fork design §F28.8）
             guard args.count > 1 else { return true }
-            let event = NSAppleEventDescriptor(eventClass: AEEventClass(kInternetEventClass), eventID: AEEventID(kAEGetURL),
-                                               targetDescriptor: NSAppleEventDescriptor(processIdentifier: ProcessInfo.processInfo.processIdentifier),
-                                               returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
-            event.setParam(NSAppleEventDescriptor(string: args[1]), forKeyword: AEKeyword(keyDirectObject))
-            do {
-                _ = try event.sendEvent(options: [.noReply, .neverInteract], timeout: 5)
-                log.info("maopenurl: sent")
-            } catch {
-                log.error("maopenurl: \(error.localizedDescription, privacy: .public)")
-            }
+            ForkDebugLinks.open(args[1])
         default:
             return false
         }

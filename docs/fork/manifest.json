@@ -2085,6 +2085,7 @@
       "requirements": "docs/fork/requirements.md F28",
       "design": "docs/fork/design.md §F28、DF39",
       "forkFiles": [
+        "Sources/Shiyin/Fork/Debug/ForkDebugLinks.swift",
         "Sources/Shiyin/Fork/Retired/ForkRetiredSettings.swift",
         "scripts/fork/f28-no-enterprise-check.py"
       ],
@@ -2560,7 +2561,8 @@
       "checks": [
         "python3 scripts/fork/isolation-check.py",
         "python3 scripts/fork/f28-no-enterprise-check.py offline --control --out <資料夾>",
-        "scripts/fork/check.sh --only 3,I1,I2,L"
+        "scripts/fork/check.sh --only 3,I1,I2,L,32",
+        "scripts/fork/check.sh --only 32C,32S"
       ],
       "ownedFiles": [
         {
@@ -2573,6 +2575,161 @@
         }
       ],
       "removed": {
+        "absent": [
+          "EnterpriseServer",
+          "EnterpriseShares",
+          "EnterpriseJoin",
+          "EnterpriseAPI",
+          "CloudService",
+          "CloudAccount",
+          "ServerTranscriber",
+          "ServerNote",
+          "CompanyGlossary",
+          "companyGlossary",
+          "AccountChooser",
+          "AccountSheet",
+          "AccountSettings",
+          "ImportLinkSheet",
+          "LinkImport",
+          "ForkCloud",
+          "usesEnterpriseTranscription",
+          "sharedWithMe",
+          "LLMError.quota",
+          "enterpriseServerURL",
+          "enterpriseServerAccount",
+          "enterprise-glossary",
+          "accountPrompt",
+          "serverSettings",
+          "X-Shiyin",
+          "shiyin://join",
+          "shiyin://share",
+          "shiyin-cloud",
+          "fake-cloud-server",
+          "企業伺服器",
+          "企业服务器",
+          "nterprise server",
+          "公司的伺服器",
+          "公司的服务器",
+          "company's server",
+          "拾音雲端",
+          "拾音云端",
+          "Shiyin Cloud",
+          "與我分享",
+          "从链接导入",
+          "從連結匯入"
+        ],
+        "absentAllow": [
+          {
+            "file": "Sources/Shiyin/Store/AppDatabase.swift",
+            "text": "企業伺服器",
+            "why": "migration v21 的註解，migration 照上游不動"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "EnterpriseServer",
+            "why": "確認執行檔裡沒有這個型別"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "CloudService",
+            "why": "確認執行檔裡沒有這個型別"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "ServerTranscriber",
+            "why": "確認執行檔裡沒有這個型別"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "CompanyGlossary",
+            "why": "確認執行檔裡沒有這個型別"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "LLMError.quota",
+            "why": "測試資料：額度用完的舊失敗"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "enterpriseServerURL",
+            "why": "測試資料：舊的設定"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "enterpriseServerAccount",
+            "why": "測試資料：舊的登入資料"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "enterprise-glossary",
+            "why": "測試資料：舊的公司詞彙表檔"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "accountPrompt",
+            "why": "測試資料：舊的設定"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "X-Shiyin",
+            "why": "確認執行檔裡沒有這個標頭"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "shiyin://join",
+            "why": "測試：以前的邀請連結不處理"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "shiyin://share",
+            "why": "測試：以前的分享連結不處理"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "企業伺服器",
+            "why": "確認字串表裡沒有這個字"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "企业服务器",
+            "why": "確認字串表裡沒有這個字"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "nterprise server",
+            "why": "確認字串表裡沒有這個字"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "公司的伺服器",
+            "why": "確認字串表裡沒有這個字"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "公司的服务器",
+            "why": "確認字串表裡沒有這個字"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "Shiyin Cloud",
+            "why": "確認字串表裡沒有這個字"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "與我分享",
+            "why": "確認字串表裡沒有這個字"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "从链接导入",
+            "why": "確認字串表裡沒有這個字"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "從連結匯入",
+            "why": "確認字串表裡沒有這個字"
+          }
+        ],
         "files": [
           "Sources/Shiyin/Notes/Backends/EnterpriseAPI.swift",
           "Sources/Shiyin/Services/CloudService.swift",

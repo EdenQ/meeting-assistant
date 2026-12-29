@@ -6,7 +6,7 @@
 
 A meeting-notes app for macOS. Record a meeting (in person or online) and watch a live transcript as it happens. Afterwards Meeting Assistant transcribes the recording on your Mac, identifies the speakers, and has Claude, Codex or an API write the meeting notes. Every item in the notes carries a timestamp: click it to hear what was actually said.
 
-- By default, recording, transcription and speaker identification run locally and recordings are not uploaded (exception: if you sign in to your company's enterprise server and choose server transcription, recordings are sent to that server; see "Data and privacy")
+- Recording, transcription and speaker identification run locally and recordings are not uploaded
 - No Python, Homebrew or ffmpeg to install: download the DMG and go
 - Interface in English, Traditional Chinese and Simplified Chinese (follows your macOS language); meetings can be in English, Chinese, Japanese, Cantonese or Korean (experimental)
 - Requires Apple Silicon and macOS 26
@@ -38,7 +38,7 @@ Meeting Assistant is based on [Shiyin 拾音](https://github.com/juinwei7/Shiyin
 - **Glossary**: add the correct spelling of names and terms under Glossary in the main window's sidebar, in groups, with import and export; transcription puts the words related to this meeting first
 - **Meeting notes**: templates for general meetings, 1:1s, interviews, lectures and brainstorms, or your own; Claude Code, Codex CLI, Antigravity, Anthropic API, OpenAI API, Gemini API, OpenAI-compatible APIs (including local Ollama and LM Studio), or no notes. Edit and undo, with version history (see earlier versions or switch to one); after answering the questions to review, Find More to Confirm asks again, and you can keep answering while a revision is still running (answers are queued and handled in order); mind map; topic timeline; add reference documents (PDF, Word, PowerPoint, images)
 - **Notes list view**: copy each section on its own (for Slack or email), topic bands split by the time of each point, a table of contents when there are many topics
-- **Export and share**: notes (Markdown, PDF, Word), mind map (PNG, PDF, SVG), transcript (txt, Markdown, srt, vtt, Word), audio (m4a, wav), whole-meeting package (.shiyin), with progress and Cancel for large exports; Send by email prepares the attachments and opens your mail app. Signed in to your company's enterprise server, you can share a meeting with colleagues or create a link (with a password, or view only), and import from a link
+- **Export and share**: notes (Markdown, PDF, Word), mind map (PNG, PDF, SVG), transcript (txt, Markdown, srt, vtt, Word), audio (m4a, wav), whole-meeting package (.shiyin), with progress and Cancel for large exports; Send by email prepares the attachments and opens your mail app
 - **Ask your meetings**: ask one meeting or all of them in plain language; answers start with the conclusion, then key points and sources linked to the recording time, and understand dates like "last week"
 - **Let AI tools read your meetings (MCP)**: add to Claude Code, Codex or Claude Desktop in one click; read-only
 - **Organize**: folders, full-text search, trash (restorable for 30 days), scheduled database backups
@@ -98,8 +98,7 @@ Without `make-signing-cert.sh --trust` the app is signed ad hoc, and macOS may a
 |---|---|
 | Recordings, transcripts, database, models | `~/Library/Application Support/Shiyin` (mode 700, not synced by iCloud); scheduled database backups in `backups/` in the same folder |
 | Recording, transcription, speaker identification | By default (local Breeze, Qwen3-ASR or macOS speech recognition) entirely on your Mac, no network |
-| Enterprise server (only if you sign in and choose the company server for transcription) | Recordings are sent to your company's own server for transcription and deleted afterwards; speaker identification and voice prints stay on this Mac. With the "Company" notes tool, transcripts are sent to the company server for notes. When you share a meeting or create a link, the meeting package (notes, transcript, and the audio if you choose) is stored on the company server until you stop sharing or it expires. The sign-in token is kept in the Keychain |
-| Notes, proofreading, Ask, speaker guesses | Transcript text, your notes, text read from reference documents and from meeting screens (notes tools that can see images also get the images), the glossary and basic meeting details go to the notes tool you chose (Claude, Codex, Anthropic, OpenAI, Google, the URL of an OpenAI-compatible API, or the company server); audio is not sent to notes tools. With a local OpenAI-compatible API (Ollama, LM Studio) the content stays on this Mac |
+| Notes, proofreading, Ask, speaker guesses | Transcript text, your notes, text read from reference documents and from meeting screens (notes tools that can see images also get the images), the glossary and basic meeting details go to the notes tool you chose (Claude, Codex, Anthropic, OpenAI, Google, or the URL of an OpenAI-compatible API); audio is not sent to notes tools. With a local OpenAI-compatible API (Ollama, LM Studio) the content stays on this Mac |
 | AI tools reading meetings (only when turned on) | Meeting content you ask about in an AI tool is handled by that tool; read-only |
 | Voice prints | Voice features (numbers, not audio) stay in the local database, are never uploaded or put in exported packages; you can view, delete or turn them off |
 | Report a problem | Opens this repo's Issues in your browser only when you click "Report on GitHub"; you review and send it yourself, with no meeting content |
@@ -107,7 +106,7 @@ Without `make-signing-cert.sh --trust` the app is signed ad hoc, and macOS may a
 | API keys | Stored in the macOS Keychain, never in files or logs |
 | Live translation | Uses macOS's built-in translation on this Mac; translations are stored locally |
 | Send by email | Meeting Assistant only prepares the attachments and opens your mail app; you choose the recipients and send it |
-| Local transcription, "No notes" (or local Ollama / LM Studio), no enterprise server | Recordings and meeting content never leave this Mac (downloading models and checking for updates still use the network) |
+| Local transcription, "No notes" (or local Ollama / LM Studio) | Recordings and meeting content never leave this Mac (downloading models and checking for updates still use the network) |
 
 ## Development
 

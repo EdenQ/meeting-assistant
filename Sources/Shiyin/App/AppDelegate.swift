@@ -27,7 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppModel.shared.refreshReminderStatus()
     }
 
-    /// 拖到 Dock 圖示、Finder 的「打開方式」（R1.3）；   // MA-FORK(F28)：shiyin://join、share 不處理（F28.10）
+    /// 拖到 Dock 圖示、Finder 的「打開方式」（R1.3）；   // MA-FORK(F28)：以前的邀請、分享連結不處理（F28.10）
     /// AI 工具給的會議連結 shiyin://open（design §44.5）
     func application(_ application: NSApplication, open urls: [URL]) {
         AppModel.shared.start()
