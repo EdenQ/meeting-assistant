@@ -212,22 +212,22 @@
         },
         {
           "file": "Sources/Shiyin/IO/Package.swift",
-          "line": 180,
+          "line": 178,
           "hook": "try ForkSpeakerTags.readPackage(dir, meetingId: id, db: db)"
         },
         {
           "file": "Sources/Shiyin/Services/JobRunner.swift",
-          "line": 489,
+          "line": 434,
           "hook": "ForkSpeakerTags.afterTranscription(db, job.meetingId, job: job)"
         },
         {
           "file": "Sources/Shiyin/Services/JobRunner.swift",
-          "line": 562,
+          "line": 507,
           "hook": "if let speaker = old.first(where: { $0.idx == o }), speaker.nameSource != \"default\", speaker.nameSource != \"tag\", ForkVoiceRebuild.noteInherit(speaker, new: next) {"
         },
         {
           "file": "Sources/Shiyin/Services/JobRunner.swift",
-          "line": 604,
+          "line": 549,
           "hook": "let named = ForkVoiceRebuild.inheritCandidates(old)"
         },
         {
@@ -242,27 +242,27 @@
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 95,
+          "line": 92,
           "hook": "var forkTags = ForkSpeakerTags.DetailState()"
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 183,
+          "line": 180,
           "hook": "forkTags.rebuild(segments)"
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 778,
+          "line": 750,
           "hook": "loaded.speakerTags = (try? db.speakerTags(id)) ?? []"
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 1466,
+          "line": 1438,
           "hook": "func speakerEditProblem(_ id: Int64, transcript: Bool = false) -> String? {"
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 2306,
+          "line": 2278,
           "hook": "screens: try db.screens(meetingId), folderName: folderName(meeting.folderId)).forkWithSpeakerTags(db: db, meetingId: meetingId)"
         },
         {
@@ -297,7 +297,7 @@
         },
         {
           "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
-          "line": 176,
+          "line": 161,
           "hook": "if let chip = ForkSpeakerChip(idx: idx, name: name, detail: detail) { chip } else if detail.speakerSources[idx] == \"voiceprint\" {"
         },
         {
@@ -480,7 +480,7 @@
       "markers": [
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 259,
+          "line": 254,
           "hook": "fork.selectionChanged()"
         },
         {
@@ -864,27 +864,27 @@
         },
         {
           "file": "Sources/Shiyin/Debug/DebugControl.swift",
-          "line": 1707,
+          "line": 1570,
           "hook": "ForkDebug.augmentState(&out, model: model)"
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 322,
+          "line": 317,
           "hook": "let fork = ForkAppState()"
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 594,
+          "line": 567,
           "hook": "ForkStartup.install(self)"
         },
         {
           "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
-          "line": 606,
+          "line": 579,
           "hook": "ForkDetailBanners(detail: detail, active: !isRecording && !trashed)"
         },
         {
           "file": "Sources/Shiyin/Views/SettingsView.swift",
-          "line": 1226,
+          "line": 1149,
           "hook": "ForkRecordingSettingsRows()"
         }
       ],
@@ -938,7 +938,7 @@
       "markers": [
         {
           "file": "Sources/Shiyin/Views/SettingsView.swift",
-          "line": 1485,
+          "line": 1404,
           "hook": "ForkBackupSettingsSection()"
         }
       ],
@@ -1069,12 +1069,12 @@
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 174,
+          "line": 171,
           "hook": "ForkVoiceScores.annotate(&self, rows)"
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 1863,
+          "line": 1835,
           "hook": "if ForkVoiceGuard.holds(self, meetingId: id, idx: idx, name: name, source: source, learnVoice: learnVoice) { return }"
         },
         {
@@ -1122,7 +1122,7 @@
       ]
     },
     "F15": {
-      "title": "合併上游 5.5.0（F3 退場改用上游的暫停麥克風、藏起拾音雲端、分享郵件拿掉上游官網）",
+      "title": "合併上游 5.5.0（F3 退場改用上游的暫停麥克風、分享郵件拿掉上游官網）",
       "requirements": "docs/fork/requirements.md F15",
       "design": "docs/fork/design.md §F15、DF18、DF19",
       "forkFiles": [
@@ -1131,20 +1131,15 @@
       ],
       "upstreamFiles": [
         "Sources/Shiyin/Capture/RecordingWriter.swift",
-        "Sources/Shiyin/IO/ShareMailText.swift",
-        "Sources/Shiyin/Store/AppModel.swift",
-        "Sources/Shiyin/Views/AccountViews.swift"
+        "Sources/Shiyin/IO/ShareMailText.swift"
       ],
       "symbols": [
         "ForkUpstream55",
         "ForkUpstream55.install",
-        "ForkCloud",
-        "ForkCloud.hidden",
         "Brand.paragraph"
       ],
       "keywords": [
         "maMuteHotKeyMigrated",
-        "拾音雲端",
         "還沒有拾音"
       ],
       "settingsKeys": [
@@ -1163,16 +1158,6 @@
           "file": "Sources/Shiyin/IO/ShareMailText.swift",
           "line": 21,
           "hook": "+ Brand.paragraph(String(localized: \"還沒有拾音：\\(website)\"))"
-        },
-        {
-          "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 2655,
-          "hook": "guard !ForkCloud.hidden else { return }"
-        },
-        {
-          "file": "Sources/Shiyin/Views/AccountViews.swift",
-          "line": 105,
-          "hook": "if ForkCloud.hidden { rows.removeAll { $0 == .cloud } }"
         }
       ],
       "checks": [
@@ -1239,17 +1224,17 @@
       "markers": [
         {
           "file": "Sources/Shiyin/Services/JobRunner.swift",
-          "line": 528,
+          "line": 473,
           "hook": "let task = Task { try await ForkVoiceDebug.diarize(meetingId: job.meetingId, samples: samples, minSpeakers: minSpeakers, onProgress: report) }"
         },
         {
           "file": "Sources/Shiyin/Services/JobRunner.swift",
-          "line": 546,
+          "line": 491,
           "hook": "let old = try ForkVoiceRebuild.openInherit(db, job.meetingId)"
         },
         {
           "file": "Sources/Shiyin/Services/JobRunner.swift",
-          "line": 575,
+          "line": 520,
           "hook": "try ForkVoiceRebuild.afterRediarize(db, job.meetingId, job: job, inherited: inherited)"
         },
         {
@@ -1264,17 +1249,17 @@
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 1512,
+          "line": 1484,
           "hook": "try ForkVoiceLearn.learnAfterMerge(db, id, into: into, name: intoName, source: source)"
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 1874,
+          "line": 1846,
           "hook": "try ForkVoiceLearn.renamed(db, id, idx: idx, name: name, source: source)"
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 1925,
+          "line": 1897,
           "hook": "ForkVoiceLearn.asReviewAnswer(self, idx) { renameSpeaker(idx, to: name, learnVoice: true) }"
         },
         {
@@ -1319,12 +1304,12 @@
         },
         {
           "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
-          "line": 225,
+          "line": 210,
           "hook": "speakerLearn = ForkVoiceLearn.open(&forkOpened, detail, idx)"
         },
         {
           "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
-          "line": 236,
+          "line": 221,
           "hook": "ForkVoiceLearn.rename(model, idx, to: name, learnVoice: learn, opened: forkOpened)"
         },
         {
@@ -1448,22 +1433,22 @@
       "markers": [
         {
           "file": "Sources/Shiyin/IO/Package.swift",
-          "line": 171,
+          "line": 169,
           "hook": "try ForkImportGuard.installAudio(from: dir.appendingPathComponent(audioName), to: meeting)"
         },
         {
           "file": "Sources/Shiyin/IO/Package.swift",
-          "line": 175,
+          "line": 173,
           "hook": "Segment(meetingId: id, seq: i, start: ForkImportGuard.clamp(s.start), end: ForkImportGuard.clamp(s.end), text: s.text, lowConfidence: s.lowConfidence,"
         },
         {
           "file": "Sources/Shiyin/IO/Package.swift",
-          "line": 199,
+          "line": 197,
           "hook": "ForkImportGuard.removeImportedAudio(meeting)"
         },
         {
           "file": "Sources/Shiyin/IO/Package.swift",
-          "line": 262,
+          "line": 260,
           "hook": "return ForkImportGuard.seconds(parts.compactMap { $0 })"
         },
         {
@@ -1488,7 +1473,7 @@
         },
         {
           "file": "Sources/Shiyin/Services/JobRunner.swift",
-          "line": 738,
+          "line": 683,
           "hook": "let output = ForkImportGuard.compressOutput(job.meetingId)"
         }
       ],
@@ -1649,7 +1634,7 @@
       "markers": [
         {
           "file": "Sources/Shiyin/Services/Notifier.swift",
-          "line": 204,
+          "line": 176,
           "hook": "guard let content = ForkQuietRecording.notification(content) else { return }"
         }
       ],
@@ -1687,12 +1672,12 @@
       "markers": [
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 147,
+          "line": 144,
           "hook": "let asked = ForkReviewQueue.asked(meeting.id, payload)"
         },
         {
           "file": "Sources/Shiyin/Store/AppModel.swift",
-          "line": 1710,
+          "line": 1682,
           "hook": "if let queued = ForkReviewQueue.submit(self, answers: answers, dismissed: dismissed) { return queued }"
         }
       ],
@@ -1901,7 +1886,6 @@
         "Sources/Shiyin/Services/JobRunner.swift",
         "Sources/Shiyin/Store/AppModel.swift",
         "Sources/Shiyin/Store/Asking.swift",
-        "Sources/Shiyin/Store/Shares.swift",
         "Sources/Shiyin/Transcribe/Diarizer.swift",
         "Sources/Shiyin/Views/GuideView.swift",
         "Sources/Shiyin/Views/SettingsView.swift",
@@ -1920,12 +1904,12 @@
       "markers": [
         {
           "file": "Sources/Shiyin/Views/SettingsView.swift",
-          "line": 88,
+          "line": 85,
           "hook": "String(localized: \"重建搜尋索引\")]"
         },
         {
           "file": "Sources/Shiyin/Views/SettingsView.swift",
-          "line": 1449,
+          "line": 1368,
           "hook": "/// 一般一頁（顯示、引導、搜尋索引）、檢查與更新一頁（更新、環境檢查），同一份狀態（R108）"
         }
       ],
@@ -2044,21 +2028,6 @@
             "first": "UsageStats.shared.asked()"
           },
           {
-            "file": "Sources/Shiyin/Store/Shares.swift",
-            "base": "111-111",
-            "first": "UsageStats.shared.shareEvent(\"shared\")"
-          },
-          {
-            "file": "Sources/Shiyin/Store/Shares.swift",
-            "base": "202-202",
-            "first": "UsageStats.shared.shareEvent(\"stopped\")"
-          },
-          {
-            "file": "Sources/Shiyin/Store/Shares.swift",
-            "base": "336-336",
-            "first": "UsageStats.shared.shareEvent(viaLink ? \"linkImported\" : \"imported\")"
-          },
-          {
             "file": "Sources/Shiyin/Transcribe/Diarizer.swift",
             "base": "127-127",
             "first": "if requested == nil { UsageStats.shared.diarizedWithNemotron() }"
@@ -2107,6 +2076,1518 @@
             "file": "scripts/make-dmg.sh",
             "base": "5-5",
             "first": "#   SHIYIN_USAGE_URL=https://…                      寫進 app 的匿名使用統計網址（design §30.6）；沒帶就不送統計"
+          }
+        ]
+      }
+    },
+    "F28": {
+      "title": "拿掉企業伺服器和雲端（上游 R49～R53、R125、R136、R137；分享剩用 email 寄出，拿掉的檔、行見 removed）",
+      "requirements": "docs/fork/requirements.md F28",
+      "design": "docs/fork/design.md §F28、DF39",
+      "forkFiles": [
+        "Sources/Shiyin/Fork/Debug/ForkDebugLinks.swift",
+        "Sources/Shiyin/Fork/Retired/ForkRetiredSettings.swift",
+        "scripts/fork/f28-no-enterprise-check.py"
+      ],
+      "upstreamFiles": [
+        "Sources/Shiyin/App/AppDelegate.swift",
+        "Sources/Shiyin/App/ShiyinApp.swift",
+        "Sources/Shiyin/Debug/DebugControl.swift",
+        "Sources/Shiyin/Debug/GoldenDump.swift",
+        "Sources/Shiyin/IO/Package.swift",
+        "Sources/Shiyin/MCP/MCPTools.swift",
+        "Sources/Shiyin/Notes/Backends/APIRequest.swift",
+        "Sources/Shiyin/Notes/Backends/OpenAICompatibleAPI.swift",
+        "Sources/Shiyin/Notes/LLMClient.swift",
+        "Sources/Shiyin/Services/EnvironmentCheck.swift",
+        "Sources/Shiyin/Services/JobRunner.swift",
+        "Sources/Shiyin/Services/Notifier.swift",
+        "Sources/Shiyin/Services/ProblemReport.swift",
+        "Sources/Shiyin/Services/SummarizerReadiness.swift",
+        "Sources/Shiyin/Store/AppDatabase.swift",
+        "Sources/Shiyin/Store/AppModel.swift",
+        "Sources/Shiyin/Store/Shares.swift",
+        "Sources/Shiyin/Transcribe/GlossaryOrder.swift",
+        "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
+        "Sources/Shiyin/Views/GlossaryPage.swift",
+        "Sources/Shiyin/Views/GuideView.swift",
+        "Sources/Shiyin/Views/MCPSettings.swift",
+        "Sources/Shiyin/Views/MainWindow.swift",
+        "Sources/Shiyin/Views/MeetingDetailView.swift",
+        "Sources/Shiyin/Views/OnboardingView.swift",
+        "Sources/Shiyin/Views/SettingsView.swift",
+        "Sources/Shiyin/Views/ShareSheet.swift",
+        "Sources/Shiyin/Views/SheetStyle.swift"
+      ],
+      "symbols": [
+        "ForkRetiredSettings",
+        "ForkRetiredSettings.provider",
+        "ForkRetiredSettings.install"
+      ],
+      "keywords": [],
+      "settingsKeys": [],
+      "debugCommands": [
+        "maopenurl"
+      ],
+      "migrations": [],
+      "tables": [],
+      "markers": [
+        {
+          "file": "Sources/Shiyin/App/AppDelegate.swift",
+          "line": 30,
+          "hook": "/// 拖到 Dock 圖示、Finder 的「打開方式」（R1.3）；"
+        },
+        {
+          "file": "Sources/Shiyin/Debug/DebugControl.swift",
+          "line": 65,
+          "hook": "let terms = (try? model.db.glossary().map(\\.term)) ?? []"
+        },
+        {
+          "file": "Sources/Shiyin/Debug/DebugControl.swift",
+          "line": 1094,
+          "hook": "case \"shareopensheet\": if let id { model.shareTarget = ShareTarget(meetingId: id) }"
+        },
+        {
+          "file": "Sources/Shiyin/Debug/DebugControl.swift",
+          "line": 1271,
+          "hook": "// preview settings <頁面代號或 0～9>：預覽視窗一開始停在那一頁（provider、templates、recording、transcription、models、"
+        },
+        {
+          "file": "Sources/Shiyin/Debug/DebugControl.swift",
+          "line": 1272,
+          "hook": "// speakers、glossary、general、ai、status，R108）"
+        },
+        {
+          "file": "Sources/Shiyin/Debug/DebugControl.swift",
+          "line": 1293,
+          "hook": "if args.count > 1, [\"import\", \"rename\", \"editinfo\", \"replace\", \"rediarize\", \"noteseditor\", \"stoptimer\", \"menubar\", \"askall\"].contains(args[1]) {"
+        },
+        {
+          "file": "Sources/Shiyin/Debug/DebugControl.swift",
+          "line": 1433,
+          "hook": "\"remaining\": r.remaining ?? -1] },"
+        },
+        {
+          "file": "Sources/Shiyin/IO/Package.swift",
+          "line": 115,
+          "hook": "static func importPackage(_ url: URL, db: AppDatabase, folder: Int64? = nil) throws -> Meeting {"
+        },
+        {
+          "file": "Sources/Shiyin/IO/Package.swift",
+          "line": 165,
+          "hook": "folderId: try info.folder.flatMap { $0.isEmpty ? nil : $0 }.map { try db.createFolder($0) } ?? folder, language: info.language ?? \"zh\"),"
+        },
+        {
+          "file": "Sources/Shiyin/Notes/Backends/APIRequest.swift",
+          "line": 22,
+          "hook": "static func fetch(_ request: URLRequest, provider: String) async throws -> Response {"
+        },
+        {
+          "file": "Sources/Shiyin/Notes/Backends/APIRequest.swift",
+          "line": 26,
+          "hook": "do { (data, response) = try await URLSession.shared.data(for: request) }"
+        },
+        {
+          "file": "Sources/Shiyin/Notes/Backends/OpenAICompatibleAPI.swift",
+          "line": 49,
+          "hook": "guard !model.isEmpty else {"
+        },
+        {
+          "file": "Sources/Shiyin/Notes/Backends/OpenAICompatibleAPI.swift",
+          "line": 52,
+          "hook": "let provider = base.host(percentEncoded: false) ?? \"OpenAI 相容 API\"   // l10n-skip"
+        },
+        {
+          "file": "Sources/Shiyin/Notes/Backends/OpenAICompatibleAPI.swift",
+          "line": 89,
+          "hook": "guard let (data, _) = try? await URLSession.shared.data(for: request),"
+        },
+        {
+          "file": "Sources/Shiyin/Notes/Backends/OpenAICompatibleAPI.swift",
+          "line": 115,
+          "hook": "return try await APIRequest.fetch(request, provider: provider)"
+        },
+        {
+          "file": "Sources/Shiyin/Notes/LLMClient.swift",
+          "line": 4,
+          "hook": "case claude, codex, antigravity, anthropic, openai, gemini, openaiCompatible, none"
+        },
+        {
+          "file": "Sources/Shiyin/Notes/LLMClient.swift",
+          "line": 7,
+          "hook": "/// 使用者自己安裝、登入的命令列工具（claude、codex、agy）的執行檔名稱；API、不整理是 nil"
+        },
+        {
+          "file": "Sources/Shiyin/Notes/LLMClient.swift",
+          "line": 20,
+          "hook": "/// 整理時送會議中的畫面的圖片本身（design §83.5、D188）：OpenAI 相容 API 看設定（很多本機模型不能看圖）"
+        },
+        {
+          "file": "Sources/Shiyin/Notes/LLMClient.swift",
+          "line": 27,
+          "hook": "case .antigravity, .none: false"
+        },
+        {
+          "file": "Sources/Shiyin/Notes/LLMClient.swift",
+          "line": 86,
+          "hook": "self == .openaiCompatible ? \" \" + String(localized: \"這個模型可能不支援 JSON 輸出，可以換一個模型試試。\") : \"\""
+        },
+        {
+          "file": "Sources/Shiyin/Notes/LLMClient.swift",
+          "line": 167,
+          "hook": "case .rejected(let detail), .limited(let detail), .unreachable(let detail), .notConfigured(let detail): return detail"
+        },
+        {
+          "file": "Sources/Shiyin/Notes/LLMClient.swift",
+          "line": 178,
+          "hook": "case .limited, .unreachable, .failed, .badOutput, .badAnswer: return false"
+        },
+        {
+          "file": "Sources/Shiyin/Services/EnvironmentCheck.swift",
+          "line": 28,
+          "hook": "return EnvironmentStatus(items: ["
+        },
+        {
+          "file": "Sources/Shiyin/Services/EnvironmentCheck.swift",
+          "line": 31,
+          "hook": "ok: models.isInstalled(transcriptionFor: main) || AppSettings.useSystemTranscriber,"
+        },
+        {
+          "file": "Sources/Shiyin/Services/EnvironmentCheck.swift",
+          "line": 32,
+          "hook": "detail: models.isInstalled(transcriptionFor: main)"
+        },
+        {
+          "file": "Sources/Shiyin/Services/EnvironmentCheck.swift",
+          "line": 35,
+          "hook": "required: !defaultLanguage.usesTurbo),"
+        },
+        {
+          "file": "Sources/Shiyin/Services/EnvironmentCheck.swift",
+          "line": 36,
+          "hook": "Item(name: String(localized: \"\\(MeetingLanguage.uiNames(model: \"turbo\"))轉錄模型\"), ok: models.isInstalled(.japanese) || AppSettings.useSystemTranscriber,"
+        },
+        {
+          "file": "Sources/Shiyin/Services/EnvironmentCheck.swift",
+          "line": 40,
+          "hook": "fix: String(localized: \"到設定的「模型與空間」下載\"), required: defaultLanguage.usesTurbo && !AppSettings.useSystemTranscriber),"
+        },
+        {
+          "file": "Sources/Shiyin/Services/JobRunner.swift",
+          "line": 71,
+          "hook": "static var chosenProvider: LLMProvider? { ForkRetiredSettings.provider(d.string(forKey: providerKey)) }"
+        },
+        {
+          "file": "Sources/Shiyin/Services/JobRunner.swift",
+          "line": 160,
+          "hook": "return [\"breeze\", \"qwen\", \"system\"].contains(value) ? value : \"breeze\""
+        },
+        {
+          "file": "Sources/Shiyin/Services/JobRunner.swift",
+          "line": 210,
+          "hook": "/// 轉錄工作的 payload（design §35.3）：until 是只轉錄到第幾秒（沒人說話太久而自動停止的錄音）"
+        },
+        {
+          "file": "Sources/Shiyin/Services/JobRunner.swift",
+          "line": 296,
+          "hook": "if lane == .transcribe && !AppSettings.useSystemTranscriber {"
+        },
+        {
+          "file": "Sources/Shiyin/Services/JobRunner.swift",
+          "line": 382,
+          "hook": "/// 詞彙表：轉錄、猜說話者、校正、整理共用"
+        },
+        {
+          "file": "Sources/Shiyin/Services/JobRunner.swift",
+          "line": 383,
+          "hook": "private func glossaryTerms() throws -> [String] { try db.glossary().map(\\.term) }"
+        },
+        {
+          "file": "Sources/Shiyin/Services/JobRunner.swift",
+          "line": 404,
+          "hook": "var pipeline = TranscriptionPipeline(options: .current(language: meeting.meetingLanguage, glossary: glossary,"
+        },
+        {
+          "file": "Sources/Shiyin/Services/JobRunner.swift",
+          "line": 405,
+          "hook": "channels: meeting.channels, minSpeakers: meeting.minSpeakers))"
+        },
+        {
+          "file": "Sources/Shiyin/Services/JobRunner.swift",
+          "line": 406,
+          "hook": "pipeline.stage = { [weak self] in self?.running[lane]?.stage = $0 }"
+        },
+        {
+          "file": "Sources/Shiyin/Services/JobRunner.swift",
+          "line": 407,
+          "hook": "pipeline.progress = { [weak self] value in Task { @MainActor in self?.running[lane]?.progress = value } }"
+        },
+        {
+          "file": "Sources/Shiyin/Services/JobRunner.swift",
+          "line": 408,
+          "hook": "pipeline.setCancel = { [weak self] in self?.running[lane]?.cancelAction = $0 }"
+        },
+        {
+          "file": "Sources/Shiyin/Services/JobRunner.swift",
+          "line": 409,
+          "hook": "pipeline.shouldContinue = { [weak self] in self?.isStillRunning(job) ?? false }"
+        },
+        {
+          "file": "Sources/Shiyin/Services/JobRunner.swift",
+          "line": 418,
+          "hook": "guard let result = try await pipeline.run(trimmed ?? meeting.audioURL) else { return }"
+        },
+        {
+          "file": "Sources/Shiyin/Services/JobRunner.swift",
+          "line": 419,
+          "hook": "let transcribedWith = pipeline.options.transcribedWith"
+        },
+        {
+          "file": "Sources/Shiyin/Services/ProblemReport.swift",
+          "line": 34,
+          "hook": "let engine = [\"system\": String(localized: \"macOS 內建辨識\"), \"qwen\": \"Qwen3-ASR 1.7B\"][AppSettings.transcriptionEngine] ?? \"Breeze ASR 25\""
+        },
+        {
+          "file": "Sources/Shiyin/Services/SummarizerReadiness.swift",
+          "line": 48,
+          "hook": "/// 「打開設定」開到哪一頁（設定會記住上次的頁面，R108.5）"
+        },
+        {
+          "file": "Sources/Shiyin/Services/SummarizerReadiness.swift",
+          "line": 49,
+          "hook": "var settingsPage: SettingsPage { .provider }"
+        },
+        {
+          "file": "Sources/Shiyin/Store/AppDatabase.swift",
+          "line": 1745,
+          "hook": "/// 轉錄排序用（design §100.2）：每個詞在哪些群組；詞照完全相同的字對"
+        },
+        {
+          "file": "Sources/Shiyin/Store/AppModel.swift",
+          "line": 391,
+          "hook": "/// 分享（R125.11）：分享視窗開著的會議、做附件的進度"
+        },
+        {
+          "file": "Sources/Shiyin/Store/AppModel.swift",
+          "line": 395,
+          "hook": "/// 做「用 email 寄出」的附件（分享視窗的「取消」停掉它）"
+        },
+        {
+          "file": "Sources/Shiyin/Store/AppModel.swift",
+          "line": 598,
+          "hook": "glossarySuggestions = try db.glossarySuggestions()"
+        },
+        {
+          "file": "Sources/Shiyin/Store/AppModel.swift",
+          "line": 623,
+          "hook": "guard !AppSettings.useSystemTranscriber, meeting.hasAudio, meeting.deletedAt == nil,"
+        },
+        {
+          "file": "Sources/Shiyin/Transcribe/GlossaryOrder.swift",
+          "line": 18,
+          "hook": "/// groups[i] 是 terms[i] 在哪些群組（design §100.2；長度不夠當成沒有）"
+        },
+        {
+          "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
+          "line": 7,
+          "hook": "/// qwen：Qwen3-ASR（llama.cpp，中文、英文，design §32）"
+        },
+        {
+          "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
+          "line": 8,
+          "hook": "enum Engine: String, Codable { case breeze, system, qwen }"
+        },
+        {
+          "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
+          "line": 70,
+          "hook": "static func current(language: MeetingLanguage, glossary: [String], channels: String, minSpeakers: Int? = nil) -> TranscriptionOptions {"
+        },
+        {
+          "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
+          "line": 77,
+          "hook": "if AppSettings.useSystemTranscriber { options.engine = .system }"
+        },
+        {
+          "file": "Sources/Shiyin/Views/GlossaryPage.swift",
+          "line": 427,
+          "hook": "// MARK: 轉錄提示（R124.4）"
+        },
+        {
+          "file": "Sources/Shiyin/Views/GlossaryPage.swift",
+          "line": 431,
+          "hook": "let terms = model.glossary.map(\\.term)"
+        },
+        {
+          "file": "Sources/Shiyin/Views/GuideView.swift",
+          "line": 25,
+          "hook": "body: String(localized: \"按右上角的「匯出」（⌘E）：會議紀錄可以存成 Markdown、PDF、Word，心智圖可以存成 PNG、PDF、SVG；逐字稿可以存成 txt、srt、vtt、Word；錄音可以存成 m4a、wav；「整場會議（.shiyin）」可以傳給同事，對方雙擊就能匯入。「匯出」旁邊的箭頭可以直接複製會議紀錄或心智圖的圖片，貼到 Notion、Slack 或郵件。會議標題旁的「分享」按鈕：勾要附的 PDF、Word 或整場會議，拾音做好附件，打開你的郵件 app 的新郵件；要用 AirDrop 或存成檔案，按裡面的「存成檔案或用其他方式分享…」。\")),"
+        },
+        {
+          "file": "Sources/Shiyin/Views/MCPSettings.swift",
+          "line": 13,
+          "hook": "Toggle(\"讓 AI 工具讀取會議\", isOn: $enabled)"
+        },
+        {
+          "file": "Sources/Shiyin/Views/MCPSettings.swift",
+          "line": 27,
+          "hook": "Text(\"Claude Code、Claude Desktop、Codex 等支援 MCP 的 AI 工具可以搜尋、讀你的會議紀錄和逐字稿（只能讀、不能改），拾音不用開著。讀到的內容會交給那個 AI 工具處理，跟整理會議紀錄一樣會離開這台電腦。\")"
+        },
+        {
+          "file": "Sources/Shiyin/Views/MCPSettings.swift",
+          "line": 28,
+          "hook": ".font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)"
+        },
+        {
+          "file": "Sources/Shiyin/Views/MCPSettings.swift",
+          "line": 29,
+          "hook": "if enabled {"
+        },
+        {
+          "file": "Sources/Shiyin/Views/MainWindow.swift",
+          "line": 30,
+          "hook": ".sheet(item: $model.shareTarget) { ShareSheet(meetingId: $0.meetingId) }"
+        },
+        {
+          "file": "Sources/Shiyin/Views/MainWindow.swift",
+          "line": 321,
+          "hook": ".help(\"匯入錄音、影片、逐字稿或 .shiyin 封包（⌘O）\")"
+        },
+        {
+          "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
+          "line": 92,
+          "hook": "// 分享（R125.1）：用 email 寄出或存成檔案"
+        },
+        {
+          "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
+          "line": 94,
+          "hook": "help: String(localized: \"用 email 寄出，或存成 .shiyin 用 AirDrop 傳\")) {"
+        },
+        {
+          "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
+          "line": 418,
+          "hook": "Text(transcribingText(progress, stage: stage, remaining: running?.remaining))"
+        },
+        {
+          "file": "Sources/Shiyin/Views/OnboardingView.swift",
+          "line": 37,
+          "hook": "private enum Page { case welcome, providers, done }"
+        },
+        {
+          "file": "Sources/Shiyin/Views/OnboardingView.swift",
+          "line": 38,
+          "hook": "private let pages: [Page] = [.welcome, .providers, .done]"
+        },
+        {
+          "file": "Sources/Shiyin/Views/OnboardingView.swift",
+          "line": 83,
+          "hook": "if !AppSettings.useSystemTranscriber {"
+        },
+        {
+          "file": "Sources/Shiyin/Views/OnboardingView.swift",
+          "line": 173,
+          "hook": "options: [(\"claude\", \"Claude\"), (\"chatgpt\", \"ChatGPT\"), (\"gemini\", \"Gemini\"),"
+        },
+        {
+          "file": "Sources/Shiyin/Views/OnboardingView.swift",
+          "line": 254,
+          "hook": "switch ForkRetiredSettings.provider(storedProvider) ?? (claude != nil ? .claude : codex != nil ? .codex : agy != nil ? .antigravity : .none) {"
+        },
+        {
+          "file": "Sources/Shiyin/Views/OnboardingView.swift",
+          "line": 258,
+          "hook": "case .openaiCompatible: return \"other\""
+        },
+        {
+          "file": "Sources/Shiyin/Views/OnboardingView.swift",
+          "line": 265,
+          "hook": "guard let current = ForkRetiredSettings.provider(storedProvider) ?? Optional(AppSettings.detectedProvider),"
+        },
+        {
+          "file": "Sources/Shiyin/Views/OnboardingView.swift",
+          "line": 364,
+          "hook": "return [.init(provider: .openaiCompatible, title: String(localized: \"OpenAI 相容 API\"), cost: String(localized: \"Groq、OpenRouter、Ollama、LM Studio；網址和 key 到設定填\"))]"
+        },
+        {
+          "file": "Sources/Shiyin/Views/OnboardingView.swift",
+          "line": 375,
+          "hook": "if !AppSettings.useSystemTranscriber {"
+        },
+        {
+          "file": "Sources/Shiyin/Views/SettingsView.swift",
+          "line": 6,
+          "hook": "case provider, templates, recording, transcription, models, speakers, glossary, general, ai, status"
+        },
+        {
+          "file": "Sources/Shiyin/Views/SettingsView.swift",
+          "line": 60,
+          "hook": "[.general, .ai, .status]]"
+        },
+        {
+          "file": "Sources/Shiyin/Views/SettingsView.swift",
+          "line": 108,
+          "hook": "/// shiyinctl preview settings <頁面>：預覽視窗一開始停在哪一頁（代號或 0～9）"
+        },
+        {
+          "file": "Sources/Shiyin/Views/SettingsView.swift",
+          "line": 250,
+          "hook": "if let stored = ForkRetiredSettings.provider(storedProvider) { return stored.rawValue }"
+        },
+        {
+          "file": "Sources/Shiyin/Views/SettingsView.swift",
+          "line": 262,
+          "hook": "ForEach(LLMProvider.allCases) { item in"
+        },
+        {
+          "file": "Sources/Shiyin/Views/SettingsView.swift",
+          "line": 264,
+          "hook": "Text(missing ? String(localized: \"\\(item.label)（沒有安裝）\") : item.label).tag(item.rawValue)"
+        },
+        {
+          "file": "Sources/Shiyin/Views/SettingsView.swift",
+          "line": 354,
+          "hook": "if current != .none {"
+        },
+        {
+          "file": "Sources/Shiyin/Views/SettingsView.swift",
+          "line": 366,
+          "hook": "if current != .none {"
+        },
+        {
+          "file": "Sources/Shiyin/Views/SettingsView.swift",
+          "line": 1157,
+          "hook": "Picker(\"正式轉錄\", selection: Binding(get: { AppSettings.transcriptionEngine }, set: { engine = $0 })) {"
+        }
+      ],
+      "checks": [
+        "python3 scripts/fork/isolation-check.py",
+        "python3 scripts/fork/f28-no-enterprise-check.py offline --control --out <資料夾>",
+        "scripts/fork/check.sh --only 3,I1,I2,L,32",
+        "scripts/fork/check.sh --only 32C,32S"
+      ],
+      "ownedFiles": [
+        {
+          "file": "Sources/Shiyin/Store/Shares.swift",
+          "why": "拿掉伺服器分享後只剩 email 的附件、內文、寄出"
+        },
+        {
+          "file": "Sources/Shiyin/Views/ShareSheet.swift",
+          "why": "拿掉伺服器分享後只剩「用 email 寄出」一頁，外框和按鈕列重接"
+        }
+      ],
+      "removed": {
+        "absent": [
+          "EnterpriseServer",
+          "EnterpriseShares",
+          "EnterpriseJoin",
+          "EnterpriseAPI",
+          "CloudService",
+          "CloudAccount",
+          "ServerTranscriber",
+          "ServerNote",
+          "CompanyGlossary",
+          "companyGlossary",
+          "AccountChooser",
+          "AccountSheet",
+          "AccountSettings",
+          "ImportLinkSheet",
+          "LinkImport",
+          "ForkCloud",
+          "usesEnterpriseTranscription",
+          "sharedWithMe",
+          "LLMError.quota",
+          "enterpriseServerURL",
+          "enterpriseServerAccount",
+          "enterprise-glossary",
+          "accountPrompt",
+          "serverSettings",
+          "X-Shiyin",
+          "shiyin://join",
+          "shiyin://share",
+          "shiyin-cloud",
+          "fake-cloud-server",
+          "企業伺服器",
+          "企业服务器",
+          "nterprise server",
+          "公司的伺服器",
+          "公司的服务器",
+          "company's server",
+          "拾音雲端",
+          "拾音云端",
+          "Shiyin Cloud",
+          "與我分享",
+          "从链接导入",
+          "從連結匯入"
+        ],
+        "absentAllow": [
+          {
+            "file": "Sources/Shiyin/Store/AppDatabase.swift",
+            "text": "企業伺服器",
+            "why": "migration v21 的註解，migration 照上游不動"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "EnterpriseServer",
+            "why": "確認執行檔裡沒有這個型別"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "CloudService",
+            "why": "確認執行檔裡沒有這個型別"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "ServerTranscriber",
+            "why": "確認執行檔裡沒有這個型別"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "CompanyGlossary",
+            "why": "確認執行檔裡沒有這個型別"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "LLMError.quota",
+            "why": "測試資料：額度用完的舊失敗"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "enterpriseServerURL",
+            "why": "測試資料：舊的設定"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "enterpriseServerAccount",
+            "why": "測試資料：舊的登入資料"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "enterprise-glossary",
+            "why": "測試資料：舊的公司詞彙表檔"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "accountPrompt",
+            "why": "測試資料：舊的設定"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "X-Shiyin",
+            "why": "確認執行檔裡沒有這個標頭"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "shiyin://join",
+            "why": "測試：以前的邀請連結不處理"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "shiyin://share",
+            "why": "測試：以前的分享連結不處理"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "企業伺服器",
+            "why": "確認字串表裡沒有這個字"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "企业服务器",
+            "why": "確認字串表裡沒有這個字"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "nterprise server",
+            "why": "確認字串表裡沒有這個字"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "公司的伺服器",
+            "why": "確認字串表裡沒有這個字"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "公司的服务器",
+            "why": "確認字串表裡沒有這個字"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "Shiyin Cloud",
+            "why": "確認字串表裡沒有這個字"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "與我分享",
+            "why": "確認字串表裡沒有這個字"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "从链接导入",
+            "why": "確認字串表裡沒有這個字"
+          },
+          {
+            "file": "scripts/fork/f28-no-enterprise-check.py",
+            "text": "從連結匯入",
+            "why": "確認字串表裡沒有這個字"
+          }
+        ],
+        "files": [
+          "Sources/Shiyin/Notes/Backends/EnterpriseAPI.swift",
+          "Sources/Shiyin/Services/CloudService.swift",
+          "Sources/Shiyin/Services/CompanyGlossary.swift",
+          "Sources/Shiyin/Services/EnterpriseJoin.swift",
+          "Sources/Shiyin/Services/EnterpriseServer.swift",
+          "Sources/Shiyin/Services/EnterpriseShares.swift",
+          "Sources/Shiyin/Store/LinkImport.swift",
+          "Sources/Shiyin/Transcribe/ServerTranscriber.swift",
+          "Sources/Shiyin/Views/AccountViews.swift",
+          "Sources/Shiyin/Views/EnterpriseServerSettings.swift",
+          "Sources/Shiyin/Views/ImportLinkSheet.swift",
+          "scripts/dev/fake-cloud-server.py",
+          "shared/golden/expected/server/cloud.json",
+          "shared/golden/expected/server/result.json",
+          "shared/golden/expected/server/settings.json",
+          "shared/golden/expected/server/shares.json"
+        ],
+        "lines": [
+          {
+            "file": "Sources/Shiyin/App/AppDelegate.swift",
+            "base": "30-30",
+            "first": "/// 拖到 Dock 圖示、Finder 的「打開方式」（R1.3）；企業伺服器的加入連結 shiyin://join（R49.7）；"
+          },
+          {
+            "file": "Sources/Shiyin/App/AppDelegate.swift",
+            "base": "34-36",
+            "first": "for link in urls where EnterpriseJoin.isJoin(link) { Task { await EnterpriseJoin.handle(link) } }"
+          },
+          {
+            "file": "Sources/Shiyin/App/ShiyinApp.swift",
+            "base": "94-96",
+            "first": "// 貼上分享的網址匯入（R135）"
+          },
+          {
+            "file": "Sources/Shiyin/Debug/DebugControl.swift",
+            "base": "44-66",
+            "first": "case \"importlink\":   // importlink [文字]：打開「從連結匯入」，有文字就先填好（design §99.6）"
+          },
+          {
+            "file": "Sources/Shiyin/Debug/DebugControl.swift",
+            "base": "67-90",
+            "first": "case \"account\":   // account <輸出.json>：帳號的種類、名稱、雲端的方案和用量（design §109.6）"
+          },
+          {
+            "file": "Sources/Shiyin/Debug/DebugControl.swift",
+            "base": "111-111",
+            "first": "let terms = CompanyGlossary.merged((try? model.db.glossary().map(\\.term)) ?? [])"
+          },
+          {
+            "file": "Sources/Shiyin/Debug/DebugControl.swift",
+            "base": "1140-1183",
+            "first": "// 分享會議（design §99.6）：share <會議 id> <JSON 選項> <輸出.json>（JSON：emails、link、days、contents；同按「分享」）、"
+          },
+          {
+            "file": "Sources/Shiyin/Debug/DebugControl.swift",
+            "base": "1199-1227",
+            "first": "case \"enterprise\":"
+          },
+          {
+            "file": "Sources/Shiyin/Debug/DebugControl.swift",
+            "base": "1228-1229",
+            "first": "case \"join\":   // join <shiyin://join?server=…>：等於點了加入連結（會跳出確認，出現在使用者畫面上）"
+          },
+          {
+            "file": "Sources/Shiyin/Debug/DebugControl.swift",
+            "base": "1230-1243",
+            "first": "case \"local\": model.runner.transcribeLocally(meetingId: Int64(args[2]) ?? -1)"
+          },
+          {
+            "file": "Sources/Shiyin/Debug/DebugControl.swift",
+            "base": "1412-1413",
+            "first": "// preview settings <頁面代號或 0～10>：預覽視窗一開始停在那一頁（provider、templates、recording、transcription、models、"
+          },
+          {
+            "file": "Sources/Shiyin/Debug/DebugControl.swift",
+            "base": "1434-1434",
+            "first": "if args.count > 1, [\"import\", \"rename\", \"editinfo\", \"replace\", \"rediarize\", \"noteseditor\", \"stoptimer\", \"menubar\", \"askall\", \"account\"].contains(args[1]) {"
+          },
+          {
+            "file": "Sources/Shiyin/Debug/DebugControl.swift",
+            "base": "1449-1449",
+            "first": "case \"account\": AnyView(AccountSheet().environment(model).tint(.celadon))   // 舊用戶的帳號彈窗（design §109.3）"
+          },
+          {
+            "file": "Sources/Shiyin/Debug/DebugControl.swift",
+            "base": "1575-1576",
+            "first": "\"remaining\": r.remaining ?? -1, \"server\": r.server.map { [\"text\": $0.text, \"waiting\": $0.waiting] } as Any] },"
+          },
+          {
+            "file": "Sources/Shiyin/Debug/GoldenDump.swift",
+            "base": "35-37",
+            "first": "server(fixtures, &dump)"
+          },
+          {
+            "file": "Sources/Shiyin/Debug/GoldenDump.swift",
+            "base": "880-999",
+            "first": "/// 企業伺服器（design §36.7、E1）：建工作送的 settings、伺服器的結果換成段落（說話者 Mac 在本機辨識，Windows 另外比）"
+          },
+          {
+            "file": "Sources/Shiyin/IO/Package.swift",
+            "base": "114-115",
+            "first": "/// shared：從企業伺服器的分享匯入時，分享者和分享 id（design §99.4），跟會議一起寫進去"
+          },
+          {
+            "file": "Sources/Shiyin/IO/Package.swift",
+            "base": "165-166",
+            "first": "folderId: try info.folder.flatMap { $0.isEmpty ? nil : $0 }.map { try db.createFolder($0) } ?? folder, language: info.language ?? \"zh\","
+          },
+          {
+            "file": "Sources/Shiyin/MCP/MCPTools.swift",
+            "base": "72-74",
+            "first": "guard !EnterpriseServer.mcpBlocked else {"
+          },
+          {
+            "file": "Sources/Shiyin/Notes/Backends/APIRequest.swift",
+            "base": "22-23",
+            "first": "/// session：企業伺服器用不跟著轉址的那一個（design §36.2、D126）"
+          },
+          {
+            "file": "Sources/Shiyin/Notes/Backends/APIRequest.swift",
+            "base": "27-27",
+            "first": "do { (data, response) = try await session.data(for: request) }"
+          },
+          {
+            "file": "Sources/Shiyin/Notes/Backends/APIRequest.swift",
+            "base": "70-88",
+            "first": "/// 企業伺服器自己的錯誤（design §36.2 的 `{\"error\": {\"kind\", \"message\"}}`）：只用伺服器的訊息（R51.6）；"
+          },
+          {
+            "file": "Sources/Shiyin/Notes/Backends/OpenAICompatibleAPI.swift",
+            "base": "17-26",
+            "first": "/// 企業伺服器（design §36.3）：key 換成登入拿到的 access token、模型可以留空（伺服器用公司設定的預設模型）、錯誤訊息裡的名稱"
+          },
+          {
+            "file": "Sources/Shiyin/Notes/Backends/OpenAICompatibleAPI.swift",
+            "base": "59-59",
+            "first": "guard !model.isEmpty || !requiresModel else {"
+          },
+          {
+            "file": "Sources/Shiyin/Notes/Backends/OpenAICompatibleAPI.swift",
+            "base": "62-62",
+            "first": "let provider = name ?? base.host(percentEncoded: false) ?? \"OpenAI 相容 API\"   // l10n-skip"
+          },
+          {
+            "file": "Sources/Shiyin/Notes/Backends/OpenAICompatibleAPI.swift",
+            "base": "75-75",
+            "first": "if plainServerErrors, let error = APIRequest.serverError(response) { throw error }"
+          },
+          {
+            "file": "Sources/Shiyin/Notes/Backends/OpenAICompatibleAPI.swift",
+            "base": "100-100",
+            "first": "guard let (data, _) = try? await session.data(for: request),"
+          },
+          {
+            "file": "Sources/Shiyin/Notes/Backends/OpenAICompatibleAPI.swift",
+            "base": "124-125",
+            "first": "if self.key != nil { EnterpriseServer.addLanguage(&request) }"
+          },
+          {
+            "file": "Sources/Shiyin/Notes/Backends/OpenAICompatibleAPI.swift",
+            "base": "128-128",
+            "first": "return try await APIRequest.fetch(request, provider: provider, session: session)"
+          },
+          {
+            "file": "Sources/Shiyin/Notes/Backends/OpenAICompatibleAPI.swift",
+            "base": "132-132",
+            "first": "if let key { return try await key() }"
+          },
+          {
+            "file": "Sources/Shiyin/Notes/LLMClient.swift",
+            "base": "4-5",
+            "first": "/// enterprise：公司的企業伺服器（R51、design §36.3），選單一直有（D124），模型由公司的後台設定"
+          },
+          {
+            "file": "Sources/Shiyin/Notes/LLMClient.swift",
+            "base": "8-8",
+            "first": "/// 使用者自己安裝、登入的命令列工具（claude、codex、agy）的執行檔名稱；API、公司、不整理是 nil"
+          },
+          {
+            "file": "Sources/Shiyin/Notes/LLMClient.swift",
+            "base": "21-21",
+            "first": "/// 整理時送會議中的畫面的圖片本身（design §83.5、D188）：OpenAI 相容 API 看設定（很多本機模型不能看圖），企業伺服器先只送文字"
+          },
+          {
+            "file": "Sources/Shiyin/Notes/LLMClient.swift",
+            "base": "28-28",
+            "first": "case .antigravity, .enterprise, .none: false"
+          },
+          {
+            "file": "Sources/Shiyin/Notes/LLMClient.swift",
+            "base": "41-41",
+            "first": "case .enterprise: return EnterpriseServer.named(String(localized: \"公司\"), cloud: String(localized: \"拾音雲端\"))"
+          },
+          {
+            "file": "Sources/Shiyin/Notes/LLMClient.swift",
+            "base": "56-56",
+            "first": "case .enterprise: return EnterpriseServer.named(String(localized: \"公司的模型\"), cloud: String(localized: \"拾音雲端\"))"
+          },
+          {
+            "file": "Sources/Shiyin/Notes/LLMClient.swift",
+            "base": "89-89",
+            "first": "self == .openaiCompatible || self == .enterprise ? \" \" + String(localized: \"這個模型可能不支援 JSON 輸出，可以換一個模型試試。\") : \"\""
+          },
+          {
+            "file": "Sources/Shiyin/Notes/LLMClient.swift",
+            "base": "136-137",
+            "first": "/// 拾音雲端這個月的整理次數用完（R136.7、design §109.4）：會議頁給「升級方案…」"
+          },
+          {
+            "file": "Sources/Shiyin/Notes/LLMClient.swift",
+            "base": "172-172",
+            "first": "case .rejected(let detail), .limited(let detail), .quota(let detail), .unreachable(let detail), .notConfigured(let detail): return detail"
+          },
+          {
+            "file": "Sources/Shiyin/Notes/LLMClient.swift",
+            "base": "183-183",
+            "first": "case .limited, .quota, .unreachable, .failed, .badOutput, .badAnswer: return false"
+          },
+          {
+            "file": "Sources/Shiyin/Notes/LLMClient.swift",
+            "base": "253-253",
+            "first": "case .quota: return \"LLMError.quota\""
+          },
+          {
+            "file": "Sources/Shiyin/Notes/LLMClient.swift",
+            "base": "288-288",
+            "first": "case .enterprise: return EnterpriseAPI(model: model)"
+          },
+          {
+            "file": "Sources/Shiyin/Services/EnvironmentCheck.swift",
+            "base": "24-32",
+            "first": "// 正式轉錄用企業伺服器：這台 Mac 不用轉錄模型（R50.7）"
+          },
+          {
+            "file": "Sources/Shiyin/Services/EnvironmentCheck.swift",
+            "base": "37-37",
+            "first": "return EnvironmentStatus(items: items + ["
+          },
+          {
+            "file": "Sources/Shiyin/Services/EnvironmentCheck.swift",
+            "base": "40-41",
+            "first": "ok: models.isInstalled(transcriptionFor: main) || AppSettings.useSystemTranscriber || server,"
+          },
+          {
+            "file": "Sources/Shiyin/Services/EnvironmentCheck.swift",
+            "base": "44-45",
+            "first": "required: !defaultLanguage.usesTurbo && !server),"
+          },
+          {
+            "file": "Sources/Shiyin/Services/EnvironmentCheck.swift",
+            "base": "47-47",
+            "first": ": server ? EnterpriseServer.named(String(localized: \"沒有下載，正式轉錄用企業伺服器\"), cloud: String(localized: \"沒有下載，正式轉錄用拾音雲端\"))"
+          },
+          {
+            "file": "Sources/Shiyin/Services/EnvironmentCheck.swift",
+            "base": "50-50",
+            "first": "fix: String(localized: \"到設定的「模型與空間」下載\"), required: defaultLanguage.usesTurbo && !AppSettings.useSystemTranscriber && !server),"
+          },
+          {
+            "file": "Sources/Shiyin/Services/JobRunner.swift",
+            "base": "11-13",
+            "first": "/// 舊用戶的「帳號」彈窗跳過了（R136.4）"
+          },
+          {
+            "file": "Sources/Shiyin/Services/JobRunner.swift",
+            "base": "51-52",
+            "first": "static let seenSharesKey = \"seenShares\"            // 看過的「與我分享」：id → 版本（新的、更新過的才通知，design §99.4）"
+          },
+          {
+            "file": "Sources/Shiyin/Services/JobRunner.swift",
+            "base": "76-76",
+            "first": "static var chosenProvider: LLMProvider? { LLMProvider(rawValue: d.string(forKey: providerKey) ?? \"\") }"
+          },
+          {
+            "file": "Sources/Shiyin/Services/JobRunner.swift",
+            "base": "165-169",
+            "first": "return [\"breeze\", \"qwen\", \"system\", \"server\"].contains(value) ? value : \"breeze\""
+          },
+          {
+            "file": "Sources/Shiyin/Services/JobRunner.swift",
+            "base": "219-220",
+            "first": "/// 轉錄工作的 payload（design §35.3）：until 是只轉錄到第幾秒（沒人說話太久而自動停止的錄音）；"
+          },
+          {
+            "file": "Sources/Shiyin/Services/JobRunner.swift",
+            "base": "223-223",
+            "first": "var remoteId: String?"
+          },
+          {
+            "file": "Sources/Shiyin/Services/JobRunner.swift",
+            "base": "235-236",
+            "first": "/// 轉錄交給企業伺服器時的狀態：有值就顯示「改在這台電腦轉錄」（R50.3、R50.5）"
+          },
+          {
+            "file": "Sources/Shiyin/Services/JobRunner.swift",
+            "base": "263-265",
+            "first": "/// 使用者按了「改在這台電腦轉錄」的工作（R50.5）：只在記憶體，app 重開後照設定"
+          },
+          {
+            "file": "Sources/Shiyin/Services/JobRunner.swift",
+            "base": "270-276",
+            "first": "/// 這場會議正在等企業伺服器的轉錄改在這台 Mac 轉（R50.5）"
+          },
+          {
+            "file": "Sources/Shiyin/Services/JobRunner.swift",
+            "base": "319-319",
+            "first": "if lane == .transcribe && !AppSettings.useSystemTranscriber && !AppSettings.usesEnterpriseTranscription {"
+          },
+          {
+            "file": "Sources/Shiyin/Services/JobRunner.swift",
+            "base": "422-423",
+            "first": "/// 自己的詞＋公司的詞（R53.2）：轉錄、猜說話者、校正、整理共用"
+          },
+          {
+            "file": "Sources/Shiyin/Services/JobRunner.swift",
+            "base": "445-468",
+            "first": "func makePipeline(local: Bool) throws -> TranscriptionPipeline {"
+          },
+          {
+            "file": "Sources/Shiyin/Services/JobRunner.swift",
+            "base": "477-492",
+            "first": "let result: TranscriptionResult"
+          },
+          {
+            "file": "Sources/Shiyin/Services/Notifier.swift",
+            "base": "147-161",
+            "first": "/// 有人透過企業伺服器分享了會議（R125.5）：點了打開「與我分享」的那一場"
+          },
+          {
+            "file": "Sources/Shiyin/Services/Notifier.swift",
+            "base": "162-174",
+            "first": "/// 企業伺服器連不上太久，自動改在這台電腦轉錄（R93、design §67）"
+          },
+          {
+            "file": "Sources/Shiyin/Services/Notifier.swift",
+            "base": "223-223",
+            "first": "let shareId = response.notification.request.content.userInfo[\"shareId\"] as? String"
+          },
+          {
+            "file": "Sources/Shiyin/Services/Notifier.swift",
+            "base": "233-234",
+            "first": "} else if let shareId {"
+          },
+          {
+            "file": "Sources/Shiyin/Services/ProblemReport.swift",
+            "base": "34-35",
+            "first": "let engine = AppSettings.usesEnterpriseTranscription ? EnterpriseServer.named(String(localized: \"企業伺服器\"), cloud: String(localized: \"拾音雲端\"))"
+          },
+          {
+            "file": "Sources/Shiyin/Services/ProblemReport.swift",
+            "base": "38-43",
+            "first": "// 企業伺服器（R52.3）：有沒有連、伺服器的版本；不寫網址和帳號"
+          },
+          {
+            "file": "Sources/Shiyin/Services/SummarizerReadiness.swift",
+            "base": "14-17",
+            "first": "/// 整理工具選「公司」，但還沒登入企業伺服器或登入失效（R51.3）"
+          },
+          {
+            "file": "Sources/Shiyin/Services/SummarizerReadiness.swift",
+            "base": "39-40",
+            "first": "case .enterpriseSignedOut: return EnterpriseServer.named(String(localized: \"公司的伺服器還沒登入或登入已失效，請到設定 → 帳號登入\"), cloud: String(localized: \"拾音雲端還沒登入或登入已失效，請到設定 → 帳號登入\"))"
+          },
+          {
+            "file": "Sources/Shiyin/Services/SummarizerReadiness.swift",
+            "base": "54-55",
+            "first": "/// 「打開設定」開到哪一頁（設定會記住上次的頁面，R108.5）：公司伺服器沒登入時是企業伺服器，其他是整理工具"
+          },
+          {
+            "file": "Sources/Shiyin/Services/SummarizerReadiness.swift",
+            "base": "81-83",
+            "first": "case .enterprise:"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppDatabase.swift",
+            "base": "1584-1590",
+            "first": "/// 工作的 payload 換掉（企業伺服器的工作 id，design §36.3）"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppDatabase.swift",
+            "base": "1734-1762",
+            "first": "// MARK: 分享會議（design §99.3、R125）：名單、連結、期限以伺服器為準，這裡只記「這場分享過」"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppDatabase.swift",
+            "base": "1777-1777",
+            "first": "/// 轉錄排序用（design §100.2）：每個詞在哪些群組；自己的詞照完全相同的字對，公司的詞沒有群組"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "21-23",
+            "first": "case .transcribing(_, let stage) where stage == ServerTranscriber.waitingStage:"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "252-253",
+            "first": "// 選了會議就不是看「與我分享」的預覽（design §99.4）"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "391-393",
+            "first": "/// 分享會議（design §99.4、R125）：與我分享、側欄選到的那一場、分享視窗開著的會議、會議頁的「已分享給 N 人」、上傳下載的進度"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "395-396",
+            "first": "/// 「從連結匯入」的彈窗（R135）：不是 nil 時打開"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "397-398",
+            "first": "/// 舊用戶的「帳號」彈窗（R136.4）"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "399-399",
+            "first": "var shareDetails: [Int64: EnterpriseShares.Detail] = [:]"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "402-402",
+            "first": "/// 分享、更新內容的上傳（分享視窗的「取消」停掉它）"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "406-407",
+            "first": "/// 公司詞彙表（R53）：設定頁顯示、建議的新詞要排除"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "531-532",
+            "first": "// 與我分享（design §99.4）：啟動、回到前景、每 15 分鐘查一次"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "552-556",
+            "first": "// 企業伺服器：公司在後台加了模型、改了設定，不用重新登入（R51.5）"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "564-569",
+            "first": "summarizerObservers.append(NotificationCenter.default.addObserver(forName: .companyGlossaryChanged, object: nil, queue: .main) { _ in"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "621-622",
+            "first": "// 公司已經有的詞不再建議（R53.3）"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "647-647",
+            "first": "guard !AppSettings.useSystemTranscriber, !AppSettings.usesEnterpriseTranscription, meeting.hasAudio, meeting.deletedAt == nil,"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "2613-2614",
+            "first": "// 用了雲端的方案（轉錄的分鐘、整理的次數）：設定頁的用量跟著更新（design §109.3）"
+          },
+          {
+            "file": "Sources/Shiyin/Store/AppModel.swift",
+            "base": "2621-2687",
+            "first": "/// 登入企業伺服器後預設轉錄、整理都用它（R49.3）：設定頁的登入、加入連結共用"
+          },
+          {
+            "file": "Sources/Shiyin/Transcribe/GlossaryOrder.swift",
+            "base": "18-18",
+            "first": "/// groups[i] 是 terms[i] 在哪些群組（design §100.2；公司的詞是空的，長度不夠當成沒有）"
+          },
+          {
+            "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
+            "base": "7-8",
+            "first": "/// qwen：Qwen3-ASR（llama.cpp，中文、英文，design §32）；server：企業伺服器（design §36.3，說話者照樣在本機辨識）"
+          },
+          {
+            "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
+            "base": "69-69",
+            "first": "/// local：使用者在這一場按了「改在這台電腦轉錄」（R50.5），不用企業伺服器"
+          },
+          {
+            "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
+            "base": "71-72",
+            "first": "static func current(language: MeetingLanguage, glossary: [String], channels: String, minSpeakers: Int? = nil,"
+          },
+          {
+            "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
+            "base": "79-81",
+            "first": "// 企業伺服器（R50.1）：登入失效時也照樣選它，工作停著等重新登入（R49.4）"
+          },
+          {
+            "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
+            "base": "127-128",
+            "first": "/// 企業伺服器用的引擎（breeze、qwen、japanese）：寫進 transcribed_with，取代 options.transcribedWith（design §36.3）"
+          },
+          {
+            "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
+            "base": "152-158",
+            "first": "/// 企業伺服器（design §36.3）：上次傳到一半、還沒拿到結果的工作 id；換了就告訴 JobRunner 記下來"
+          },
+          {
+            "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
+            "base": "186-186",
+            "first": "if options.engine == .server { return try await runServer(audio) }"
+          },
+          {
+            "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
+            "base": "223-267",
+            "first": "// MARK: 企業伺服器（design §36.3、R50）"
+          },
+          {
+            "file": "Sources/Shiyin/Views/GlossaryPage.swift",
+            "base": "35-35",
+            "first": "company"
+          },
+          {
+            "file": "Sources/Shiyin/Views/GlossaryPage.swift",
+            "base": "50-51",
+            "first": "// 打開這頁時更新公司詞彙表（R53.1）"
+          },
+          {
+            "file": "Sources/Shiyin/Views/GlossaryPage.swift",
+            "base": "430-449",
+            "first": "// MARK: 公司的詞彙（R53.3）、轉錄提示（R124.4）"
+          },
+          {
+            "file": "Sources/Shiyin/Views/GlossaryPage.swift",
+            "base": "453-453",
+            "first": "let terms = CompanyGlossary.merge(model.glossary.map(\\.term), model.companyGlossary)"
+          },
+          {
+            "file": "Sources/Shiyin/Views/GuideView.swift",
+            "base": "25-25",
+            "first": "body: String(localized: \"按右上角的「匯出」（⌘E）：會議紀錄可以存成 Markdown、PDF、Word，心智圖可以存成 PNG、PDF、SVG；逐字稿可以存成 txt、srt、vtt、Word；錄音可以存成 m4a、wav；「整場會議（.shiyin）」可以傳給同事，對方雙擊就能匯入。「匯出」旁邊的箭頭可以直接複製會議紀錄或心智圖的圖片，貼到 Notion、Slack 或郵件。會議標題旁的「分享」按鈕：登入公司的伺服器時可以傳給同事、建立連結（對方在側欄的「與我分享」匯入，或把網址貼到「匯入」旁箭頭裡的「從連結匯入…」）；沒有的話用「用 email 寄出…」，拾音做好 PDF、Word 或整場會議的附件，打開你的郵件 app 的新郵件。\")),"
+          },
+          {
+            "file": "Sources/Shiyin/Views/GuideView.swift",
+            "base": "126-131",
+            "first": "if EnterpriseServer.shared.hasAccount {"
+          },
+          {
+            "file": "Sources/Shiyin/Views/GuideView.swift",
+            "base": "140-145",
+            "first": "// 企業伺服器（R52.1）：登入了才寫，沒登入的人照原本的說明"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MCPSettings.swift",
+            "base": "12-14",
+            "first": "/// 公司的企業伺服器關掉了（R69.6）"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MCPSettings.swift",
+            "base": "16-17",
+            "first": "Toggle(\"讓 AI 工具讀取會議\", isOn: blocked ? .constant(false) : $enabled)"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MCPSettings.swift",
+            "base": "31-39",
+            "first": "Group {"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MainWindow.swift",
+            "base": "22-22",
+            "first": "model.promptAccountIfNeeded()"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MainWindow.swift",
+            "base": "24-25",
+            "first": "// 錄音中不跳帳號的彈窗（R136.4），錄完再跳"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MainWindow.swift",
+            "base": "33-34",
+            "first": ".sheet(item: $model.shareTarget) { ShareSheet(meetingId: $0.meetingId, startWithEmail: $0.email) }"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MainWindow.swift",
+            "base": "35-35",
+            "first": ".sheet(isPresented: $model.showAccountSheet) { AccountSheet() }"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MainWindow.swift",
+            "base": "142-144",
+            "first": "} else if model.selection == nil, let id = model.selectedShared, let item = model.sharedWithMe.first(where: { $0.id == id }) {"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MainWindow.swift",
+            "base": "321-321",
+            "first": "// 點字＝匯入檔案；旁邊的箭頭是自己畫的選單，還有「從連結匯入…」（R135、R105.5）"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MainWindow.swift",
+            "base": "327-330",
+            "first": "FloatingMenuDropdown(name: String(localized: \"更多匯入方式\"), entries: {"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MainWindow.swift",
+            "base": "334-334",
+            "first": ".help(\"匯入錄音、影片、逐字稿或 .shiyin 封包（⌘O）；箭頭裡可以貼上分享的網址（⇧⌘O）\")"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MainWindow.swift",
+            "base": "403-420",
+            "first": "// 與我分享（R125.5、design §99.4）：有東西時才出現"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
+            "base": "91-91",
+            "first": "// 分享（R125.1）：透過企業伺服器或用檔案"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
+            "base": "93-93",
+            "first": "help: String(localized: \"傳給同事、建立連結，或存成 .shiyin 用 AirDrop、Mail 傳\")) {"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
+            "base": "100-101",
+            "first": "// 分享的狀態（D212）：打開會議頁時問一次伺服器；沒分享過不會連網"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
+            "base": "123-135",
+            "first": "// 分享（R125.4、R125.5）：分享出去的寫幾個人、有沒有連結（點了打開分享視窗）；匯入的分享寫是誰分享的"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
+            "base": "430-432",
+            "first": "case .transcribing(_, _) where running?.server?.waiting == true:"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
+            "base": "434-434",
+            "first": "let note = running?.server?.text ?? \"\""
+          },
+          {
+            "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
+            "base": "436-436",
+            "first": "Text(transcribingText(progress, stage: stage, remaining: running?.remaining) + (note.isEmpty ? \"\" : String(localized: \"，\\(note)\")))"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
+            "base": "470-475",
+            "first": "case .transcribing where model.runner.runningJob(for: detail.meeting.id!)?.server != nil:"
+          },
+          {
+            "file": "Sources/Shiyin/Views/MeetingDetailView.swift",
+            "base": "500-501",
+            "first": "// 雲端的整理次數用完（R136.7）"
+          },
+          {
+            "file": "Sources/Shiyin/Views/OnboardingView.swift",
+            "base": "37-39",
+            "first": "/// 整理工具前一步「帳號」（R136.3、R136.8、design §109.3）：拾音雲端還沒開放時也有，雲端那一格停用"
+          },
+          {
+            "file": "Sources/Shiyin/Views/OnboardingView.swift",
+            "base": "44-44",
+            "first": "case .account: String(localized: \"帳號\")"
+          },
+          {
+            "file": "Sources/Shiyin/Views/OnboardingView.swift",
+            "base": "50-50",
+            "first": "@State private var signIn = AccountSignIn()"
+          },
+          {
+            "file": "Sources/Shiyin/Views/OnboardingView.swift",
+            "base": "65-65",
+            "first": "case .account: account"
+          },
+          {
+            "file": "Sources/Shiyin/Views/OnboardingView.swift",
+            "base": "87-88",
+            "first": "// 轉錄用企業伺服器時不用下載（R50.7）"
+          },
+          {
+            "file": "Sources/Shiyin/Views/OnboardingView.swift",
+            "base": "105-112",
+            "first": "/// 帳號（R136.3）：拾音雲端、公司的伺服器、只用這台電腦三個一樣大"
+          },
+          {
+            "file": "Sources/Shiyin/Views/OnboardingView.swift",
+            "base": "185-185",
+            "first": "// 登入了拾音雲端、雲端有提供整理：排第一個（R136.6）"
+          },
+          {
+            "file": "Sources/Shiyin/Views/OnboardingView.swift",
+            "base": "187-188",
+            "first": "options: (cloudLLM ? [(\"cloud\", String(localized: \"拾音雲端\"))] : [])"
+          },
+          {
+            "file": "Sources/Shiyin/Views/OnboardingView.swift",
+            "base": "268-270",
+            "first": "/// 登入了拾音雲端、雲端有提供整理"
+          },
+          {
+            "file": "Sources/Shiyin/Views/OnboardingView.swift",
+            "base": "272-273",
+            "first": "if cloudLLM && (storedProvider.isEmpty || storedProvider == LLMProvider.enterprise.rawValue) { return \"cloud\" }"
+          },
+          {
+            "file": "Sources/Shiyin/Views/OnboardingView.swift",
+            "base": "277-277",
+            "first": "case .openaiCompatible, .enterprise: return \"other\""
+          },
+          {
+            "file": "Sources/Shiyin/Views/OnboardingView.swift",
+            "base": "284-284",
+            "first": "guard let current = LLMProvider(rawValue: storedProvider) ?? Optional(AppSettings.detectedProvider),"
+          },
+          {
+            "file": "Sources/Shiyin/Views/OnboardingView.swift",
+            "base": "319-320",
+            "first": "case .enterprise:"
+          },
+          {
+            "file": "Sources/Shiyin/Views/OnboardingView.swift",
+            "base": "360-361",
+            "first": "case \"cloud\":"
+          },
+          {
+            "file": "Sources/Shiyin/Views/OnboardingView.swift",
+            "base": "387-391",
+            "first": "// 登入了企業伺服器、伺服器有提供整理：排第一個（R51.1）"
+          },
+          {
+            "file": "Sources/Shiyin/Views/OnboardingView.swift",
+            "base": "402-406",
+            "first": "if AppSettings.usesEnterpriseTranscription {"
+          },
+          {
+            "file": "Sources/Shiyin/Views/OnboardingView.swift",
+            "base": "425-426",
+            "first": "// 引導裡已經有帳號那一步：之後不用再跳舊用戶的彈窗（R136.4；雲端開放後沒看過的再跳一次，R136.8）"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "6-6",
+            "first": "case provider, templates, recording, transcription, models, speakers, glossary, general, ai, enterprise, status"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "24-24",
+            "first": "case .enterprise: String(localized: \"帳號\")"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "40-40",
+            "first": "case .enterprise: \"person.crop.circle.fill\""
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "56-56",
+            "first": "case .enterprise: Color(red: 0.33, green: 0.45, blue: 0.62)"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "63-63",
+            "first": "[.general, .ai, .enterprise, .status]]"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "90-90",
+            "first": "case .enterprise: [String(localized: \"網址\"), String(localized: \"登入\"), String(localized: \"企業伺服器\"), String(localized: \"拾音雲端\"), String(localized: \"方案\"), String(localized: \"登出\")]"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "112-112",
+            "first": "/// shiyinctl preview settings <頁面>：預覽視窗一開始停在哪一頁（代號或 0～10）"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "223-223",
+            "first": "case .enterprise: AccountSettings()"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "252-253",
+            "first": "/// 公司提供的模型（R51.1）：nil 是還沒取到或取不到"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "257-257",
+            "first": "if LLMProvider(rawValue: storedProvider) != nil { return storedProvider }"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "269-270",
+            "first": "// 公司：登入了企業伺服器、公司有提供整理才出現（R51.1、D124；登入在進階）"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "272-272",
+            "first": "Text(missing ? String(localized: \"\\(item.label)（沒有安裝）\") : item == .enterprise ? companyLabel : item.label).tag(item.rawValue)"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "342-345",
+            "first": "// 公司：模型由公司的後台決定，這裡只顯示（R51.1）"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "366-366",
+            "first": "if current != .none && current != .enterprise {"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "369-369",
+            "first": ": current == .enterprise ? \"留空使用公司設定的預設模型\""
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "379-379",
+            "first": "if current != .none && (current != .enterprise || EnterpriseServer.shared.isSignedIn) {"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "409-416",
+            "first": "// 在這頁登入、重新登入之後取公司的模型"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "501-503",
+            "first": "case .enterpriseSignedOut?: return EnterpriseServer.named(String(localized: \"公司的伺服器還沒登入或登入已失效：到「帳號」那一頁登入。設定好之前不會自動整理。\"),"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "516-517",
+            "first": "companyModels = nil"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "527-564",
+            "first": "/// 選單上的「公司（範例公司）」"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "569-569",
+            "first": "case .enterprise: EnterpriseServer.shared.isSignedIn"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "653-661",
+            "first": "case .enterprise:"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "1090-1092",
+            "first": "case \"server\":"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "1233-1237",
+            "first": "Picker(\"正式轉錄\", selection: $engine) {"
+          },
+          {
+            "file": "Sources/Shiyin/Views/SheetStyle.swift",
+            "base": "68-88",
+            "first": "/// 小一號的輸入框（帳號的網址、連結的密碼）：做法同 SheetTextField（plain＋外框），提示字才是灰的；secure 是密碼"
           }
         ]
       }
@@ -2240,27 +3721,22 @@
       "markers": [
         {
           "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
-          "line": 244,
-          "hook": "catch { log.error(\"diarization failed: \\(error.logSummary, privacy: .public) \\(error.localizedDescription, privacy: .private)\"); return nil }"
-        },
-        {
-          "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
-          "line": 323,
+          "line": 264,
           "hook": "log.error(\"diarization failed: \\(error.logSummary, privacy: .public) \\(error.localizedDescription, privacy: .private)\")"
         },
         {
           "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
-          "line": 356,
+          "line": 297,
           "hook": "log.error(\"speaker recheck failed: \\(error.logSummary, privacy: .public) \\(error.localizedDescription, privacy: .private)\")"
         },
         {
           "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
-          "line": 522,
+          "line": 463,
           "hook": "log.error(\"speaker recheck failed: \\(error.logSummary, privacy: .public) \\(error.localizedDescription, privacy: .private)\")"
         },
         {
           "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
-          "line": 532,
+          "line": 473,
           "hook": "log.error(\"diarization failed: \\(error.logSummary, privacy: .public) \\(error.localizedDescription, privacy: .private)\")"
         },
         {
@@ -2309,11 +3785,6 @@
       ],
       "removed": {
         "lines": [
-          {
-            "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
-            "base": "244-244",
-            "first": "catch { log.error(\"diarization failed: \\(error.localizedDescription, privacy: .public)\"); return nil }"
-          },
           {
             "file": "Sources/Shiyin/Transcribe/TranscriptionPipeline.swift",
             "base": "323-323",

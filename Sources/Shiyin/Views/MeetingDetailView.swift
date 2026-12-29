@@ -89,17 +89,15 @@ struct MeetingHeader: View {
                         .sheet(isPresented: $editing) {
                             EditInfoForm(meeting: meeting) { editing = false }
                         }
-                    // 分享（R125.1）：透過企業伺服器或用檔案
+                    // 分享（R125.1）：用 email 寄出或存成檔案   // MA-FORK(F28)
                     QuietIconButton(systemImage: "person.badge.plus", label: String(localized: "分享"),
-                                    help: String(localized: "傳給同事、建立連結，或存成 .shiyin 用 AirDrop、Mail 傳")) {
+                                    help: String(localized: "用 email 寄出，或存成 .shiyin 用 AirDrop 傳")) {   // MA-FORK(F28)
                         model.shareTarget = ShareTarget(meetingId: meeting.id!)
                     }
                 }
                 .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
                 Spacer(minLength: 0)
             }
-            // 分享的狀態（D212）：打開會議頁時問一次伺服器；沒分享過不會連網
-            Color.clear.frame(height: 0).task(id: meeting.id) { if let id = meeting.id { await model.loadShareDetail(id) } }
             // 範本和語言選單放在資訊列右邊，標題才能用整行的寬度（英文標題比較長，design §16.3）；
             // 資訊列放不下時（說話者多、英文字比較長），選單改到下一行，說話者名字才不會被截斷
             ViewThatFits(in: .horizontal) {
@@ -120,19 +118,6 @@ struct MeetingHeader: View {
         HStack(spacing: 16) {
             if meeting.folderId != nil {
                 Label(model.folderName(meeting.folderId), systemImage: "folder").help("這場會議所在的資料夾")
-            }
-            // 分享（R125.4、R125.5）：分享出去的寫幾個人、有沒有連結（點了打開分享視窗）；匯入的分享寫是誰分享的
-            if let share = model.shareDetails[meeting.id ?? -1] {
-                Button { model.shareTarget = ShareTarget(meetingId: meeting.id!) } label: {
-                    Label(share.recipients.isEmpty ? String(localized: "已建立連結")
-                          : share.link == nil ? String(localized: "已分享給 \(share.recipients.count) 人")
-                          : String(localized: "已分享給 \(share.recipients.count) 人・連結"), systemImage: "person.2")
-                }
-                .buttonStyle(.plain)
-                .help("看名單、連結，或停止分享")
-            }
-            if let from = meeting.sharedFrom, !from.isEmpty {
-                Label("來自 \(from) 的分享", systemImage: "tray.and.arrow.down")
             }
             Text("\(meeting.meetingDate) \(DateText.weekday(meeting.meetingDate))")
             if meeting.durationSeconds != nil { Text(TimeFormat.duration(meeting.durationSeconds)) }
@@ -428,13 +413,9 @@ struct StatusBanner: View {
             case let ahead?: return AnyView(Label("排隊等待轉錄，前面還有 \(ahead) 場在排隊", systemImage: "clock"))
             case nil: return AnyView(Label("排隊等待轉錄", systemImage: "clock"))
             }
-        case .transcribing(_, _) where running?.server?.waiting == true:
-            // 在等企業伺服器（連不上、登入失效，R50.5）：不顯示百分比
-            return AnyView(Label(running?.server?.text ?? "", systemImage: "clock").lineLimit(2))
         case .transcribing(let progress, let stage):
-            let note = running?.server?.text ?? ""
             return AnyView(HStack(spacing: 10) {
-                Text(transcribingText(progress, stage: stage, remaining: running?.remaining) + (note.isEmpty ? "" : String(localized: "，\(note)")))
+                Text(transcribingText(progress, stage: stage, remaining: running?.remaining))   // MA-FORK(F28)
                     .monospacedDigit()
                 if let progress {
                     ProgressView(value: progress).frame(width: 160).tint(.signal)
@@ -468,12 +449,6 @@ struct StatusBanner: View {
     @ViewBuilder
     private func actions(_ status: MeetingStatus) -> some View {
         switch status {
-        case .transcribing where model.runner.runningJob(for: detail.meeting.id!)?.server != nil:
-            // 企業伺服器在排隊、連不上時，可以改在這台 Mac 轉錄（R50.5）
-            Button("改在這台電腦轉錄") { model.runner.transcribeLocally(meetingId: detail.meeting.id!) }
-            // 雲端的額度用完（R136.7）
-            if model.runner.runningJob(for: detail.meeting.id!)?.server?.quota == true { Button("升級方案…") { model.openCloudPricing() } }
-            Button("取消") { model.cancelJobs() }
         case .queued where (model.queuePosition(detail.meeting.id!) ?? 0) > 0:
             // 先轉錄這場（R122.3、design §96.3）：已經是下一個時不放
             Button("先轉錄這場") { model.prioritizeTranscription([detail.meeting.id!], announce: false) }
@@ -498,8 +473,6 @@ struct StatusBanner: View {
                         ?? String(localized: "重新登入 \(AppSettings.provider.shortLabel)")
                     Button(title) { CLILogin.openLogin(AppSettings.provider) }
                 }
-                // 雲端的整理次數用完（R136.7）
-                if kind != .transcribe, detail.latestJob?.errorKind == "LLMError.quota" { Button("升級方案…") { model.openCloudPricing() } }
                 Button("重試") { model.retry() }
             }
         case .cancelled: Button("重新轉錄") { model.retry() }

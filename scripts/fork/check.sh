@@ -2,8 +2,9 @@
 # fork 的回歸檢查（fork design §F0.4；PLAN-fork-5.0 §8.1、階段 3a）：一個指令跑完能自動化的 1～12 項，輸出 markdown 摘要。
 # 用法：scripts/fork/check.sh [--quick] [--only 3,5,I1] [--base-app <舊版.app> | --base-ref <tag>] [--out <資料夾>] [--keep] [--clean-cache]
 #   --quick        只跑靜態的（不建 app、不開 DEBUG 版）：3（原始碼）、4（repo）、T、I1、I2、L、11、12
-#   --only         只跑這幾項（逗號分隔，只收 1～31、I1、I2、L、T、S；不認得或一項都沒有就 exit 2）；
+#   --only         只跑這幾項（逗號分隔，只收 1～32、32C、32S、I1、I2、L、T、S；不認得或一項都沒有就 exit 2）；
 #                  需要的建置、DEBUG 版會自己做（加 --quick 時 3、4 只做靜態的部分，選到的其他項目照常建置）
+#                  32C（跟拿掉之前的版本對照）、32S（中英文的畫面）只有寫在 --only 才跑
 #   --base-app     品牌逐鍵比對的基準；預設用 HEAD^ 之前最近的 fork tag 在本機建（快取在 ~/Library/Caches/ShiyinBuild/check/base/<tag>）
 #   --out          摘要、log、截圖放這裡（預設 $TMPDIR/shiyin-check-<時間>）
 #   --keep         留下這次的暫存資料夾（app、SHIYIN_HOME、shiyinctl）
@@ -28,7 +29,7 @@ while [ $# -gt 0 ]; do
     --out) need_value "$@"; OUT="$2"; shift;;
     --keep) KEEP=1;;
     --clean-cache) CLEAN=1;;
-    -h|--help) sed -n '2,13p' "$0"; exit 0;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0;;
     *) echo "不認得的參數：$1（--help 看用法）"; exit 2;;
   esac
   shift
@@ -80,6 +81,7 @@ ROWS=()    # "編號|名稱|狀態|秒數|證據|說明"
 want() {   # 這一項要不要跑
   local id="$1"
   if [ -n "$ONLY" ]; then case "$ONLY" in *",$id,"*) return 0;; *) return 1;; esac; fi
+  case "$id" in 32C|32S) return 1;; esac   # 要另外建舊版、或只給人看的：指定才跑
   [ "$MODE" = full ] && return 0
   case "$id" in 3|4|T|I1|I2|L|11|12) return 0;; esac
   return 1
@@ -239,11 +241,14 @@ start_debug() {   # start_debug <AppleLanguages 的語言：zh-Hant、en>（只�
   [ -z "$running" ] || { echo "已經有 DEBUG 版在跑：$running"; return 1; }
   [ -n "$TEST_APP" ] || make_test_app || return 1
   exe="$TEST_APP/Contents/MacOS/Shiyin"
+  # DBG_RAW=1：不替整理工具、自動整理、MCP 帶固定的值（#32 測的就是存著的設定；啟動參數會蓋過去），要的由 DBG_EXTRA 給
+  local settings="-llmProvider none -autoSummarize NO -correctTranscript NO -mcpEnabled NO"
+  [ "${DBG_RAW:-0}" = 1 ] && settings=""
   # DBG_ENV=名稱=值：只在這次啟動多給一個環境變數（#30 的 REGISTRY_URL）
   # KEEP_HOME=1：沿用上一次的暫存 SHIYIN_HOME（#16 測重啟），不清空
   [ "${KEEP_HOME:-0}" = 1 ] && [ -d "$home" ] || { rm -rf "$home"; mkdir -p "$home"; }
-  open -g -n --env SHIYIN_HOME="$home" ${DBG_ENV:+--env "$DBG_ENV"} "$TEST_APP" --args -ApplePersistenceIgnoreState YES -llmProvider none \
-    -autoSummarize NO -correctTranscript NO -debugQuietPrompts YES -recordingIsland "$island" $behind -mcpEnabled NO \
+  open -g -n --env SHIYIN_HOME="$home" ${DBG_ENV:+--env "$DBG_ENV"} "$TEST_APP" --args -ApplePersistenceIgnoreState YES $settings \
+    -debugQuietPrompts YES -recordingIsland "$island" $behind \
     -autoCheckUpdates NO -AppleLanguages "($lang)" ${DBG_EXTRA:-} || return 1
   for _ in $(seq 1 60); do pid="$(pgrep -f "$exe" | head -1)"; [ -n "$pid" ] && [ -f "$home/shiyin.sqlite" ] && break; sleep 0.5; done
   [ -n "$pid" ] || { echo "DEBUG 版沒有啟動"; return 1; }
@@ -486,6 +491,66 @@ i_f31() {   # F31 搬 repo（fork design §F31.8 AC-1、AC-4）：發布檢查�
   make_test_app || return 1   # 之後的項目用沒改過 Info.plist 的
   return $c
 }
+f28() { run python3 "$ROOT/scripts/fork/f28-no-enterprise-check.py" "$@" --out "$OUT/f28"; }
+f28_phase() {   # f28_phase <階段> [語言] [app 的其他參數]：換好家目錄和測試網域 → 開 → 核對 → 關 → 核對磁碟。1 有不符、2 沒辦法繼續
+  local phase="$1" lang="${2:-zh-Hant}" extra c=0; shift; [ $# -gt 0 ] && shift
+  local home="$RUN/home-$lang"
+  extra="$(python3 "$ROOT/scripts/fork/f28-no-enterprise-check.py" launch-args "$phase" --out "$OUT/f28")" || return 2
+  f28 seed "$phase" --home "$home" || return 2
+  KEEP_HOME=1 DBG_RAW=1 DBG_ENV="REGISTRY_URL=http://127.0.0.1:9" DBG_EXTRA="$extra" start_debug "$lang" || { NOTE="DEBUG 版開不起來（${phase}）"; return 2; }
+  f28 app "$phase" --home "$HOME_DIR" --ctl "$CTL" --pid "$DBG_PID" "$@"; c=$?
+  stop_debug || { NOTE="DEBUG 版結束不了（${phase}）"; return 2; }
+  f28 after "$phase" --home "$home" || [ $c != 0 ] || c=1
+  return $c
+}
+i_f28() {   # F28 移除公司伺服器（fork design §F28.8）：離線、建置結果、MCP 不開視窗；其他每一段各開一次 DEBUG 版，家目錄、設定都是這一段自己的
+  local phase c=0 r bad=""
+  EVID="logs/32.log、f28/"
+  f28 offline --control || { c=1; bad="$bad offline"; }
+  f28 build "$REL_APP" "$DBG_APP" || { c=1; bad="$bad build"; }
+  f28 prepare || { NOTE="假的整理工具、錄音準備不了"; return 1; }
+  stop_debug || { NOTE="前一個 DEBUG 版結束不了"; return 1; }
+  for phase in $(python3 "$ROOT/scripts/fork/f28-no-enterprise-check.py" phases); do
+    f28_phase "$phase"; r=$?
+    [ $r = 0 ] || { c=1; bad="$bad $phase"; }
+    # base 沒過（找到的不是假的整理工具、示範會議放不進去）、開不起來、關不掉：後面的不能跑
+    if [ $r -ge 2 ] || { [ "$phase" = base ] && [ $r != 0 ]; }; then f28 clean; NOTE="${NOTE:-停在 ${phase}，後面沒有跑}"; return 1; fi
+  done
+  f28 mcp --app "$TEST_APP" || { c=1; bad="$bad mcp"; }
+  f28 clean || { c=1; bad="$bad clean"; }
+  [ $c = 0 ] || NOTE="不符的階段：${bad# }"
+  return $c
+}
+i_f28c() {   # 32C：拿掉之前的版本（F28 之前的 main 5100e1a7）跑同一套，要判成不符；暫存的複本，只加 maopenurl、不搶前景的開關
+  local old=5100e1a7 src="$RUN/f28-old" app c=0 base
+  EVID="logs/32C.log、f28/"
+  mkdir -p "$src"; extract_tag "$ROOT" "$old" "$src" || return 1
+  f28 patch-old "$src" || return 1
+  build_app "$src" debug "$RUN/f28-old-debug" "$CACHE/scratch-f28-old" || { NOTE="舊版建不起來"; return 1; }
+  base="$(BASE_REF=v5.5.5 BASE_APP="" base_app)" && [ -d "$base" ] || { NOTE="v5.5.5 建不出來"; return 1; }
+  f28 build --old "$base" "$RUN/f28-old-debug/Meeting Assistant.app" || c=1
+  f28 prepare || return 1
+  stop_debug || { NOTE="前一個 DEBUG 版結束不了"; return 1; }
+  [ -d "$OUT/f28/template" ] || f28_phase base || return 1   # MCP 要用的示範會議
+  app="$TEST_APP"
+  TEST_APP="$(isolate_debug_app "$RUN/f28-old-debug/Meeting Assistant.app" "$RUN/f28-old-test")" || { TEST_APP="$app"; return 1; }
+  f28_phase old-links || c=1
+  f28 mcp --old --app "$TEST_APP" || c=1
+  f28 clean || c=1
+  "$MA_LSREGISTER" -u "$TEST_APP" >/dev/null 2>&1 || c=1
+  TEST_APP="$app"; rm -rf "$src" "$CACHE/scratch-f28-old"
+  return $c
+}
+i_f28s() {   # 32S：設定每一頁、引導、分享、使用說明、舊會議（AC-11），中英文；給人看，不判斷
+  EVID="f28/shots/"
+  f28 prepare || return 1
+  stop_debug || { NOTE="前一個 DEBUG 版結束不了"; return 1; }
+  [ -d "$OUT/f28/template" ] || f28_phase base || return 1
+  f28_phase shots zh-Hant --lang zh && f28_phase shots en --lang en || { f28 clean; return 1; }
+  f28 clean || return 1
+  NOTE="看一眼 f28/shots/ 的 $(ls "$OUT/f28/shots"/*-zh.png "$OUT/f28/shots"/*-en.png | wc -l | tr -d ' ') 張：沒有「帳號」、公司伺服器、雲端；舊會議寫「由公司的模型整理」"
+  return 4
+}
 i_ig2() {   # F17 的後續 IG2、第八次整併（fork design §F17.5、§F0.7）：另外開一次 DEBUG 版；復原撞名要重開（app 關著時放檔），修正前的對照用 -maImportGuardOff YES 啟動
   local s="$ROOT/scripts/fork/f17-ig2-check.py" c=0
   stop_debug || { NOTE="前一個 DEBUG 版結束不了"; return 1; }
@@ -566,7 +631,7 @@ item I2 "隔離檢查的回歸測試" i_isotest
 item L "介面字串（l10n.py check）" i_l10n
 item 4 "F1 名稱、網址、圖示、接點" i_f1
 SESSION_REASON=""
-if want 5 || want 6 || want 7 || want 9 || want 10 || want 14 || want 15 || want 16 || want 17 || want 18 || want 19 || want 20 || want 21 || want 22 || want 23 || want 24 || want 25 || want 27 || want 28 || want 29 || want 30 || want 31 || want S; then
+if want 5 || want 6 || want 7 || want 9 || want 10 || want 14 || want 15 || want 16 || want 17 || want 18 || want 19 || want 20 || want 21 || want 22 || want 23 || want 24 || want 25 || want 27 || want 28 || want 29 || want 30 || want 31 || want 32 || want 32C || want 32S || want S; then
   DEBUG_WANTED=1; HANDLERS_REQUIRED=1
   # 必要條件（fork design §F0.4）：任一步不成立，5～10、14、15、S 全部 FAIL，不會沒核對就照跑
   {
@@ -600,9 +665,12 @@ if want 5 || want 6 || want 7 || want 9 || want 10 || want 14 || want 15 || want
     item 29 "F27 使用統計拿掉了（建置結果、舊的檔案不動、錄音後不產生）" i_f27
     item 30 "F30 說話者辨識的模型（下載中轉錄不當機、缺檔和壞檔只換那一個、換不成不會少檔、連不上時明確失敗）" i_f30
     item 31 "F31 搬 repo（清掉存著的舊更新網址、發布檢查、憑證匯出）" i_f31
+    item 32 "F28 移除公司伺服器（舊設定不悄悄改送、舊資料照舊、以前的連結不連網、MCP 照本機的開關）" i_f28
+    item 32C "F28 的負對照（拿掉之前的版本要判成不符）" i_f28c
+    item 32S "F28 的畫面（中英文，看一眼）" i_f28s
   else
     cat "$OUT/logs/debug-start.log"
-    for id in 5 6 7 18 20 9 10 14 S 16 15 17 19 21 22 23 24 25 27 28 29 30 31; do item "$id" "DEBUG 版的項目" i_session_fail; done
+    for id in 5 6 7 18 20 9 10 14 S 16 15 17 19 21 22 23 24 25 27 28 29 30 31 32 32C 32S; do item "$id" "DEBUG 版的項目" i_session_fail; done
   fi
 fi
 item 11 "DF5（TSan LockedValue）" i_tsan
@@ -624,7 +692,7 @@ finish() {
     if [ "$KEEP" = 1 ]; then echo "留下暫存資料夾：$RUN"
     else rm -rf "$RUN"; [ -e "$RUN" ] && { echo "刪不掉暫存資料夾 $RUN"; bad=1; } || echo "暫存資料夾刪了"; fi
     if [ "$CLEAN" = 1 ]; then   # 只刪 check.sh 認領的快取（預設位置或有標記）底下自己的四個子資料夾
-      if [ -z "$CACHE_RAW" ] || [ -f "$CACHE/$MA_CACHE_MARK" ]; then rm -rf "$SCRATCH" "$CACHE/scratch-base" "$CACHE/base" "$CACHE/diarizer-models" || bad=1
+      if [ -z "$CACHE_RAW" ] || [ -f "$CACHE/$MA_CACHE_MARK" ]; then rm -rf "$SCRATCH" "$CACHE/scratch-base" "$CACHE/scratch-f28-old" "$CACHE/base" "$CACHE/diarizer-models" || bad=1
       else echo "快取 $CACHE 沒有 ${MA_CACHE_MARK}，--clean-cache 不刪"; bad=1; fi
     fi
   } >> "$OUT/logs/C.log" 2>&1

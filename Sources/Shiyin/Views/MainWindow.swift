@@ -19,10 +19,7 @@ struct RootView: View {
                 model.openWindowById = { open(id: $0) }
                 // 第一次使用：打開引導（R10.2）
                 if !hasCompletedOnboarding { openWindow(id: "onboarding") }
-                model.promptAccountIfNeeded()
             }
-            // 錄音中不跳帳號的彈窗（R136.4），錄完再跳
-            .onChange(of: model.recorder.isRecording) { _, recording in if !recording { model.promptAccountIfNeeded() } }
             .fileImporter(isPresented: $model.showFileImporter,
                           allowedContentTypes: Importer.contentTypes + Importer.otherTypes,
                           allowsMultipleSelection: true) { result in
@@ -30,9 +27,7 @@ struct RootView: View {
             }
             .sheet(isPresented: $model.showImportSheet) { ImportSheet(urls: model.pendingImport) }
             .sheet(isPresented: $model.showExportSheet) { ExportSheet() }
-            .sheet(item: $model.shareTarget) { ShareSheet(meetingId: $0.meetingId, startWithEmail: $0.email) }
-            .sheet(item: $model.linkImport, onDismiss: { model.linkImport = nil }) { ImportLinkSheet(state: $0) }
-            .sheet(isPresented: $model.showAccountSheet) { AccountSheet() }
+            .sheet(item: $model.shareTarget) { ShareSheet(meetingId: $0.meetingId) }   // MA-FORK(F28)：只有「用 email 寄出」（F28.3）
             .sheet(isPresented: $model.showRediarizeSheet) { RediarizeSheet() }
             .sheet(isPresented: $model.showStopTimerSheet) { StopTimerSheet() }
             .alert("出了一點問題", isPresented: Binding(get: { model.errorMessage != nil },
@@ -139,9 +134,6 @@ struct MainView: View {
             }
         } else if model.multiSelected.count > 1 {
             MultiSelectionView(ids: model.multiSelected).toolbar { SettingsToolbarItem() }
-        } else if model.selection == nil, let id = model.selectedShared, let item = model.sharedWithMe.first(where: { $0.id == id }) {
-            // 與我分享的預覽（R125.5、design §99.4）
-            SharedPreview(item: item).id(item.id).toolbar { SettingsToolbarItem() }
         } else if let detail = model.detail {
             MeetingDetailView(detail: detail)
                 .id(detail.meeting.id)
@@ -318,20 +310,15 @@ struct SidebarView: View {
                     .foregroundStyle(.secondary)
                     .disabled(model.trash.isEmpty)
                 } else {
-                    // 點字＝匯入檔案；旁邊的箭頭是自己畫的選單，還有「從連結匯入…」（R135、R105.5）
                     HStack(spacing: 0) {
                         Button { model.showFileImporter = true } label: {
                             Label("匯入", systemImage: "square.and.arrow.down")
                         }
                         .buttonStyle(.borderless)
-                        FloatingMenuDropdown(name: String(localized: "更多匯入方式"), entries: {
-                            [.action(String(localized: "匯入錄音或檔案…"), icon: "square.and.arrow.down", shortcut: "⌘O") { model.showFileImporter = true },
-                             .action(String(localized: "從連結匯入…"), icon: "link", shortcut: "⇧⌘O") { model.showLinkImport() }]
-                        }) { EmptyView() }
                     }
                     .fixedSize()
                     .foregroundStyle(.secondary)
-                    .help("匯入錄音、影片、逐字稿或 .shiyin 封包（⌘O）；箭頭裡可以貼上分享的網址（⇧⌘O）")
+                    .help("匯入錄音、影片、逐字稿或 .shiyin 封包（⌘O）")   // MA-FORK(F28)：沒有箭頭（F28.4）
                 }
             }
             .font(.callout)
@@ -398,24 +385,6 @@ struct SidebarView: View {
                     .accessibilityAddTraits(.isButton)
                     .accessibilityLabel(Text("新資料夾"))
                     .accessibilityAction { model.renameTarget = .newFolder([]) }
-            }
-        }
-        // 與我分享（R125.5、design §99.4）：有東西時才出現
-        if !model.sharedWithMe.isEmpty {
-            Section {
-                if model.isSectionExpanded("shared") {
-                    ForEach(model.sharedWithMe) { item in
-                        let selected = model.selection == nil && model.selectedShared == item.id
-                        SharedRow(item: item)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
-                            .sidebarClick { model.selectShared(item.id) }
-                            .floatingRowMenu(selected: selected) { model.sharedMenu(item) }
-                            .sidebarSelectableRow(selected: selected)
-                    }
-                }
-            } header: {
-                SidebarSectionHeader(title: String(localized: "與我分享"), key: "shared")
             }
         }
     }

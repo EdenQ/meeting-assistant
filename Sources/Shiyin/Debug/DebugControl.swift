@@ -42,53 +42,6 @@ enum DebugControl {
         switch name {
         case "select": model.showTrash = false; model.selection = id
         // notesview list|mindmap|people：紀錄分頁切換成條列、心智圖或人物（design §42.5；寫進共用設定，測完 defaults delete com.weiwei.shiyin notesView）
-        case "importlink":   // importlink [文字]：打開「從連結匯入」，有文字就先填好（design §99.6）
-            model.showLinkImport(args.dropFirst().joined(separator: " "))
-        case "importlinkpassword":   // importlinkpassword <密碼>：在「從連結匯入」輸入密碼、按確定（R137.1）
-            model.linkImport?.password = args.dropFirst().joined(separator: " ")
-            model.linkImport?.submitPassword()
-        case "importlinkstate":   // importlinkstate <輸出.json>：彈窗的狀態
-            guard let state = model.linkImport else { write(["open": false], to: args[1]); break }
-            var out: [String: Any] = ["open": true, "text": state.text]
-            switch state.status {
-            case .empty: out["status"] = "empty"
-            case .waiting: out["status"] = "waiting"
-            case .invalid: out["status"] = "invalid"
-            case .loading(let host): out["status"] = "loading"; out["host"] = host
-            case .failed(let message): out["status"] = "failed"; out["message"] = message
-            case .needsPassword(let host, let wrong): out["status"] = wrong ? "wrongPassword" : "needsPassword"; out["host"] = host
-            case .ready(let link, let summary):
-                out["status"] = "ready"
-                out["link"] = ["server": link.server.absoluteString, "id": link.id, "token": link.token ?? ""]
-                out["title"] = summary.title
-                out["from"] = summary.from.display
-                out["viewOnly"] = summary.viewOnly
-            }
-            write(out, to: args[1])
-        case "account":   // account <輸出.json>：帳號的種類、名稱、雲端的方案和用量（design §109.6）
-            let server = EnterpriseServer.shared
-            var out: [String: Any] = ["kind": "\(server.kind)", "displayName": server.displayName, "email": server.account?.email ?? "",
-                                      "status": "\(server.status)", "engine": UserDefaults.standard.string(forKey: AppSettings.transcriptionEngineKey) ?? "",
-                                      "provider": UserDefaults.standard.string(forKey: AppSettings.providerKey) ?? "",
-                                      "promptShown": UserDefaults.standard.bool(forKey: AppSettings.accountPromptShownKey), "sheet": model.showAccountSheet,
-                                      "promptCloud": UserDefaults.standard.bool(forKey: AppSettings.accountPromptCloudKey),
-                                      "workspaceSetting": UserDefaults.standard.string(forKey: CloudService.workspaceKey) ?? ""]
-            if let cloud = server.cloudAccount {
-                out["cloud"] = ["plan": cloud.planName, "workspace": cloud.workspace ?? "", "workspaces": cloud.workspaces.map(\.id),
-                                "transcribe": cloud.transcribeMinutes.map { ["used": $0.used, "limit": $0.limit ?? -1] } ?? [:],
-                                "summaries": cloud.summaries.map { ["used": $0.used, "limit": $0.limit ?? -1] } ?? [:]]
-            }
-            write(out, to: args[1])
-        case "accountprompt":   // accountprompt [reset]：reset 清掉「跳過了」再照規則判斷；沒參數直接打開舊用戶的彈窗
-            if args.count > 1 && args[1] == "reset" {
-                UserDefaults.standard.removeObject(forKey: AppSettings.accountPromptShownKey)
-                UserDefaults.standard.removeObject(forKey: AppSettings.accountPromptCloudKey)
-                model.promptAccountIfNeeded()
-            } else {
-                model.showAccountSheet = true
-            }
-        case "cloudaccount": Task { await EnterpriseServer.shared.refreshCloudAccount(force: true) }   // 重拿雲端的帳號資料
-        case "workspace": if args.count > 1 { Task { await EnterpriseServer.shared.selectWorkspace(args[1]) } }   // workspace <id>：換工作區
         case "sharetext":   // sharetext <notes|mindMap|transcript|audio|package> <輸出.json>：郵件預先填好的標題、內文（design §108）
             if let meeting = model.detail?.meeting, let item = ExportItem(rawValue: args[1]) {
                 write(["subject": ShareMailText.subject(meeting: meeting), "body": ShareMailText.body(item: item, meeting: meeting)], to: args[2])
@@ -109,7 +62,7 @@ enum DebugControl {
         case "glossaryorder":   // glossaryorder <會議 id> <輸出.json>：轉錄這場時詞彙的順序（design §98.5）
             let started = Date()
             if let id, let meeting = try? model.db.meeting(id), let context = try? model.db.glossaryContext(id) {
-                let terms = CompanyGlossary.merged((try? model.db.glossary().map(\.term)) ?? [])
+                let terms = (try? model.db.glossary().map(\.term)) ?? []   // MA-FORK(F28)
                 let ranked = GlossaryOrder.rank(terms, context, groups: (try? model.db.glossaryGroups(of: terms)) ?? [])
                 write(["terms": ranked.terms, "related": ranked.related, "folderMeetings": context.folder.count, "recentMeetings": context.recent.count,
                        "prompt": WhisperEngine.prompt(glossary: ranked.terms, language: meeting.meetingLanguage),
@@ -1138,50 +1091,7 @@ enum DebugControl {
             if let which = ModelStore.Model(rawValue: args[1]) { model.models.debugURLs[which] = args[2] == "-" ? nil : URL(string: args[2]) }
         case "llmurl":     // llmurl <anthropic|openai|gemini|openaiCompatible> <網址>：API 改送到本機的假伺服器；網址給 - 就改回原本的
             if let provider = LLMProvider(rawValue: args[1]) { LLMClient.debugBaseURLs[provider] = args[2] == "-" ? nil : args[2] }
-        // 分享會議（design §99.6）：share <會議 id> <JSON 選項> <輸出.json>（JSON：emails、link、days、contents；同按「分享」）、
-        // shareinfo <會議 id> <輸出.json>、sharedwithme <輸出.json>、shareimport <分享 id>、shareopen <shiyin://share?…>（會跳確認）、
-        // shareupdate <會議 id>、sharecancel（同分享視窗進度旁的「取消」）、sharestop <會議 id>、shareselect <分享 id>（側欄點那一場）、
-        // shareopensheet <會議 id> [email]（email：直接打開「用 email 寄出」那一頁）
-        case "share":
-            guard let id, args.count > 3, let data = args[2].data(using: .utf8), let options = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { break }
-            let c = options["contents"] as? [String: Bool] ?? [:]
-            let contents = EnterpriseShares.Contents(audio: c["audio"] ?? true, userNotes: c["userNotes"] ?? true, documents: c["documents"] ?? true)
-            model.errorMessage = nil
-            model.shareTask = Task {
-                let back = await model.shareMeeting(id, emails: options["emails"] as? [String] ?? [], link: options["link"] as? String, password: options["password"] as? String,
-                                                    days: options["days"] as? Int, contents: contents, viewOnly: options["viewOnly"] as? Bool ?? false)
-                write(["ok": model.shareId(id) != nil, "error": model.errorMessage ?? "", "shareId": model.shareId(id) ?? "", "notAdded": back], to: args[3])
-            }
-        case "sharecancel": model.shareTask?.cancel()
-        case "shareinfo":
-            guard let id, args.count > 2 else { break }
-            Task {
-                await model.loadShareDetail(id)
-                let d = model.shareDetails[id]
-                write(["shareId": model.shareId(id) ?? "", "version": d?.version ?? 0, "recipients": d?.recipients.map { ["email": $0.email, "opened": $0.openedAt != nil, "imported": $0.importedAt != nil] } ?? [],
-                       "link": d?.link?.url ?? "", "access": d?.link?.access ?? "", "expiresAt": d?.expiresAt ?? "", "uploading": d?.uploading ?? false,
-                       "viewOnly": d?.viewOnly ?? false,
-                       "contents": ["audio": d?.contents.audio ?? false, "userNotes": d?.contents.userNotes ?? false, "documents": d?.contents.documents ?? false]], to: args[2])
-            }
-        case "sharedwithme":
-            Task {
-                await model.refreshSharedWithMe()
-                write(["items": model.sharedWithMe.map { ["id": $0.id, "title": $0.title, "from": $0.from.email, "version": $0.version, "importedVersion": $0.importedVersion ?? 0, "isNew": $0.isNew] }], to: args[1])
-            }
-        // shareimport <分享 id> [replace|copy]：之前匯入過時，replace 取代、copy 另存一份（沒給就跳出問的視窗）
-        case "shareimport":
-            if let item = model.sharedWithMe.first(where: { $0.id == args[1] }) {
-                let replace: Bool? = args.count > 2 ? args[2] == "replace" : nil
-                Task { await model.importShared(item, replace: replace) }
-            }
-        case "shareopen": if let url = URL(string: args[1]) { Task { await model.openShareLink(url) } }
-        case "shareupdate": if let id { model.shareTask = Task { await model.updateShareContents(id) } }
-        case "sharestop": if let id { Task { await model.stopSharing(id) } }
-        // sharelink <會議 id> <company|team|password|public|none> [密碼]：同分享視窗改連結的權限、改密碼（R137.1）
-        case "sharelink": if let id, args.count > 2 { Task { await model.setShareLink(id, access: args[2] == "none" ? nil : args[2], password: args.count > 3 ? args[3] : nil) } }
-        case "shareviewonly": if let id, args.count > 2 { Task { await model.setShareViewOnly(id, args[2] == "on") } }   // shareviewonly <會議 id> on|off（R137.2）
-        case "shareselect": model.selectShared(args[1])
-        case "shareopensheet": if let id { model.shareTarget = ShareTarget(meetingId: id, email: args.count > 2 && args[2] == "email") }
+        case "shareopensheet": if let id { model.shareTarget = ShareTarget(meetingId: id) }   // MA-FORK(F28)：shareopensheet <會議 id>，打開分享視窗
         // shareemail <會議 id> <pdf,docx,shiyin> <輸出.json>：做好「用 email 寄出」的附件、不開郵件 app（R125.11）
         case "shareemail":
             guard let id, args.count > 3, let meeting = try? model.db.meeting(id) else { break }
@@ -1196,51 +1106,6 @@ enum DebugControl {
                 } catch {
                     write(["error": error.localizedDescription], to: args[3])
                 }
-            }
-        case "enterprise":
-            // 企業伺服器（design §36.7）：login <網址> <信箱> <輸出.json>（伺服器開發用的登入，不經過瀏覽器）、logout、expire（access token 立刻過期）、
-            // local <會議 id>（等於按「改在這台電腦轉錄」）。登入會寫進共用的設定（網址、帳號），測完用 defaults delete 清掉
-            switch args[1] {
-            case "login":
-                let output = args[4]
-                Task {
-                    do {
-                        try await EnterpriseServer.shared.debugDevSignIn(args[2], email: args[3])
-                        write(["ok": true, "state": EnterpriseServer.shared.debugState], to: output)
-                    } catch {
-                        write(["ok": false, "error": error.localizedDescription], to: output)
-                    }
-                    model.refreshEnvironment()
-                }
-            case "signup":   // signup <網址> <信箱> <密碼> <輸出.json>：雲端版的建立帳號（不經過瀏覽器）
-                let output = args[5]
-                Task {
-                    do {
-                        try await EnterpriseServer.shared.debugSignUp(args[2], email: args[3], password: args[4])
-                        write(["ok": true, "state": EnterpriseServer.shared.debugState], to: output)
-                    } catch {
-                        write(["ok": false, "error": error.localizedDescription], to: output)
-                    }
-                    model.refreshEnvironment()
-                }
-            case "logout": Task { await EnterpriseServer.shared.signOut(); model.refreshEnvironment() }
-            case "expire": EnterpriseServer.shared.debugExpireAccess()
-            case "glossary": Task { await EnterpriseServer.shared.refreshGlossary() }   // 重新拿公司詞彙表（R53）
-            case "join":   // join <shiyin://join?server=…>：等於點了加入連結（會跳出確認，出現在使用者畫面上）
-                if let url = URL(string: args[2]) { Task { await EnterpriseJoin.handle(url) } }
-            case "local": model.runner.transcribeLocally(meetingId: Int64(args[2]) ?? -1)
-            case "info":   // info <網址> <輸出.json>：只讀伺服器的 /api/v1/info、寫出解析結果，不改帳號和設定（本地 MCP 的 mcp 欄位，design §44.6）
-                let output = args[3]
-                Task {
-                    guard let url = EnterpriseServer.normalized(args[2]) else { write(["ok": false, "error": "bad url"], to: output); return }
-                    do {
-                        let info = try await EnterpriseServer.shared.fetchInfo(url)
-                        write(["ok": true, "name": info.name, "llm": info.llm, "mcp": info.mcp.map { $0 as Any } ?? NSNull()], to: output)
-                    } catch {
-                        write(["ok": false, "error": error.localizedDescription], to: output)
-                    }
-                }
-            default: break
             }
         case "llmkey":   // llmkey <account> <key>：只放記憶體
             Keychain.debugKeys[args[1]] = args[2] == "-" ? nil : args[2]
@@ -1403,8 +1268,8 @@ enum DebugControl {
             // preview detail：目前選取的會議頁（量長會議的效能用，design §21.12：不在畫面上的視窗 SwiftUI 不更新）
             let onboarding = args.count > 1 && args[1] == "onboarding"
             let detailPage = args.count > 1 && args[1] == "detail"
-            // preview settings <頁面代號或 0～10>：預覽視窗一開始停在那一頁（provider、templates、recording、transcription、models、
-            // speakers、glossary、general、ai、enterprise、status，R108）
+            // preview settings <頁面代號或 0～9>：預覽視窗一開始停在那一頁（provider、templates、recording、transcription、models、   // MA-FORK(F28)
+            // speakers、glossary、general、ai、status，R108）   // MA-FORK(F28)
             let settingsPreview = args.count > 1 && args[1] == "settings"
             let pageArg = args.count > 2 && !args[2].hasPrefix("height=") && args[2] != "front" ? args[2] : ""
             SettingsView.previewPage = settingsPreview
@@ -1425,7 +1290,7 @@ enum DebugControl {
             window.title = window.identifier!.rawValue
             window.isReleasedWhenClosed = false
             // editinfo、replace：會議頁裡自己打開的彈窗（編輯會議資訊、用詞修正，design §80），用目前選取的會議
-            if args.count > 1, ["import", "rename", "editinfo", "replace", "rediarize", "noteseditor", "stoptimer", "menubar", "askall", "account"].contains(args[1]) {
+            if args.count > 1, ["import", "rename", "editinfo", "replace", "rediarize", "noteseditor", "stoptimer", "menubar", "askall"].contains(args[1]) {   // MA-FORK(F28)
                 window.identifier = NSUserInterfaceItemIdentifier("\(args[1])-preview")
                 window.title = window.identifier!.rawValue
                 let view: AnyView = switch args[1] {
@@ -1440,7 +1305,6 @@ enum DebugControl {
                         AnyView(NotesEditor(notes: .constant(notes)) { _ in }.frame(width: 900, height: 560).environment(model))
                     } else { AnyView(EmptyView()) }
                 case "askall": AnyView(AskAllView().frame(width: 640, height: 560).environment(model))   // 問所有會議的視窗（design §107）
-                case "account": AnyView(AccountSheet().environment(model).tint(.celadon))   // 舊用戶的帳號彈窗（design §109.3）
                 case "rediarize":   // 重新辨識說話者（示範會議沒有錄音，requestRediarize 打不開）
                     { model.rediarizeMeetingId = model.selection; return AnyView(RediarizeSheet().environment(model)) }()
                 default: AnyView(RenameSpeakerForm(name: .constant(args.contains("learn") ? "陳美玲" : "說話者 2"), automatic: !args.contains("learn"),   // l10n-skip
@@ -1566,8 +1430,7 @@ enum DebugControl {
             },
             "running": model.runner.running.map { lane, r in
                 ["lane": lane.rawValue, "job": r.job.id ?? 0, "kind": r.job.kind.rawValue, "stage": r.stage, "progress": r.progress ?? -1,
-                 "remaining": r.remaining ?? -1, "server": r.server.map { ["text": $0.text, "waiting": $0.waiting] } as Any] },
-            "enterprise": EnterpriseServer.shared.debugState,
+                 "remaining": r.remaining ?? -1] },   // MA-FORK(F28)
             // 找到的 claude、codex、agy：使用者自己裝的，或桌面版附的（design §37.4）
             "tools": ["claude": Paths.locateTool("claude").map { ["path": $0.url.path, "desktopApp": $0.desktopApp ?? ""] } as Any,
                       "codex": Paths.locateTool("codex").map { ["path": $0.url.path, "desktopApp": $0.desktopApp ?? "",

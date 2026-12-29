@@ -23,6 +23,7 @@ enum ForkDebug {
         "matapidle",                                                           // F22
         "maoutput",                                                            // F24
         "mastartmic",                                                          // F25
+        "maopenurl",                                                           // F28
     ]
 
     /// 跟上游同名、fork 要蓋過的指令：
@@ -54,26 +55,61 @@ enum ForkDebug {
         case "windowshot":   // windowshot <輸出.png> [main|popover]：app 自己把視窗畫成圖片，不需要螢幕錄製權限（4.x 就有的名字）
             let popover = args.count > 2 && args[2] == "popover"
             let window = NSApp.windows.last { $0.isVisible && (popover ? $0.className.contains("Popover") : $0.identifier?.rawValue == "main") }
-            if let view = window?.contentView?.superview ?? window?.contentView,
-               let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
-                view.cacheDisplay(in: view.bounds, to: rep)
+            if let view = window?.contentView?.superview ?? window?.contentView, let rep = picture(of: view) {
                 try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: args[1]))
             }
-        case "mawindowshot":   // mawindowshot <輸出.png> <island|視窗的 identifier、標題或類別名稱的一部分>：app 自己把那個視窗畫成圖片
+        case "mawindowshot":   // mawindowshot <輸出.png> <island|sheet|視窗的 identifier、標題或類別名稱的一部分>：app 自己把那個視窗畫成圖片
             // （錄音島 R81 看 F3.7 的靜音顯示、設定的預覽看 F3 的開關）；不需要螢幕錄製權限
             guard args.count > 2 else { return true }
             let key = args[2]
             let window = NSApp.windows.first { w in
-                w.isVisible && (key == "island" ? w is IslandPanel
+                w.isVisible && (key == "island" ? w is IslandPanel : key == "sheet" ? w.sheetParent != nil
                     : (w.identifier?.rawValue ?? "").contains(key) || w.title.contains(key) || w.className.contains(key))
             }
-            guard let view = window?.contentView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return true }
-            view.cacheDisplay(in: view.bounds, to: rep)
+            guard let view = window?.contentView, let rep = picture(of: view) else { return true }
             try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: args[1]))
+        case "maopenurl":   // maopenurl <網址>：對自己送系統打開網址用的 Apple Event，走 AppDelegate.application(_:open:)，跟真的點連結一樣（fork design §F28.8）
+            guard args.count > 1 else { return true }
+            ForkDebugLinks.open(args[1])
         default:
             return false
         }
         return true
+    }
+
+    /// app 自己把元件畫成圖。側欄的清單（NSTableView）底下是毛玻璃材質，整個視窗一起畫時那一塊是空的：
+    /// 有這種清單時先鋪視窗的底色，再把看得到的每一列另外畫上去（選到的那一列只少了底色，字都在）
+    private static func picture(of view: NSView) -> NSBitmapImageRep? {
+        guard let whole = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
+        view.cacheDisplay(in: view.bounds, to: whole)
+        func tables(_ v: NSView) -> [NSTableView] { v.isHidden ? [] : ((v as? NSTableView).map { [$0] } ?? []) + v.subviews.flatMap(tables) }
+        let lists = tables(view).filter { !$0.visibleRect.isEmpty && $0.enclosingScrollView?.drawsBackground != true }
+        guard !lists.isEmpty,
+              let output = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: whole.pixelsWide, pixelsHigh: whole.pixelsHigh, bitsPerSample: 8,
+                                            samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+        else { return whole }
+        output.size = view.bounds.size
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: output)
+        view.effectiveAppearance.performAsCurrentDrawingAppearance {
+            NSColor.windowBackgroundColor.setFill()
+            NSRect(origin: .zero, size: view.bounds.size).fill()
+        }
+        whole.draw(in: NSRect(origin: .zero, size: view.bounds.size), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)
+        for list in lists {
+            let rows = list.rows(in: list.visibleRect)
+            for index in rows.lowerBound..<rows.upperBound {
+                for cell in list.rowView(atRow: index, makeIfNecessary: false)?.subviews ?? [] where !(cell is NSVisualEffectView) && !cell.isHidden {
+                    guard let rep = cell.bitmapImageRepForCachingDisplay(in: cell.bounds) else { continue }
+                    cell.cacheDisplay(in: cell.bounds, to: rep)
+                    var frame = cell.convert(cell.bounds, to: view)
+                    if view.isFlipped { frame.origin.y = view.bounds.height - frame.maxY }   // 圖的原點在左下
+                    rep.draw(in: frame, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)
+                }
+            }
+        }
+        return output
     }
 
     /// 同上游 DebugControl 的 write（那份是 private）

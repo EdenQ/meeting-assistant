@@ -32,7 +32,6 @@ struct GlossaryPage: View {
                     toolbarRow
                     suggestions
                     list(proxy)
-                    company
                     promptPreview
                 }
                 .padding(.horizontal, 28)
@@ -47,8 +46,6 @@ struct GlossaryPage: View {
         .tint(Color.primary)
         .navigationTitle(MeetingLanguage.ui(zh: "詞彙", en: "Glossary"))
         .toolbar { SettingsToolbarItem() }
-        // 打開這頁時更新公司詞彙表（R53.1）
-        .task { await EnterpriseServer.shared.refreshGlossary() }
         .sheet(item: $groupSheet) { RenameSheet(target: $0).environment(model) }
         // 詞被刪掉了：選取裡拿掉
         .onChange(of: model.glossary.compactMap(\.id)) { _, ids in
@@ -427,30 +424,11 @@ struct GlossaryPage: View {
         return entries
     }
 
-    // MARK: 公司的詞彙（R53.3）、轉錄提示（R124.4）
-
-    @ViewBuilder private var company: some View {
-        if !model.companyGlossary.isEmpty {
-            DisclosureGroup {
-                Text(model.companyGlossary.joined(separator: MeetingLanguage.ui(zh: "、", en: ", ")))
-                    .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 6)
-            } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("公司的詞彙（\(model.companyGlossary.count) 個）")
-                    Text("由\(EnterpriseServer.shared.account?.serverName ?? String(localized: "公司"))的管理者維護，接在你的詞後面一起用。")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            .padding(12)
-            .glossaryCard()
-        }
-    }
+    // MARK: 轉錄提示（R124.4）   // MA-FORK(F28)
 
     /// 轉錄提示的預覽；放不下時說明轉錄會先放跟那場會議有關的詞（R124.4、design §98.4）
     @ViewBuilder private var promptPreview: some View {
-        let terms = CompanyGlossary.merge(model.glossary.map(\.term), model.companyGlossary)
+        let terms = model.glossary.map(\.term)   // MA-FORK(F28)
         if !terms.isEmpty {
             let language = AppSettings.defaultMeetingLanguage
             let prompt = WhisperEngine.prompt(glossary: terms, language: language)

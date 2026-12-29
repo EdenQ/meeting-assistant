@@ -1585,13 +1585,6 @@ final class AppDatabase: @unchecked Sendable {
         }
     }
 
-    /// 工作的 payload 換掉（企業伺服器的工作 id，design §36.3）
-    func setJobPayload(_ jobId: Int64, _ payload: String?) throws {
-        try pool.write { db in
-            try db.execute(sql: "UPDATE jobs SET payload = ? WHERE id = ?", arguments: [payload, jobId])
-        }
-    }
-
     /// app 啟動時：上次沒跑完的工作改回排隊
     /// 啟動時：還是 running 的工作表示上次執行時拾音意外結束（design §20.5、D26）。
     /// 意外結束累計 2 次就標成失敗，不再自動重跑；不到 2 次才改回排隊
@@ -1735,35 +1728,6 @@ final class AppDatabase: @unchecked Sendable {
         _ = try pool.write { db in try GlossaryTerm.deleteAll(db, keys: ids) }
     }
 
-    // MARK: 分享會議（design §99.3、R125）：名單、連結、期限以伺服器為準，這裡只記「這場分享過」
-
-    func recordShare(_ meetingId: Int64, server: String, shareId: String) throws {
-        try pool.write { db in
-            try db.execute(sql: "INSERT OR REPLACE INTO meeting_shares (meeting_id, server, share_id, created_at) VALUES (?, ?, ?, ?)",
-                           arguments: [meetingId, server, shareId, Clock.now()])
-        }
-    }
-
-    /// 這場在這台伺服器分享過的（新的在前）
-    func shareIds(_ meetingId: Int64, server: String) throws -> [String] {
-        try pool.read { db in
-            try String.fetchAll(db, sql: "SELECT share_id FROM meeting_shares WHERE meeting_id = ? AND server = ? ORDER BY created_at DESC, rowid DESC",
-                                arguments: [meetingId, server])
-        }
-    }
-
-    func forgetShare(server: String, shareId: String) throws {
-        try pool.write { db in try db.execute(sql: "DELETE FROM meeting_shares WHERE server = ? AND share_id = ?", arguments: [server, shareId]) }
-    }
-
-    /// 匯入的分享是誰分享的（顯示用）
-    /// 從這個分享匯入、還不在垃圾桶裡的會議（再匯入時問要不要取代，R125.5）
-    func meetingsFromShare(_ shareId: String) throws -> [Int64] {
-        try pool.read { db in
-            try Int64.fetchAll(db, sql: "SELECT id FROM meetings WHERE shared_id = ? AND deleted_at IS NULL ORDER BY id", arguments: [shareId])
-        }
-    }
-
     // MARK: 詞彙表的群組（design §100.1、R126）
 
     func glossaryGroups() throws -> [GlossaryGroup] {
@@ -1778,7 +1742,7 @@ final class AppDatabase: @unchecked Sendable {
         }
     }
 
-    /// 轉錄排序用（design §100.2）：每個詞在哪些群組；自己的詞照完全相同的字對，公司的詞沒有群組
+    /// 轉錄排序用（design §100.2）：每個詞在哪些群組；詞照完全相同的字對   // MA-FORK(F28)
     func glossaryGroups(of terms: [String]) throws -> [[Int64]] {
         let ids = Dictionary(try glossary().compactMap { t in t.id.map { (t.term, $0) } }, uniquingKeysWith: { a, _ in a })
         let memberships = try glossaryMemberships()

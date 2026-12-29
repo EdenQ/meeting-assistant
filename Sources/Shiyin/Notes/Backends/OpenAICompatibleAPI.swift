@@ -14,16 +14,6 @@ struct OpenAICompatibleAPI: LLMBackend {
 
     let model: String
     let baseURL: String
-    /// 企業伺服器（design §36.3）：key 換成登入拿到的 access token、模型可以留空（伺服器用公司設定的預設模型）、錯誤訊息裡的名稱
-    var key: (@MainActor () async throws -> String?)? = nil
-    var requiresModel = true
-    var name: String? = nil
-    /// 企業伺服器自己擋下的（額度、暫停、格式）只顯示伺服器的訊息（R51.6）
-    var plainServerErrors = false
-    /// 企業伺服器用不跟著轉址的連線（design §36.2、D126）
-    var session: URLSession = .shared
-    /// 每次送出時另外帶的標頭（拾音雲端的工作區，design §109.2）
-    var extraHeaders: (@MainActor () -> [String: String])? = nil
 
     /// 設定裡的網址；DEBUG 建置可以用 llmurl 取代
     @MainActor
@@ -56,10 +46,10 @@ struct OpenAICompatibleAPI: LLMBackend {
         guard let base = Self.normalized(baseURL) else {
             throw LLMError.notConfigured(String(localized: "OpenAI 相容 API 的網址不對，要以 http:// 或 https:// 開頭"))
         }
-        guard !model.isEmpty || !requiresModel else {
+        guard !model.isEmpty else {   // MA-FORK(F28)
             throw LLMError.notConfigured(String(localized: "還沒有填 OpenAI 相容 API 的模型名稱，請到設定 → 整理工具填寫"))
         }
-        let provider = name ?? base.host(percentEncoded: false) ?? "OpenAI 相容 API"   // l10n-skip
+        let provider = base.host(percentEncoded: false) ?? "OpenAI 相容 API"   // l10n-skip   // MA-FORK(F28)
         let schema = try JSONSerialization.jsonObject(with: Data(format.schema.utf8))
         let strict: [String: Any] = ["type": "json_schema",
                                      "json_schema": ["name": format.toolName, "schema": schema, "strict": true]]
@@ -72,7 +62,6 @@ struct OpenAICompatibleAPI: LLMBackend {
                                           responseFormat: ["type": "json_object"])
         }
         guard response.status == 200 else {
-            if plainServerErrors, let error = APIRequest.serverError(response) { throw error }
             throw APIRequest.error(response, provider: provider)
         }
         let choice = (response.object["choices"] as? [[String: Any]])?.first
@@ -97,7 +86,7 @@ struct OpenAICompatibleAPI: LLMBackend {
         if let key, !key.isEmpty {
             request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         }
-        guard let (data, _) = try? await session.data(for: request),
+        guard let (data, _) = try? await URLSession.shared.data(for: request),   // MA-FORK(F28)
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let list = object["data"] as? [[String: Any]] else { return [] }
         return list.compactMap { $0["id"] as? String }.sorted()
@@ -121,15 +110,12 @@ struct OpenAICompatibleAPI: LLMBackend {
         if let key = try await currentKey(), !key.isEmpty {
             request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         }
-        if self.key != nil { EnterpriseServer.addLanguage(&request) }
-        if let extraHeaders { for (name, value) in await extraHeaders() { request.setValue(value, forHTTPHeaderField: name) } }
         request.setValue("application/json", forHTTPHeaderField: "content-type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        return try await APIRequest.fetch(request, provider: provider, session: session)
+        return try await APIRequest.fetch(request, provider: provider)   // MA-FORK(F28)
     }
 
     private func currentKey() async throws -> String? {
-        if let key { return try await key() }
         return try Keychain.read("openaiCompatible")
     }
 

@@ -6,7 +6,8 @@
   - 正對照：沒改、只加 fork 的新檔、加了標記的接點 → exit 0
   - 負對照：沒標記的修改、已 stage 的改名（R100）、已 commit 的改名、改名又改內容、刪檔、換成連結（type change）、
     改名的上游腳本 → exit 1
-  - 拿掉上游的程式（DF36）：登記檔、行、零殘留、--write、--register-removal、還沒實作的 ownedFiles
+  - 拿掉上游的程式（DF36）：登記檔、行、零殘留、--write、--register-removal
+  - 由 fork 接管（ownedFiles，F28）：門檻、不能接管的檔、設計文件的清單，以及接管之後其他檢查照掃
   - git 沒列出行的改動（REV-STATS P2-1）：.gitattributes、NUL、textconv、git 看不到的改動都不能當成沒改
 不碰專案的 repo、不改 git 設定（commit 用 -c 帶名字）。用法：python3 scripts/fork/isolation-check-test.py [-v]
 """
@@ -24,9 +25,9 @@ VERBOSE = '-v' in sys.argv
 
 
 def each(fn, cases):
-    """每個情境用自己的 repo、互不影響：4 個同時跑，照原本的順序印。fn 回傳 (對不對, 要印的行)；回傳失敗的個數"""
+    """每個情境用自己的 repo、互不影響：8 個同時跑，照原本的順序印。fn 回傳 (對不對, 要印的行)；回傳失敗的個數"""
     failures = 0
-    with ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(8) as pool:
         for ok, out in pool.map(lambda c: fn(*c), cases):
             failures += not ok
             print('\n'.join(out))
@@ -171,8 +172,9 @@ FORK_HANDLER = '''enum MuteDebug {
 '''
 
 
-def debug_repo(root, name, upstream, handler='        case "micmute": break', commands=('micmute',), shadowed=()):
-    """上游 DebugControl 的 switch 本體是 upstream；fork 加接點、ForkDebug（commands、shadowed）、MuteDebug（handler）"""
+def debug_repo(root, name, upstream, handler='        case "micmute": break', commands=('micmute',), shadowed=(), edit=None):
+    """上游 DebugControl 的 switch 本體是 upstream；fork 加接點、ForkDebug（commands、shadowed）、MuteDebug（handler）；
+    edit 是 (上游的字, 換成什麼)：fork 改上游的 DebugControl，拿掉的行照規定登記"""
     repo = os.path.join(root, name)
     os.makedirs(repo)
     git(repo, 'init', '-q', '-b', 'main')
@@ -186,10 +188,15 @@ def debug_repo(root, name, upstream, handler='        case "micmute": break', co
     git(repo, 'tag', 'base')
     path = os.path.join(repo, 'Sources/Shiyin/Debug/DebugControl.swift')
     text = open(path, encoding='utf-8').read().replace('else { return }\n', 'else { return }\n        if ForkDebug.intercept(args) { return }   // MA-FORK(F0)\n', 1)
+    if edit:
+        assert text.count(edit[0]) == 1
+        text = text.replace(*edit)
     write(repo, 'Sources/Shiyin/Debug/DebugControl.swift', text)
     quote = lambda xs: ', '.join(f'"{x}"' for x in xs)
     write(repo, 'Sources/Shiyin/Fork/Debug/ForkDebug.swift', FORK_DEBUG % (quote(commands), quote(shadowed)))
     write(repo, 'Sources/Shiyin/Fork/Mute/MuteDebug.swift', FORK_HANDLER % handler)
+    if edit:
+        run(repo, '--register-removal', 'F0', 'Sources/Shiyin/Debug/DebugControl.swift')
     run(repo, '--write')
     return repo
 
@@ -220,6 +227,11 @@ DEBUG_CASES = [
     ('body-ternary-ok', '        case "state":\n            let x = args.count > 1 ? 1 : 0\n            _ = x', {}, 0),
     ('body-closure-ok', '        case "state":\n            let f = { (x: Bool) -> Int in x ? 1 : 0 }\n            _ = f(true)\n        case "info": break', {}, 0),
     ('where-dict-ok', '        case "state" where ["a": 1]["a"] == 1: break', {}, 0),
+    # F28：接點行照讀。改過的那一行結尾是 {，不能當成少一個大括號；接點行裡的指令名稱也要算
+    ('hook-open-brace-ok', '        case "state":\n            if args.count > 1 {\n                _ = 1\n            }\n        case "info": break',
+     {'edit': ('            if args.count > 1 {', '            if args.count > 2 {   // MA-FORK(F0)')}, 0),
+    ('clash-in-hook-line', '        case "state": break\n        case "info": break',
+     {'edit': ('        case "info": break', '        case "micmute": break   // MA-FORK(F0)')}, 1),
     ('fork-compact-ok', '        case "state": break',
      {'handler': '        case "micmute","tagui": break', 'commands': ('micmute', 'tagui')}, 0),
     ('fork-spaced-unlisted', '        case "state": break', {'handler': '        case "micmute", "state": break'}, 1),
@@ -282,6 +294,10 @@ BLOCKS_TEXT = '''func blocks() {
 # -U0 時 git 先把檔尾相同的部分以 1024 位元組為單位略過，切點落在區塊最後那個 } 前面時，範圍就會往上偏一行：
 # 從那個 } 到檔尾補成 1000 位元組，讓切點落在上一行相同的部分裡
 BLOCKS_TEXT += '// tail ' + '-' * (1000 - len('    }\n}\n// tail \n')) + '\n'
+BIG = 'Sources/Big.swift'        # 140 行：30% 是 42 行
+SMALL = 'Sources/Small.swift'    # 60 行：30% 是 18 行，另一個條件是至少 40 行
+DENIED = 'Sources/Shiyin/Capture/Recorder.swift'   # 在不能接管的清單裡，60 行
+BYTES = 'scripts/bytes.sh'       # 第 2 行有一個不是 UTF-8 的位元組
 MOVED = ''.join(f'// moved line {i}: some content that is long enough to be recognised\n' for i in range(30))
 
 
@@ -294,6 +310,12 @@ def removal_repo(root):
     write(repo, 'Sources/Gone.swift', MOVED)
     write(repo, 'Sources/Only.swift', 'let only = 1\nlet more = 2\n')
     write(repo, 'tools/helper.py', 'print("helper")\n')
+    write(repo, BIG, ''.join(f'let b{i} = {i}\n' for i in range(1, 141)))
+    write(repo, SMALL, ''.join(f'let s{i} = {i}\n' for i in range(1, 61)))
+    write(repo, DENIED, ''.join(f'let r{i} = {i}\n' for i in range(1, 61)))
+    os.makedirs(os.path.join(repo, 'scripts'))
+    with open(os.path.join(repo, BYTES), 'wb') as fh:
+        fh.write(b'let a = 1\nlet b = "\xff"\nlet c = 3\n')
     write(repo, 'Resources/icon.png', 'PNG\0old')
     write(repo, 'tools/other.py', 'print("other")\n')
     write(repo, 'scripts/windows/pack.ps1', '# RemovedFoo\n')
@@ -409,10 +431,6 @@ def r_unknown_key(repo):
     removed(repo, extra=[])
 
 
-def r_owned(repo):
-    change(repo, lambda feats: feats['F2'].update(ownedFiles=[{'file': LINES, 'why': '測試'}]))
-
-
 def absent(place, text='x RemovedFoo x\n', allow=()):
     def setup(repo):
         write(repo, place, text)
@@ -512,6 +530,18 @@ def h_assume_unchanged(repo):
     edit(repo, LINES, {5, 6})
 
 
+def unseen_bytes(path, old, new):
+    """git 看不到（assume-unchanged）的情況下換掉檔裡的位元組"""
+    def setup(repo):
+        git(repo, 'update-index', '--assume-unchanged', path)
+        full = os.path.join(repo, path)
+        data = open(full, 'rb').read()
+        assert data.count(old) >= 1
+        with open(full, 'wb') as fh:
+            fh.write(new.join(data.rsplit(old, 1)))
+    return setup
+
+
 def h_write_refused(repo):
     """看不出行的時候 --write、--register-removal 都不能動 manifest（原本的接點不能被拿掉）"""
     cut((), after={4: HOOK})(repo)
@@ -548,6 +578,19 @@ def h_moved(repo):
     removed(repo, files=['Sources/Gone.swift'])
 
 
+def s_last_newline(repo):
+    """git 看得到的：最後一行換成沒有換行的接點，登記了就通過"""
+    cut((), (40, 40), put={40: HOOK})(repo)
+    write(repo, LINES, read(repo, LINES)[:-1])
+
+
+def s_not_utf8(repo):
+    """git 看得到的：不是 UTF-8 的那一行換成接點，照樣用指令登記得起來"""
+    write(repo, BYTES, 'let a = 1\n' + HOOK + '\nlet c = 3\n')
+    run(repo, '--write')
+    return expect('--register-removal', register(repo, 'F2', BYTES)[:2], (0, True))
+
+
 HIDDEN_CASES = [
     ('hidden-text', hidden(cut({5, 6}), UNLISTED), 1),
     ('hidden-attr-nodiff', hidden(cut({5, 6}), UNLISTED, '*.swift -diff'), 1),
@@ -557,6 +600,9 @@ HIDDEN_CASES = [
     ('hidden-driver-textconv', hidden(cut({5, 6}), UNLISTED, '*.swift diff=q', [('diff.q.textconv', 'echo same #')]), 1),
     ('hidden-driver-command', hidden(cut({5, 6}), UNLISTED, '*.swift diff=q', [('diff.q.command', 'true')]), 1),
     ('hidden-assume-unchanged', hidden(h_assume_unchanged, UNSEEN), 1),
+    # AR1 的小漏洞（F28）：舊版（ISOLATION_CHECK）都當成「只改了檔案權限」放行
+    ('hidden-last-newline', hidden(unseen_bytes(LINES, b'let v40 = 40\n', b'let v40 = 40'), UNSEEN), 1),
+    ('hidden-not-utf8', hidden(unseen_bytes(BYTES, b'\xff', b'\\xff'), f'{BYTES}：內容跟基準不同，但 git diff 列出來的行對不起來'), 1),
     ('hidden-filter', hidden(cut({5, 6}), UNSEEN, '*.swift filter=q', [('filter.q.clean', 'git cat-file blob base:%f')]), 1),
     ('hidden-crlf', hidden(h_crlf, UNSEEN, config=[('core.autocrlf', 'input')]), 1),
     ('hidden-write-refused', hidden(h_write_refused, UNSEEN), 1),
@@ -565,7 +611,11 @@ HIDDEN_CASES = [
     ('hidden-rm-cached', hidden(lambda repo: git(repo, 'rm', '-q', '--cached', LINES) and None, '上游的檔被刪掉、搬走或改名了'), 1),
     ('hidden-chmod-and-cut', hidden(h_chmod_and_cut, UNLISTED), 1),
     ('hidden-absent-nul', hidden(absent('scripts/fork/x.sh', 'RemovedFoo\0\n'), 'scripts/fork/x.sh:1：還有'), 1),
+    *[(f'hidden-absent-nul-{i}', hidden(absent(f'Resources/x{ext}', 'RemovedFoo\0\n'), f'Resources/x{ext}:1：還有'), 1)
+      for i, ext in enumerate(('.html', '.sql', '.c', '.h', '.m', '.mm', '.strings', '.tsv', '.HTML', '.Swift'))],
     # 正常的情況照樣通過
+    ('shown-last-newline', hidden(s_last_newline, 'PASS'), 0),
+    ('shown-not-utf8', hidden(s_not_utf8, 'PASS'), 0),
     ('shown-attr-nodiff', hidden(cut({5, 6}, (5, 6)), 'PASS', '*.swift -diff'), 0),
     ('shown-attr-binary', hidden(cut({5, 6}, (5, 6), after={4: HOOK}), 'PASS', '*.swift binary'), 0),
     ('shown-nul', hidden(nul((5, 6), (30, 30)), 'PASS'), 0),
@@ -573,6 +623,199 @@ HIDDEN_CASES = [
     ('shown-icon', hidden(lambda repo: write(repo, 'Resources/icon.png', 'PNG\0new'), 'PASS'), 0),
     ('shown-absent-image', hidden(absent('Resources/icon.png', 'PNG\0RemovedFoo'), 'PASS'), 0),
     ('shown-user-config', hidden(h_user_config, 'PASS'), 0),
+]
+
+
+# ---------- 由 fork 接管（ownedFiles，fork design §F0.3、DF36） ----------
+def design(*listed, fid='F2', heading='由 fork 接管的上游檔', fence=''):
+    """設計文件：清單的前後都有別的段落，也提到同一個檔，都不能算"""
+    items = '\n'.join(f'- `{p}`：版面重寫' for p in listed)
+    return (f'# 設計\n\n## F1. 別的功能\n\n- `{BIG}`：只是提到\n\n## {fid}. 這個功能\n\n- `{BIG}`：只是提到\n\n'
+            f'#### {heading}\n\n{fence}\n{items}\n{fence}\n\n#### 計算\n\n- `{BIG}`：只是提到\n\n## F99. 後面的功能\n\n- `{BIG}`：只是提到\n')
+
+
+def fake(before='', item=None, heading='#### 由 fork 接管的上游檔', chapter='## F2. 這個功能', after='', lead=''):
+    """設計文件只有一份清單，前後可以夾東西：看起來像清單、畫面上不是的都不能算。lead 在章的標題前面，before、after 夾著清單"""
+    return f'# 設計\n\n{lead}{chapter}\n\n{before}{heading}\n\n{item or f"- `{BIG}`：版面重寫"}\n{after}\n'
+
+
+def own(says, path=BIG, drop=range(1, 43), entries=None, doc=None, after=None, then=None, fid='F2'):
+    """拿掉 drop、加一行沒標記的，登記接管、寫設計文件，再做 then；輸出要有 says（每一項，失敗的原因要對）"""
+    def setup(repo):
+        if drop is not None:
+            edit(repo, path, set(drop), after={**{50: 'let added = 1'}, **(after or {})})
+        change(repo, lambda feats: feats[fid].update(ownedFiles=[{'file': path, 'why': '版面重寫'}] if entries is None else entries))
+        write(repo, 'docs/fork/design.md', design(path) if doc is None else doc)
+        run(repo, '--write')
+        bad = (then(repo) if then else None) or []
+        out = run(repo)[1]
+        for s in [says] if isinstance(says, str) else says:
+            bad += expect(f'輸出有「{s}」', s in out, True)
+        return bad
+    return setup
+
+
+def also_owned(fid):
+    def then(repo):
+        change(repo, lambda feats: feats[fid].update(ownedFiles=[{'file': BIG, 'why': '版面重寫'}]))
+        write(repo, 'docs/fork/design.md', design(BIG) + design(BIG, fid=fid))
+    return then
+
+
+def put_line(path, n, text):
+    """把現在的第 n 行換成 text"""
+    def then(repo):
+        rows = read(repo, path).split('\n')
+        rows[n - 1] = text
+        write(repo, path, '\n'.join(rows))
+    return then
+
+
+def o_other_hook_gone(repo):
+    """接管的檔裡別的功能的接點被刪掉：manifest 還列著，看得出來"""
+    write(repo, BIG, read(repo, BIG).replace('    ' + HOOK3 + '\n', ''))
+
+
+def o_absent(repo):
+    put_line(BIG, 20, '// RemovedFoo')(repo)
+    removed(repo, absent=['RemovedFoo'])
+    edit(repo, BLOCKS, set(range(6, 10)))
+    lines(repo, (BLOCKS, 6, 9))
+
+
+def o_write(repo):
+    """--write 不動 ownedFiles、upstreamFiles 留著接管的檔；--register-removal 拒絕接管的檔"""
+    before = json.loads(read(repo, 'docs/fork/manifest.json'))['features']['F2']['ownedFiles']
+    bad = expect('--write 的 exit', run(repo, '--write')[0], 0)
+    f = json.loads(read(repo, 'docs/fork/manifest.json'))['features']['F2']
+    bad += expect('ownedFiles 不變', f['ownedFiles'], before) + expect('upstreamFiles', f['upstreamFiles'], [BIG])
+    for args in (['F2', BIG], ['F2', f'{BIG}:1-5'], ['F3', BIG]):
+        bad += expect('--register-removal ' + ' '.join(args), register(repo, *args)[:2], (2, False))
+    return bad
+
+
+def o_write_never_adds(repo):
+    """寫在設計文件、也達到門檻，但 manifest 沒登記：--write 不會順手加上"""
+    edit(repo, BIG, set(range(1, 43)))
+    write(repo, 'docs/fork/design.md', design(BIG))
+    bad = expect('--write 的 exit', run(repo, '--write')[0], 1)
+    return bad + expect('沒有加上 ownedFiles', '"ownedFiles"' in read(repo, 'docs/fork/manifest.json'), False)
+
+
+def o_symlink(repo):
+    os.rename(os.path.join(repo, BIG), os.path.join(repo, 'Sources/Real.swift'))
+    os.symlink('Real.swift', os.path.join(repo, BIG))
+
+
+def o_chmod(repo):
+    os.chmod(os.path.join(repo, BIG), 0o755)
+
+
+def o_unseen(repo):
+    git(repo, 'commit', '-qam', 'owned')
+    git(repo, 'update-index', '--assume-unchanged', BIG)
+    put_line(BIG, 20, 'let sneaky = 1')(repo)
+
+
+NO_MARK, UNREGISTERED = '加的這一行沒有 MA-FORK 標記', f'{BIG}（基準第 1-42 行）'
+VOICE_SQL = 'func f() { try db.execute(sql: "INSERT INTO voiceprints (a) VALUES (1)") }'
+ITEM, HEAD = f'- `{BIG}`：版面重寫', '#### 由 fork 接管的上游檔'
+# 畫面上不是正式清單的（REV-F28-1 P2-1 和同一類）
+FAKES = [
+    ('tilde', design(BIG, fence='~~~')),
+    ('tilde-heading', fake('~~~text\n', after='~~~\n')),
+    ('backtick-heading', fake('```text\n', after='```\n')),
+    ('fence-indented', fake('   ~~~\n', heading='   ' + HEAD, item='   ' + ITEM, after='   ~~~\n')),
+    ('fence-other-kind', fake('~~~\n```\n', after='~~~\n')),
+    ('fence-shorter-close', fake('`````\n```\n', after='`````\n')),
+    ('fence-close-with-text', fake('```\n``` 不是結尾\n', after='```\n')),
+    ('fence-unclosed', fake('~~~\n')),
+    ('fence-unclosed-earlier', fake(lead='## F1. 別的\n\n```\n\n')),
+    ('fence-inline-code-first', fake('```a``` 是行內程式碼，不是圍欄\n\n```\n', after='```\n')),
+    ('fence-after-literal', fake('    ```\n\n```\n', after='```\n')),   # 第一個是縮排的程式碼
+    ('fence-in-list-ended', fake('- 項目\n\n  ```\n  內容\n\n```\n', after='```\n')),
+    ('fence-after-list-mark', fake('- ```\n  內容\n  ```\n\n```\n', after='```\n')),
+    ('indented-code', fake(item='    ' + ITEM)),
+    ('indented-item', fake(item='  ' + ITEM)),
+    ('tab-item', fake(item='\t' + ITEM)),
+    ('indented-heading', fake(heading='    ' + HEAD)),
+    ('html-comment', fake(item='<!--\n' + ITEM, after='-->\n')),
+    ('html-comment-heading', fake('<!--\n', after='-->\n')),
+    ('html-comment-chapter', fake(lead='<!--\n', after='-->\n')),
+    ('html-comment-fence', fake('<!--\n```\n-->\n```\n', after='```\n')),
+    ('html-comment-in-list', fake('- <!--\n  ```\n  -->\n\n```\n', after='```\n')),
+    ('html-pre', fake('<pre>\n', after='</pre>\n')),
+    ('html-details', fake('<details>\n', after='</details>\n')),
+    ('quote', fake(item='> ' + ITEM)),
+    ('quote-heading', fake(heading='> ' + HEAD)),
+    ('other-content-first', fake(item='以前的寫法：\n\n' + ITEM)),
+    ('other-bullet', fake(item='* ' + ITEM[2:])),
+    ('strikethrough', fake(item=f'- ~~`{BIG}`~~：版面重寫')),
+    ('fenced-chapter', fake(lead='## F1. 別的\n\n~~~\n', chapter='## F2. 例子\n~~~')),
+    ('fenced-chapter-end', fake(lead='## F1. 別的\n\n```\n## F2. 例子\n```\n\n', chapter='### F1.1 別的')),
+    ('indented-next-chapter', fake('  ## F3. 下一章\n\n')),
+    ('tab-next-chapter', fake('##\tF3. 下一章\n\n')),
+    ('underlined-next-chapter', fake('F3. 下一章\n---\n\n')),
+    ('underlined-title', fake('另一份\n===\n\n')),
+]
+# 正式的清單，前面有各種正常的寫法
+LISTS = [
+    ('plain', fake()),
+    ('blank-between', fake(item=f'- `{SMALL}`：另一個\n\n{ITEM}')),
+    ('fences-before', fake(lead='## F1. 別的\n\n~~~text\n```\n## F3. 假的\n~~~\n\n````\n```\n<!--\n````\n\n')),
+    ('fake-chapter-in-fence', fake('```\n## F3. 圍欄裡的假標題，不會讓這一章提早結束\n```\n\n')),
+    ('fence-in-list', fake(lead='- 項目\n\n  ```json\n  "a": [\n  ]\n  ```\n\n      ```bash\n      x\n      ```\n\n')),
+    ('html-after', fake(after='\n<!-- 後面的註解 -->\n')),
+]
+OWNED_CASES = [
+    # 門檻：30% 以上而且至少 40 行，剛好在線上的算、少一行不算
+    ('owned', own([f'接管 {BIG}：由 F2 接管：基準 140 行，拿掉、換掉 42 行（30.0%），加 1 行。版面重寫', 'PASS']), 0),
+    ('owned-small', own('基準 60 行，拿掉、換掉 40 行（66.7%）', SMALL, range(1, 41)), 0),
+    ('owned-below-percent', own(['沒達到接管的門檻', '拿掉、換掉 41 行（29.3%）', NO_MARK, '沒有登記在 removed.lines'], drop=range(1, 42)), 1),
+    ('owned-below-lines', own(['沒達到接管的門檻', '拿掉、換掉 39 行（65.0%）', NO_MARK], SMALL, range(1, 40)), 1),
+    ('owned-unchanged', own(['沒達到接管的門檻', '拿掉、換掉 0 行'], drop=None), 1),
+    ('owned-only-chmod', own('沒達到接管的門檻', drop=None, then=o_chmod), 1),
+    ('owned-only-added', own('拿掉、換掉 0 行', drop=(), after={3: '\n'.join(f'let x{i} = 1' for i in range(300))}), 1),
+    # 不能接管、不在範圍、不在原來的路徑
+    ('owned-denied', own(['不能接管：有別的檢查', NO_MARK], DENIED, range(1, 51)), 1),
+    ('owned-not-in-base', own('不是檢查範圍裡的上游檔', entries=[{'file': 'Sources/None.swift', 'why': '測試'}], doc=design('Sources/None.swift')), 1),
+    ('owned-out-of-scope', own('不是檢查範圍裡的上游檔', entries=[{'file': 'tools/helper.py', 'why': '測試'}], doc=design('tools/helper.py')), 1),
+    ('owned-glob', own('不是檢查範圍裡的上游檔', entries=[{'file': 'Sources/*.swift', 'why': '測試'}], doc=design('Sources/*.swift')), 1),
+    ('owned-gone', own(['不在原來的路徑', '沒有登記在 removed.files'], then=lambda repo: rm(repo, BIG)), 1),
+    ('owned-gone-registered', own('不在原來的路徑', then=lambda repo: rm(repo, BIG) or removed(repo, files=[BIG])), 1),
+    ('owned-moved', own('不在原來的路徑', then=lambda repo: mv(repo, BIG, 'Sources/Shiyin/Fork/Big.swift')), 1),
+    ('owned-symlink', own(['不是一般檔了，不能接管', '換了類型'], then=o_symlink), 1),
+    # 登記的格式、一個檔一個功能
+    ('owned-no-why', own('都不能是空的', entries=[{'file': BIG}]), 1),
+    ('owned-empty-why', own(['都不能是空的', NO_MARK], entries=[{'file': BIG, 'why': ' '}]), 1),
+    ('owned-extra-key', own('都不能是空的', entries=[{'file': BIG, 'why': '測試', 'percent': '30'}]), 1),
+    ('owned-not-a-list', own('要是陣列', entries={'file': BIG, 'why': '測試'}), 1),
+    ('owned-two-features', own(['重複登記（F2 已經接管）', UNREGISTERED], then=also_owned('F3')), 1),
+    ('owned-twice', own('重複登記', entries=[{'file': BIG, 'why': '一'}, {'file': BIG, 'why': '二'}]), 1),
+    ('owned-with-lines', own('由 F2 接管（ownedFiles），不能再列它的行', then=lambda repo: lines(repo, (BIG, 1, 2))), 1),
+    ('owned-with-other-lines', own('由 F2 接管（ownedFiles），不能再列它的行', then=lambda repo: lines(repo, (BIG, 1, 2), fid='F3')), 1),
+    # 設計文件：只認那個功能那一章、固定標題底下的清單
+    ('owned-design-missing', own(['沒有列在 docs/fork/design.md', UNREGISTERED], doc=design(SMALL)), 1),
+    ('owned-design-no-file', own('沒有列在 docs/fork/design.md', then=lambda repo: rm(repo, 'docs/fork/design.md')), 1),
+    ('owned-design-other-feature', own('沒有列在 docs/fork/design.md', doc=design(BIG, fid='F3')), 1),
+    ('owned-design-longer-id', own('沒有列在 docs/fork/design.md', doc=design(BIG, fid='F22')), 1),
+    ('owned-design-other-heading', own('沒有列在 docs/fork/design.md', doc=design(BIG, heading='由 fork 接管的上游檔（草稿）')), 1),
+    ('owned-design-no-reason', own('沒有列在 docs/fork/design.md', doc=design(BIG).replace('：版面重寫', '：')), 1),
+    ('owned-design-example', own('沒有列在 docs/fork/design.md', doc=design(BIG, fence='```')), 1),
+    *[(f'owned-design-{name}', own(['沒有列在 docs/fork/design.md', UNREGISTERED], doc=doc), 1) for name, doc in FAKES],
+    *[(f'owned-design-ok-{name}', own('PASS', doc=doc), 0) for name, doc in LISTS],
+    # 只免標記和登記，其他照掃
+    ('owned-other-file', own(NO_MARK, then=lambda repo: write(repo, SMALL, read(repo, SMALL) + 'let extra = 1\n')), 1),
+    ('owned-absent', own('還有「RemovedFoo」', then=o_absent), 1),
+    ('owned-voice', own('直接寫 voiceprints 的 SQL', then=put_line(BIG, 20, VOICE_SQL)), 1),
+    ('owned-hook-kept', own('PASS', after={60: '    ' + HOOK3}), 0),
+    ('owned-hook-gone', own('manifest 列了、程式裡找不到的接點：F3', after={60: '    ' + HOOK3}, then=o_other_hook_gone), 1),
+    ('owned-hook-unlisted', own('程式裡有、manifest 沒列的接點', then=put_line(BIG, 20, HOOK3)), 1),
+    ('owned-cr', own('加的這一行有 CR', then=put_line(BIG, 9, 'let a = 1\rlet b = 2')), 1),
+    ('owned-unseen', own('git diff 列出來的行對不起來', then=o_unseen), 1),
+    # 指令
+    ('owned-write', own('PASS', then=o_write), 0),
+    ('owned-write-never-adds', o_write_never_adds, 1),
 ]
 
 
@@ -618,13 +861,13 @@ REMOVAL_CASES = [
     ('absent-allowed', absent('scripts/fork/x.sh', allow=[('scripts/fork/x.sh', 'RemovedFoo')]), 0),
     ('absent-allow-unused', absent('windows/x.cs', allow=[('scripts/fork/x.sh', 'RemovedFoo')]), 1),
     ('unknown-key', r_unknown_key, 1),
-    ('owned-not-yet', r_owned, 1),
     ('write-keeps-removed', r_write_keeps, 1),
     ('register', r_register, 0),
     ('register-other-hook', r_register_other_hook, 1),
     ('register-explicit', r_register_explicit, 0),
     ('register-rejects', r_register_rejects, 1),
     *HIDDEN_CASES,
+    *OWNED_CASES,
 ]
 
 
@@ -644,11 +887,27 @@ def removal_cases(root):
     return each(one, REMOVAL_CASES)
 
 
-def voice_cases(root):
+def load_check():
     import importlib.util
     spec = importlib.util.spec_from_file_location('isolation_check', CHECK)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    return mod
+
+
+def not_ownable_paths():
+    """不能接管的清單沒寫錯字：每個都是專案裡真的有、在檢查範圍裡的檔（只讀專案）"""
+    mod = load_check()
+    root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+    listed = getattr(mod, 'NOT_OWNABLE', set())
+    bad = [p for p in sorted(listed) if not mod.in_scope(p) or not os.path.isfile(os.path.join(root, p))]
+    ok = bool(listed) and not bad
+    print(f'{"ok  " if ok else "FAIL"} not-ownable-paths        {len(listed)} 個{"，找不到：" + "、".join(bad) if bad else ""}')
+    return not ok
+
+
+def voice_cases(root):
+    mod = load_check()
     failures = 0
     for name, rel, text, expected in VOICE_CASES:
         d = os.path.join(root, 'voice-' + name)
@@ -731,8 +990,8 @@ def main():
             return ok, [f'{"ok  " if ok else "FAIL"} {name:<22} exit {r.returncode}（預期 {expected}）', *details(r.stdout + r.stderr, ok)]
         failures += each(plain, CASES) + each(debug, DEBUG_CASES) + each(default_base, BASE_CASES)
         failures += removal_cases(root)
-        failures += voice_cases(root)
-    total = len(CASES) + len(DEBUG_CASES) + len(BASE_CASES) + len(REMOVAL_CASES) + len(VOICE_CASES)
+        failures += voice_cases(root) + not_ownable_paths()
+    total = 1 + len(CASES) + len(DEBUG_CASES) + len(BASE_CASES) + len(REMOVAL_CASES) + len(VOICE_CASES)
     print(f'\n{total - failures}/{total} 通過')
     sys.exit(1 if failures else 0)
 
