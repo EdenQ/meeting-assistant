@@ -16653,23 +16653,6 @@
         }
       }
     },
-    "更新網址": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Update URL"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "更新网址"
-          }
-        }
-      }
-    },
     "更新網址回傳 HTTP %lld": {
       "extractionState": "manual",
       "localizations": {
@@ -21109,23 +21092,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "登录 %@"
-          }
-        }
-      }
-    },
-    "發布拾音的人會給你這個網址（shiyin-update.json）。留空就用安裝版本內建的網址；都沒有的話不會檢查更新。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Whoever distributes Shiyin gives you this URL (shiyin-update.json). Leave it blank to use the one built into this version; if neither is set, Shiyin doesn't check for updates."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "发布拾音的人会给你这个网址（shiyin-update.json）。留空就用安装版本内建的网址；都没有的话不会检查更新。"
           }
         }
       }
@@ -26105,6 +26071,23 @@
         }
       }
     },
+    "這個版本沒有更新網址，請從下載頁安裝新版": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个版本没有更新网址，请从下载页安装新版"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This version has no update URL. Install the new version from the download page."
+          }
+        }
+      }
+    },
     "這兩份互相不像，請確認": {
       "extractionState": "manual",
       "localizations": {
@@ -27735,23 +27718,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "No custom sections yet."
-          }
-        }
-      }
-    },
-    "還沒有設定更新網址": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No update URL is set"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "还没有设置更新网址"
           }
         }
       }

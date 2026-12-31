@@ -7,10 +7,10 @@ enum ForkStartup {
     static func install(_ model: AppModel) {
         #if DEBUG
         ForkDebugLinks.install()    // F28：-maNoActivate YES 時測試版不搶到前面
+        ForkDebugWindows.install()  // F32：-maInvisibleWindows YES 時測試版的視窗全透明
         #endif
         ForkUpstream55.install()    // F15：F3 退場的設定搬移
         ForkRetiredSettings.install(model)   // F28：設定存著拿掉的整理工具、引擎時改掉，說明一次（要早於第一個工作）
-        ForkUpdateURL.install()     // F31：清掉存著的舊 repo 更新網址（要早於自動檢查更新）
         ForkBackup.install(model)   // F10：定期備份資料庫
         ForkIsland.install(model)   // F11：記下主視窗所在的螢幕（錄音島放在哪個螢幕）
         ForkVoiceScores.install(model)   // F12：聲紋的分數、來源紀錄用的資料庫

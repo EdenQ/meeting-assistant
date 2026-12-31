@@ -37,7 +37,7 @@ final class Updater {
 
         var errorDescription: String? {
             switch self {
-            case .noURL: return String(localized: "還沒有設定更新網址")
+            case .noURL: return String(localized: "這個版本沒有更新網址，請從下載頁安裝新版")   // MA-FORK(F32)
             case .insecureURL: return String(localized: "更新網址必須是 https")
             case .http(let code): return String(localized: "更新網址回傳 HTTP \(code)")
             case .badManifest: return String(localized: "更新資訊的格式不對")
@@ -93,11 +93,9 @@ final class Updater {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     }
 
-    /// 設定裡填的網址優先，沒填就用建置時寫進 Info.plist 的
+    /// 正式版只用建置時寫進 Info.plist 的；DEBUG 版先看設定裡的（測試更新用）   // MA-FORK(F32)
     static var feedURLString: String {
-        let custom = UserDefaults.standard.string(forKey: urlKey)?.trimmingCharacters(in: .whitespaces) ?? ""
-        if !custom.isEmpty { return custom }
-        return (Bundle.main.object(forInfoDictionaryKey: "ShiyinUpdateURL") as? String ?? "").trimmingCharacters(in: .whitespaces)
+        ForkUpdateFeed.url(stored: UserDefaults.standard.string(forKey: urlKey), builtIn: Bundle.main.object(forInfoDictionaryKey: "ShiyinUpdateURL") as? String)   // MA-FORK(F32)
     }
 
     /// 只接受 https；localhost、127.0.0.1 例外，給測試用

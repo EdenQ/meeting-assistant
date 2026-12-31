@@ -475,20 +475,11 @@ i_f30() {   # F30 說話者辨識的模型（fork design §F30.5）：離線；�
   done
   return $c
 }
-i_f31() {   # F31 搬 repo（fork design §F31.8 AC-1、AC-4）：發布檢查、憑證匯出的負對照；清掉舊更新網址各開一次 DEBUG 版
-  local s="$ROOT/scripts/fork/f31-update-url-check.py" phase c=0
-  EVID="logs/31.log、f31/"
+i_f31() {   # F31 搬 repo（fork design §F31.8 AC-4）：發布檢查、憑證匯出的負對照；F32 更新網址從哪裡來（§F32.4 AC-1、AC-2）。都不開 app
+  local c=0
+  EVID="logs/31.log、f31/、f32/"
   run python3 "$ROOT/scripts/fork/f31-release-check-test.py" --out "$OUT/f31" || c=1
-  run python3 "$s" offline --out "$OUT/f31" --control || c=1
-  for phase in builtin nobuiltin custom builtin-off nobuiltin-off; do   # -off：不呼叫（失效對照）
-    stop_debug || { NOTE="DEBUG 版結束不了"; return 1; }
-    make_test_app || return 1
-    run python3 "$s" seed "$phase" --app "$TEST_APP" --domain "$MA_TEST_DOMAIN" --out "$OUT/f31" || return 1
-    DBG_EXTRA="$([ "$phase" = "${phase%-off}" ] || echo "-maUpdateURLOff YES")" start_debug zh-Hant || { NOTE="DEBUG 版開不起來（${phase}）"; return 1; }
-    run python3 "$s" app "$phase" --ctl "$CTL" --pid "$DBG_PID" --domain "$MA_TEST_DOMAIN" --out "$OUT/f31" || c=1
-  done
-  stop_debug || { NOTE="DEBUG 版結束不了"; return 1; }
-  make_test_app || return 1   # 之後的項目用沒改過 Info.plist 的
+  run python3 "$ROOT/scripts/fork/f32-update-feed-check.py" --out "$OUT/f32" --control || c=1
   return $c
 }
 f28() { run python3 "$ROOT/scripts/fork/f28-no-enterprise-check.py" "$@" --out "$OUT/f28"; }
@@ -631,7 +622,7 @@ item I2 "隔離檢查的回歸測試" i_isotest
 item L "介面字串（l10n.py check）" i_l10n
 item 4 "F1 名稱、網址、圖示、接點" i_f1
 SESSION_REASON=""
-if want 5 || want 6 || want 7 || want 9 || want 10 || want 14 || want 15 || want 16 || want 17 || want 18 || want 19 || want 20 || want 21 || want 22 || want 23 || want 24 || want 25 || want 27 || want 28 || want 29 || want 30 || want 31 || want 32 || want 32C || want 32S || want S; then
+if want 5 || want 6 || want 7 || want 9 || want 10 || want 14 || want 15 || want 16 || want 17 || want 18 || want 19 || want 20 || want 21 || want 22 || want 23 || want 24 || want 25 || want 27 || want 28 || want 29 || want 30 || want 32 || want 32C || want 32S || want S; then
   DEBUG_WANTED=1; HANDLERS_REQUIRED=1
   # 必要條件（fork design §F0.4）：任一步不成立，5～10、14、15、S 全部 FAIL，不會沒核對就照跑
   {
@@ -664,17 +655,17 @@ if want 5 || want 6 || want 7 || want 9 || want 10 || want 14 || want 15 || want
     item 28 "F25 開始錄音時先暫停麥克風（雙聲道從 0 秒是 0、mic_pauses 從 0、關著與只錄麥克風照舊）" i_f25
     item 29 "F27 使用統計拿掉了（建置結果、舊的檔案不動、錄音後不產生）" i_f27
     item 30 "F30 說話者辨識的模型（下載中轉錄不當機、缺檔和壞檔只換那一個、換不成不會少檔、連不上時明確失敗）" i_f30
-    item 31 "F31 搬 repo（清掉存著的舊更新網址、發布檢查、憑證匯出）" i_f31
     item 32 "F28 移除公司伺服器（舊設定不悄悄改送、舊資料照舊、以前的連結不連網、MCP 照本機的開關）" i_f28
     item 32C "F28 的負對照（拿掉之前的版本要判成不符）" i_f28c
     item 32S "F28 的畫面（中英文，看一眼）" i_f28s
   else
     cat "$OUT/logs/debug-start.log"
-    for id in 5 6 7 18 20 9 10 14 S 16 15 17 19 21 22 23 24 25 27 28 29 30 31 32 32C 32S; do item "$id" "DEBUG 版的項目" i_session_fail; done
+    for id in 5 6 7 18 20 9 10 14 S 16 15 17 19 21 22 23 24 25 27 28 29 30 32 32C 32S; do item "$id" "DEBUG 版的項目" i_session_fail; done
   fi
 fi
 item 11 "DF5（TSan LockedValue）" i_tsan
 item 26 "F23 短句再確認的最低相似度（最像的人也要 ≥ 0.3 才改；上游的 guard 編成小程式）" i_f23
+item 31 "F31 搬 repo（發布檢查、憑證匯出）、F32 更新網址（正式版只用內建的）" i_f31
 item 12 "設定殘留（defaults 前後比對）" i_defaults
 want 13 && item 13 "4.7.6 → 新版實機更新" i_manual
 
