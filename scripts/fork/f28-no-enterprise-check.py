@@ -821,7 +821,7 @@ def mcp(app, domain, out, blocked):
             name = '負對照：舊版照登入資料擋下來' if blocked else 'MCP：本機開著就能列、搜尋、讀會議，不管以前公司關過'
             check(name, p.returncode == 0 and len(tools) >= 5 and (refused and not read if blocked else read), str([(t[:60], e) for t, e in answers]))
         else:
-            check('MCP：本機關著就拒絕', p.returncode == 0 and refused and (blocked or all('turned off' in t for t, _ in answers)), str([(t[:60], e) for t, e in answers]))
+            check('MCP：本機關著就拒絕', p.returncode == 0 and refused and (blocked or all('turned off' in t and 'Let AI tools read meetings" in Shiyin › Settings › AI Tools (AI 工具)' in t for t, _ in answers)), str([(t[:60], e) for t, e in answers]))
     reset_domain(domain, {})
     shutil.rmtree(home)
 

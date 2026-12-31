@@ -3822,6 +3822,10 @@ requirements F32。5.5.5 → 5.5.6 的更新（§F31.8 AC-15）2026-12-31 確認
 
 正式版的執行檔也查一次：`updateURL` 在 15 個位元組以內，Swift 把它編成指令裡的常數，用 `strings` 找不到不算數；要從 `otool -tvV` 的 `mov`、`movk` 組回來找，並用還會讀它的 5.5.6 當正對照。
 
+### F32.5 MCP 關著時的訊息（F32.6）
+
+`MCP/MCPTools.swift` 的 `run` 一行：`Shiyin › Settings › Advanced (進階)` 換成 `Shiyin › Settings › AI Tools (AI 工具)`，開關名稱後面的 `(MCP)` 拿掉（設定頁的開關沒有這幾個字）。品牌照舊寫 Shiyin（決定 5）；`fork/brand-allow.txt` 用這一句的開頭放行，不用改。其他給 AI 的訊息、工具說明、`instructions` 逐句看過，沒有別的頁名。Windows 的同一句不動。驗證：MCP 關著時實際叫一次 `--mcp`；check.sh #32 的 MCP 那一步也核對頁名和開關名稱。
+
 ## F-DB. 資料庫規則（PLAN-fork-5.0 §6）
 
 ### F-DB.1 規則

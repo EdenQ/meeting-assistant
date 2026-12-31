@@ -66,10 +66,6 @@
 
 ## 審查留下的小問題（P3，2026-12-16 使用者同意列入）
 
-- [ ] **P3-MCP1 MCP 關著時的訊息指到舊的設定頁**（小，2026-12-31 記錄）：`Sources/Shiyin/MCP/MCPTools.swift:73` 回給 AI 工具的英文訊息還寫 `Shiyin › Settings › Advanced (進階)`。設定已經沒有「進階」，開關在「AI 工具」那一頁（Settings → AI Tools），AI 照著說會讓使用者找不到。
-  - 做法：頁名改成 AI Tools (AI 工具)；`fork/brand-allow.txt` 用這一句的開頭放行，改完確認還對得上。Windows 的同一句不動。
-  - 驗證：`Shiyin --mcp`（暫存的 `SHIYIN_HOME`、`-mcpEnabled NO`）叫任一個工具，訊息裡的頁名、開關名稱跟設定頁中英文的字一樣；`brand.py check-sources`、`brand-test.py`、check.sh #32 的 MCP 那一步通過。
-
 審查時判成「可合併、之後再處理」的小問題。行號是 main 4fb7acbe 的；每項先重現或核對，再照 SDD 改。
 
 - [ ] **P3-1 F23 的最低相似度 0.3 要用更多真人錄音重評**（REV-R34F；requirements F23、design §F23、DF32）

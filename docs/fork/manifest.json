@@ -3826,6 +3826,7 @@
         "scripts/fork/f32-update-feed-check.py"
       ],
       "upstreamFiles": [
+        "Sources/Shiyin/MCP/MCPTools.swift",
         "Sources/Shiyin/Services/Updater.swift",
         "Sources/Shiyin/Views/SettingsView.swift"
       ],
@@ -3843,6 +3844,11 @@
       "migrations": [],
       "tables": [],
       "markers": [
+        {
+          "file": "Sources/Shiyin/MCP/MCPTools.swift",
+          "line": 73,
+          "hook": "return Result(text: \"Reading meetings is turned off in Shiyin. Ask the user to turn on \\\"讓 AI 工具讀取會議 / Let AI tools read meetings\\\" in Shiyin › Settings › AI Tools (AI 工具).\", isError: true)  // l10n-skip"
+        },
         {
           "file": "Sources/Shiyin/Services/Updater.swift",
           "line": 40,
@@ -3869,6 +3875,11 @@
           "發布拾音的人會給你這個網址"
         ],
         "lines": [
+          {
+            "file": "Sources/Shiyin/MCP/MCPTools.swift",
+            "base": "76-76",
+            "first": "return Result(text: \"Reading meetings is turned off in Shiyin. Ask the user to turn on \\\"讓 AI 工具讀取會議 / Let AI tools read meetings (MCP)\\\" in Shiyin › Settings › Advanced (進階).\", isError: true)  // l10n-skip"
+          },
           {
             "file": "Sources/Shiyin/Services/Updater.swift",
             "base": "40-40",
