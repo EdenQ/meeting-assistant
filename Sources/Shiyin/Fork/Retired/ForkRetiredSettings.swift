@@ -27,7 +27,7 @@ enum ForkRetiredSettings {
     /// saved 是存在磁碟上的設定，不含啟動參數
     static func change(saved: [String: Any], isDebug: Bool, bundleId: String?) -> Change {
         var change = Change()
-        // 測試版不能改到使用者正式的設定（同 ForkUpdateURL）
+        // 測試版不能改到使用者正式的設定
         if isDebug && bundleId == "com.weiwei.shiyin" { return change }
         if saved[AppSettings.providerKey] as? String == "enterprise" { change.provider = LLMProvider.none.rawValue }
         if saved[AppSettings.transcriptionEngineKey] as? String == "server" {

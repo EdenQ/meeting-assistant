@@ -938,7 +938,7 @@
       "markers": [
         {
           "file": "Sources/Shiyin/Views/SettingsView.swift",
-          "line": 1404,
+          "line": 1403,
           "hook": "ForkBackupSettingsSection()"
         }
       ],
@@ -3690,16 +3690,14 @@
       }
     },
     "F31": {
-      "title": "搬到新的 repo EdenQ/meeting-assistant（更新網址、發布檢查、清掉存著的舊網址、log 不寫完整路徑）",
+      "title": "搬到新的 repo EdenQ/meeting-assistant（更新網址、發布檢查、log 不寫完整路徑）",
       "requirements": "docs/fork/requirements.md F31",
       "design": "docs/fork/design.md §F31、DF38",
       "forkFiles": [
-        "Sources/Shiyin/Fork/Update/ForkUpdateURL.swift",
         "scripts/fork/check-release.sh",
         "scripts/fork/create-release.sh",
         "scripts/fork/release-draft.py",
         ".github/workflows/mac-release.yml",
-        "scripts/fork/f31-update-url-check.py",
         "scripts/fork/f31-release-check-test.py"
       ],
       "upstreamFiles": [
@@ -3709,10 +3707,7 @@
         ".github/README.md",
         "Resources/Info.plist"
       ],
-      "symbols": [
-        "ForkUpdateURL",
-        "ForkUpdateURL.install"
-      ],
+      "symbols": [],
       "keywords": [],
       "settingsKeys": [],
       "debugCommands": [],
@@ -3818,17 +3813,97 @@
         ],
         "absent": [
           "github.com/EdenQ/Shiyin"
+        ]
+      }
+    },
+    "F32": {
+      "title": "拿掉設定的「更新網址」：正式版只用 app 內建的，DEBUG 版照舊先讀設定（上游 R10.6 的補充）",
+      "requirements": "docs/fork/requirements.md F32",
+      "design": "docs/fork/design.md §F32、DF40",
+      "forkFiles": [
+        "Sources/Shiyin/Fork/Update/ForkUpdateFeed.swift",
+        "Sources/Shiyin/Fork/Debug/ForkDebugWindows.swift",
+        "scripts/fork/f32-update-feed-check.py"
+      ],
+      "upstreamFiles": [
+        "Sources/Shiyin/MCP/MCPTools.swift",
+        "Sources/Shiyin/Services/Updater.swift",
+        "Sources/Shiyin/Views/SettingsView.swift"
+      ],
+      "symbols": [
+        "ForkUpdateFeed",
+        "ForkUpdateFeed.url",
+        "ForkDebugWindows",
+        "ForkDebugWindows.install"
+      ],
+      "keywords": [],
+      "settingsKeys": [],
+      "debugCommands": [
+        "macheckupdate"
+      ],
+      "migrations": [],
+      "tables": [],
+      "markers": [
+        {
+          "file": "Sources/Shiyin/MCP/MCPTools.swift",
+          "line": 73,
+          "hook": "return Result(text: \"Reading meetings is turned off in Shiyin. Ask the user to turn on \\\"讓 AI 工具讀取會議 / Let AI tools read meetings\\\" in Shiyin › Settings › AI Tools (AI 工具).\", isError: true)  // l10n-skip"
+        },
+        {
+          "file": "Sources/Shiyin/Services/Updater.swift",
+          "line": 40,
+          "hook": "case .noURL: return String(localized: \"這個版本沒有更新網址，請從下載頁安裝新版\")"
+        },
+        {
+          "file": "Sources/Shiyin/Services/Updater.swift",
+          "line": 96,
+          "hook": "/// 正式版只用建置時寫進 Info.plist 的；DEBUG 版先看設定裡的（測試更新用）"
+        },
+        {
+          "file": "Sources/Shiyin/Services/Updater.swift",
+          "line": 98,
+          "hook": "ForkUpdateFeed.url(stored: UserDefaults.standard.string(forKey: urlKey), builtIn: Bundle.main.object(forInfoDictionaryKey: \"ShiyinUpdateURL\") as? String)"
+        }
+      ],
+      "checks": [
+        "python3 scripts/fork/f32-update-feed-check.py --control --out <資料夾>",
+        "scripts/fork/check.sh --only 31,I1,L"
+      ],
+      "removed": {
+        "absent": [
+          "還沒有設定更新網址",
+          "發布拾音的人會給你這個網址"
         ],
-        "absentAllow": [
+        "lines": [
           {
-            "file": "Sources/Shiyin/Fork/Update/ForkUpdateURL.swift",
-            "text": "github.com/EdenQ/Shiyin",
-            "why": "要清掉的就是這個網址"
+            "file": "Sources/Shiyin/MCP/MCPTools.swift",
+            "base": "76-76",
+            "first": "return Result(text: \"Reading meetings is turned off in Shiyin. Ask the user to turn on \\\"讓 AI 工具讀取會議 / Let AI tools read meetings (MCP)\\\" in Shiyin › Settings › Advanced (進階).\", isError: true)  // l10n-skip"
           },
           {
-            "file": "scripts/fork/f31-update-url-check.py",
-            "text": "github.com/EdenQ/Shiyin",
-            "why": "測試存著舊網址時會清掉"
+            "file": "Sources/Shiyin/Services/Updater.swift",
+            "base": "40-40",
+            "first": "case .noURL: return String(localized: \"還沒有設定更新網址\")"
+          },
+          {
+            "file": "Sources/Shiyin/Services/Updater.swift",
+            "base": "96-96",
+            "first": "/// 設定裡填的網址優先，沒填就用建置時寫進 Info.plist 的"
+          },
+          {
+            "file": "Sources/Shiyin/Services/Updater.swift",
+            "base": "98-100",
+            "first": "let custom = UserDefaults.standard.string(forKey: urlKey)?.trimmingCharacters(in: .whitespaces) ?? \"\""
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "1455-1455",
+            "first": "@AppStorage(Updater.urlKey) private var updateURL = \"\""
+          },
+          {
+            "file": "Sources/Shiyin/Views/SettingsView.swift",
+            "base": "1497-1500",
+            "first": "TextField(\"更新網址\", text: $updateURL,"
           }
         ]
       }

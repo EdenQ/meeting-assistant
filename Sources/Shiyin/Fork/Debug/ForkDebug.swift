@@ -24,6 +24,7 @@ enum ForkDebug {
         "maoutput",                                                            // F24
         "mastartmic",                                                          // F25
         "maopenurl",                                                           // F28
+        "macheckupdate",                                                       // F32
     ]
 
     /// 跟上游同名、fork 要蓋過的指令：
@@ -71,6 +72,13 @@ enum ForkDebug {
         case "maopenurl":   // maopenurl <網址>：對自己送系統打開網址用的 Apple Event，走 AppDelegate.application(_:open:)，跟真的點連結一樣（fork design §F28.8）
             guard args.count > 1 else { return true }
             ForkDebugLinks.open(args[1])
+        case "macheckupdate":   // 按下選單列「檢查更新…」那一項（checkupdate 只叫 Updater.check，沒有對話框）
+            let title = String(localized: "檢查更新…")
+            for menu in (NSApp.mainMenu?.items ?? []).compactMap(\.submenu) {
+                menu.update()
+                if let index = menu.items.firstIndex(where: { $0.title == title }) { menu.performActionForItem(at: index); return true }
+            }
+            log.error("macheckupdate: no such menu item")
         default:
             return false
         }

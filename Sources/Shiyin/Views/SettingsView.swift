@@ -1372,7 +1372,6 @@ struct AdvancedSettings: View {
     @AppStorage(AppSettings.textSizeKey) private var textSize = 0
     @AppStorage(AppSettings.hideFromScreenSharingKey) private var hideFromScreenSharing = false
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
-    @AppStorage(Updater.urlKey) private var updateURL = ""
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -1406,10 +1405,6 @@ struct AdvancedSettings: View {
                 // app 內更新（R10.6）
                 Section("更新") {
                     LabeledContent("目前版本", value: Updater.currentVersion)
-                    TextField("更新網址", text: $updateURL,
-                              prompt: Text(Bundle.main.object(forInfoDictionaryKey: "ShiyinUpdateURL") as? String ?? "https://…/shiyin-update.json"))
-                    Text("發布拾音的人會給你這個網址（shiyin-update.json）。留空就用安裝版本內建的網址；都沒有的話不會檢查更新。")
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     HStack {
                         Button("檢查更新") { Task { await model.updater.check(userInitiated: true) } }
                             .disabled(model.updater.state == .checking || model.updater.state == .downloading || model.updater.state == .installing)
